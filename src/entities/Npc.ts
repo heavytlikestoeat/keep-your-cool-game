@@ -1,0 +1,308 @@
+import Phaser from 'phaser';
+import { ACTION } from '../config/tuning';
+import { PALETTE, FONT } from '../config/palette';
+
+export type NpcState = 'walk' | 'waiting' | 'aside' | 'dizzy';
+
+export interface NpcOptions {
+  texture: string;
+  minX: number;
+  maxX: number;
+  speed: number;
+  ignoresYell?: boolean;
+  label?: string;
+}
+
+/**
+ * A person in your way. They block you (bumping costs Cool) until you get them to step aside:
+ *  - excuse me → they move, after a delay
+ *  - yell → nearby people flinch and move, unless they ignore yelling
+ *  - shove → instant, they stumble and get dizzy
+ * "Stepping aside" in a side view means fading into the background lane for a few seconds.
+ */
+export class Npc extends Phaser.Physics.Arcade.Sprite {
+  state: NpcState = 'walk';
+  readonly ignoresYell: boolean;
+  readonly minX: number;
+  readonly maxX: number;
+  speed: number;
+  dir = 1;
+  /** members of a group (the Wide Family) move and step aside together */
+  group?: NpcGroup;
+  private bubble?: Phaser.GameObjects.Text;
+  private homeY: number;
+  private timers: Phaser.Time.TimerEvent[] = [];
+
+  constructor(scene: Phaser.Scene, x: number, floorY: number, opts: NpcOptions) {
+    super(scene, x, floorY, opts.texture);
+    scene.add.existing(this);
+    scene.physics.add.existing(this);
+    this.setOrigin(0.5, 1);
+    this.homeY = floorY;
+    this.minX = opts.minX;
+    this.maxX = opts.maxX;
+    this.speed = opts.speed;
+    this.ignoresYell = opts.ignoresYell ?? false;
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setAllowGravity(false);
+    body.setImmovable(true);
+    body.setSize(this.width * 0.8, this.height * 0.92).setOffset(this.width * 0.1, this.height * 0.08);
+    this.setDepth(5);
+    this.dir = Math.random() < 0.5 ? -1 : 1;
+  }
+
+  /** True while this person physically blocks Heavy T. */
+  get blocking(): boolean {
+    return this.state === 'walk' || this.state === 'waiting';
+  }
+
+  update(_time: number, delta: number): void {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    if (this.state !== 'walk' || this.group) {
+      if (!this.group) body.setVelocityX(0);
+    } else {
+      this.walk(delta);
+    }
+    if (this.bubble) this.bubble.setPosition(this.x, this.y - this.height - 4);
+  }
+
+  protected walk(_delta: number): void {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    if (this.x <= this.minX) this.dir = 1;
+    if (this.x >= this.maxX) this.dir = -1;
+    body.setVelocityX(this.speed * this.dir);
+    this.setFlipX(this.dir < 0);
+  }
+
+  say(text: string, ms = 900, color = PALETTE.ink): void {
+    this.bubble?.destroy();
+    this.bubble = this.scene.add
+      .text(this.x, this.y - this.height - 4, text, {
+        fontFamily: FONT,
+        fontSize: '9px',
+        color: '#' + color.toString(16).padStart(6, '0'),
+        backgroundColor: '#F2F0EA',
+        padding: { x: 2, y: 1 },
+        resolution: 4,
+      })
+      .setOrigin(0.5, 1)
+      .setDepth(50);
+    const b = this.bubble;
+    this.scene.time.delayedCall(ms, () => {
+      if (this.bubble === b) this.bubble = undefined;
+      b.destroy();
+    });
+  }
+
+  /** "Excuse me": free, but they take their time. */
+  requestPass(): void {
+    if (!this.blocking) return;
+    if (this.group) return this.group.requestPass();
+    this.state = 'waiting';
+    this.say('...', ACTION.excuseDelayMs);
+    this.later(ACTION.excuseDelayMs, () => this.stepAside());
+  }
+
+  /** Yell: flinch, then move — unless they can't hear you. Returns false if ignored. */
+  hearYell(): boolean {
+    if (!this.blocking) return true;
+    if (this.ignoresYell) {
+      this.say('♪ earbuds in ♪', 800);
+      return false;
+    }
+    if (this.group) {
+      this.group.hearYell();
+      return true;
+    }
+    this.state = 'waiting';
+    this.scene.tweens.add({ targets: this, x: this.x + Phaser.Math.Between(-2, 2), duration: 50, yoyo: true, repeat: 3 });
+    this.say('!', ACTION.yellDelayMs);
+    this.later(ACTION.yellDelayMs, () => this.stepAside());
+    return true;
+  }
+
+  /** Shove: instant, works on anyone. */
+  getShoved(fromX: number): void {
+    if (this.group) return this.group.getShoved(fromX);
+    this.clearTimers();
+    this.state = 'dizzy';
+    const push = this.x >= fromX ? 14 : -14;
+    this.scene.tweens.add({ targets: this, x: this.x + push, angle: push > 0 ? 12 : -12, duration: 140, yoyo: false });
+    this.say('@#!', 1000, PALETTE.coral);
+    this.fade(true);
+    this.later(ACTION.stepAsideMs, () => this.returnToLane());
+  }
+
+  stepAside(): void {
+    this.clearTimers();
+    this.state = 'aside';
+    this.fade(true);
+    this.later(ACTION.stepAsideMs, () => this.returnToLane());
+  }
+
+  returnToLane(): void {
+    this.state = 'walk';
+    this.angle = 0;
+    this.fade(false);
+  }
+
+  private fade(back: boolean): void {
+    this.scene.tweens.add({
+      targets: this,
+      alpha: back ? 0.4 : 1,
+      scale: back ? 0.85 : 1,
+      y: back ? this.homeY - 6 : this.homeY,
+      duration: 180,
+    });
+    this.setDepth(back ? 1 : 5);
+  }
+
+  protected later(ms: number, fn: () => void): void {
+    this.timers.push(this.scene.time.delayedCall(ms, fn));
+  }
+
+  private clearTimers(): void {
+    this.timers.forEach((t) => t.remove(false));
+    this.timers = [];
+  }
+}
+
+/** App Shopper: fast, eyes on the phone, changes direction without looking, earbuds in (ignores yelling). */
+export class AppShopper extends Npc {
+  private nextTurn = 0;
+
+  constructor(scene: Phaser.Scene, x: number, floorY: number, minX: number, maxX: number) {
+    super(scene, x, floorY, { texture: 'appshopper', minX, maxX, speed: 105, ignoresYell: true });
+  }
+
+  protected walk(delta: number): void {
+    this.nextTurn -= delta;
+    if (this.nextTurn <= 0) {
+      this.dir = Math.random() < 0.5 ? -1 : 1;
+      this.nextTurn = Phaser.Math.Between(700, 1700);
+    }
+    super.walk(delta);
+  }
+}
+
+/** Cart Swerver: slow, pushing a cart; blinks a warning, then U-turns into your lane. */
+export class CartSwerver extends Npc {
+  private cart: Phaser.GameObjects.Image;
+  private nextSwerve = Phaser.Math.Between(2200, 3800);
+  private warning = false;
+
+  constructor(scene: Phaser.Scene, x: number, floorY: number, minX: number, maxX: number) {
+    super(scene, x, floorY, { texture: 'npc', minX, maxX, speed: 45 });
+    this.cart = scene.add.image(x, floorY, 'cart').setOrigin(0.5, 1).setDepth(5);
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    // body covers person + cart
+    body.setSize(62, 40).setOffset(-19, 6);
+  }
+
+  update(time: number, delta: number): void {
+    super.update(time, delta);
+    this.cart.setPosition(this.x + this.dir * 28, this.y);
+    this.cart.setFlipX(this.dir < 0);
+    this.cart.setAlpha(this.alpha).setScale(this.scale).setDepth(this.depth);
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setOffset(this.dir > 0 ? 2 : -38, 6);
+  }
+
+  protected walk(delta: number): void {
+    if (this.warning) {
+      (this.body as Phaser.Physics.Arcade.Body).setVelocityX(0);
+      return;
+    }
+    this.nextSwerve -= delta;
+    if (this.nextSwerve <= 0) {
+      this.warning = true;
+      this.say('beep beep', 600, PALETTE.warn);
+      this.setTint(PALETTE.warn);
+      this.scene.time.delayedCall(600, () => {
+        this.clearTint();
+        this.dir *= -1;
+        this.warning = false;
+        this.nextSwerve = Phaser.Math.Between(2500, 4200);
+      });
+      return;
+    }
+    super.walk(delta);
+  }
+
+  destroy(fromScene?: boolean): void {
+    this.cart?.destroy();
+    super.destroy(fromScene);
+  }
+}
+
+/**
+ * The Wide Family: five people walking abreast as one slow wall.
+ * Excuse me / yell / shove affects all of them at once.
+ */
+export class NpcGroup {
+  members: Npc[] = [];
+  dir = 1;
+  private speed: number;
+  private minX: number;
+  private maxX: number;
+
+  constructor(
+    private scene: Phaser.Scene,
+    x: number,
+    floorY: number,
+    minX: number,
+    maxX: number,
+    onCreate: (npc: Npc) => void,
+  ) {
+    this.speed = 28;
+    this.minX = minX;
+    this.maxX = maxX;
+    const layout = [
+      { tex: 'family', dx: 0 },
+      { tex: 'npc-kid', dx: 22 },
+      { tex: 'family', dx: 42 },
+      { tex: 'npc-kid', dx: 64 },
+      { tex: 'family', dx: 84 },
+    ];
+    for (const m of layout) {
+      const npc = new Npc(scene, x + m.dx, floorY, { texture: m.tex, minX, maxX, speed: this.speed });
+      npc.group = this;
+      this.members.push(npc);
+      onCreate(npc);
+    }
+  }
+
+  get blocking(): boolean {
+    return this.members.some((m) => m.blocking);
+  }
+
+  update(): void {
+    const lead = this.members[0];
+    const tail = this.members[this.members.length - 1];
+    if (lead.x <= this.minX) this.dir = 1;
+    if (tail.x >= this.maxX) this.dir = -1;
+    const moving = this.members.every((m) => m.state === 'walk');
+    for (const m of this.members) {
+      (m.body as Phaser.Physics.Arcade.Body).setVelocityX(moving ? this.speed * this.dir : 0);
+      m.setFlipX(this.dir < 0);
+    }
+  }
+
+  requestPass(): void {
+    if (!this.blocking) return;
+    this.members.forEach((m) => (m.state = 'waiting'));
+    this.members[2].say('...we\'re looking', ACTION.excuseDelayMs + 300);
+    this.scene.time.delayedCall(ACTION.excuseDelayMs + 300, () => this.members.forEach((m) => m.stepAside()));
+  }
+
+  hearYell(): void {
+    this.members.forEach((m) => (m.state = 'waiting'));
+    this.members[2].say('rude!', ACTION.yellDelayMs);
+    this.scene.time.delayedCall(ACTION.yellDelayMs, () => this.members.forEach((m) => m.stepAside()));
+  }
+
+  getShoved(_fromX: number): void {
+    this.members.forEach((m) => m.stepAside());
+    this.members[2].say('@#!', 1000, PALETTE.coral);
+  }
+}

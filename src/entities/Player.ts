@@ -1,0 +1,165 @@
+import Phaser from 'phaser';
+import { ACTION, COOL, PLAYER } from '../config/tuning';
+import { PALETTE } from '../config/palette';
+import type { InputState } from '../systems/InputState';
+
+export type PlayerAction = 'excuse' | 'yell' | 'shove';
+
+/**
+ * Heavy T. Mario-style feel: acceleration, coyote time, jump buffering, variable jump height.
+ * One action button escalates by how long you hold it: tap = excuse me, hold = yell, long hold = shove.
+ * Emits 'action' (PlayerAction) for the level to resolve against nearby people.
+ */
+export class Player extends Phaser.Physics.Arcade.Sprite {
+  facing = 1;
+  frozen = false;
+  private lastGroundedAt = 0;
+  private jumpPressedAt = -Infinity;
+  private jumpWasDown = false;
+  private jumping = false;
+  private wasGrounded = true;
+  private actionDownAt: number | null = null;
+  private actionFired = false;
+  private invulnUntil = 0;
+  private charge: Phaser.GameObjects.Graphics;
+
+  constructor(scene: Phaser.Scene, x: number, y: number) {
+    super(scene, x, y, 'heavyt');
+    scene.add.existing(this);
+    scene.physics.add.existing(this);
+    this.setOrigin(0.5, 1).setDepth(10);
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setSize(PLAYER.width, PLAYER.height).setOffset((32 - PLAYER.width) / 2, 48 - PLAYER.height);
+    body.setMaxVelocityX(PLAYER.runSpeed).setMaxVelocityY(700);
+    body.setDragX(PLAYER.drag);
+    body.setGravityY(PLAYER.gravity);
+    body.setCollideWorldBounds(true);
+    this.charge = scene.add.graphics().setDepth(40);
+  }
+
+  get body_(): Phaser.Physics.Arcade.Body {
+    return this.body as Phaser.Physics.Arcade.Body;
+  }
+
+  get invulnerable(): boolean {
+    return this.scene.time.now < this.invulnUntil;
+  }
+
+  update(input: InputState, time: number): void {
+    const body = this.body_;
+    if (this.frozen) {
+      body.setAccelerationX(0);
+      this.charge.clear();
+      return;
+    }
+
+    // --- run ---
+    const grounded = body.blocked.down || body.touching.down;
+    const accel = grounded ? PLAYER.accelGround : PLAYER.accelAir;
+    if (input.left && !input.right) {
+      body.setAccelerationX(-accel);
+      this.facing = -1;
+    } else if (input.right && !input.left) {
+      body.setAccelerationX(accel);
+      this.facing = 1;
+    } else {
+      body.setAccelerationX(0);
+    }
+    this.setFlipX(this.facing < 0);
+
+    // --- jump: coyote time + buffer + variable height ---
+    if (grounded) {
+      this.lastGroundedAt = time;
+      this.jumping = false;
+    }
+    const jumpDown = input.jump;
+    if (jumpDown && !this.jumpWasDown) this.jumpPressedAt = time;
+    const buffered = time - this.jumpPressedAt <= PLAYER.jumpBufferMs;
+    const coyote = time - this.lastGroundedAt <= PLAYER.coyoteMs;
+    if (buffered && coyote && !this.jumping) {
+      body.setVelocityY(PLAYER.jumpVelocity);
+      this.jumping = true;
+      this.jumpPressedAt = -Infinity;
+      this.lastGroundedAt = -Infinity;
+      this.squash(0.9, 1.1);
+    }
+    if (!jumpDown && this.jumpWasDown && body.velocity.y < 0) {
+      body.setVelocityY(body.velocity.y * PLAYER.jumpCutMultiplier);
+    }
+    this.jumpWasDown = jumpDown;
+
+    if (grounded && !this.wasGrounded) this.squash(1.1, 0.9);
+    this.wasGrounded = grounded;
+
+    // little run bob so the block feels alive until real animation lands
+    if (grounded && Math.abs(body.velocity.x) > 20) {
+      this.setAngle(Math.sin(time / 60) * 3);
+    } else {
+      this.setAngle(0);
+    }
+
+    // --- action button: tap / hold / long hold ---
+    this.updateAction(input, time);
+    if (input.yellShortcutPressed) this.emit('action', 'yell' as PlayerAction);
+  }
+
+  private updateAction(input: InputState, time: number): void {
+    const down = input.action;
+    if (down && this.actionDownAt === null) {
+      this.actionDownAt = time;
+      this.actionFired = false;
+    }
+    if (down && this.actionDownAt !== null) {
+      const held = time - this.actionDownAt;
+      if (!this.actionFired && held >= ACTION.shoveHoldMs) {
+        this.actionFired = true;
+        this.emit('action', 'shove' as PlayerAction);
+      }
+      this.drawCharge(held);
+    }
+    if (!down && this.actionDownAt !== null) {
+      const held = time - this.actionDownAt;
+      if (!this.actionFired) {
+        this.emit('action', (held >= ACTION.yellHoldMs ? 'yell' : 'excuse') as PlayerAction);
+      }
+      this.actionDownAt = null;
+      this.charge.clear();
+    }
+  }
+
+  /** A ring over Heavy T's head that fills: blue = excuse me, orange = yell, coral = shove. */
+  private drawCharge(held: number): void {
+    const g = this.charge;
+    g.clear();
+    if (this.actionFired) return;
+    const t = Math.min(held / ACTION.shoveHoldMs, 1);
+    const color = held >= ACTION.yellHoldMs ? (t >= 0.85 ? PALETTE.coral : PALETTE.warn) : PALETTE.blue;
+    const cx = this.x;
+    const cy = this.y - 56;
+    g.lineStyle(3, PALETTE.ink, 0.35).strokeCircle(cx, cy, 6);
+    g.lineStyle(3, color, 1);
+    g.beginPath();
+    g.arc(cx, cy, 6, -Math.PI / 2, -Math.PI / 2 + t * Math.PI * 2);
+    g.strokePath();
+  }
+
+  /** Bumped into someone or something: knockback, flash, brief invulnerability. Returns false if invulnerable. */
+  hurt(fromX: number): boolean {
+    if (this.invulnerable || this.frozen) return false;
+    this.invulnUntil = this.scene.time.now + COOL.hitInvulnMs;
+    const dir = this.x < fromX ? -1 : 1;
+    this.body_.setVelocity(PLAYER.knockbackX * dir, PLAYER.knockbackY);
+    this.scene.tweens.add({ targets: this, alpha: 0.3, duration: 90, yoyo: true, repeat: 4, onComplete: () => this.setAlpha(1) });
+    this.scene.cameras.main.shake(120, 0.004);
+    return true;
+  }
+
+  private squash(sx: number, sy: number): void {
+    this.scene.tweens.add({ targets: this, scaleX: sx, scaleY: sy, duration: 70, yoyo: true });
+  }
+
+  destroy(fromScene?: boolean): void {
+    this.charge?.destroy();
+    super.destroy(fromScene);
+  }
+}

@@ -1,0 +1,145 @@
+import Phaser from 'phaser';
+import { PALETTE } from '../config/palette';
+
+/**
+ * Draws every placeholder texture in code, so the game runs with zero art files.
+ * When Thai's sprite sheets land in assets/sprites, they replace these by key.
+ */
+export class BootScene extends Phaser.Scene {
+  constructor() {
+    super('Boot');
+  }
+
+  create(): void {
+    this.makeHeavyT();
+    this.makePerson('npc', 24, 46, PALETTE.npc, PALETTE.npcDark);
+    this.makePerson('npc-kid', 18, 32, PALETTE.family, PALETTE.npcDark);
+    this.makePerson('family', 22, 44, PALETTE.family, PALETTE.npcDark);
+    this.makeAppShopper();
+    this.makeCart();
+    this.makePickups();
+    this.makeDoor();
+    this.makeStation();
+    this.scene.start('Title');
+  }
+
+  private gfx(): Phaser.GameObjects.Graphics {
+    return this.make.graphics({ x: 0, y: 0 }, false);
+  }
+
+  /** Heavy T placeholder: big head, coral body, ink outline, facing right. */
+  private makeHeavyT(): void {
+    const g = this.gfx();
+    // body
+    g.fillStyle(PALETTE.ink).fillRoundedRect(5, 19, 22, 24, 4);
+    g.fillStyle(PALETTE.coral).fillRoundedRect(6, 20, 20, 22, 3);
+    // legs
+    g.fillStyle(PALETTE.ink).fillRect(8, 41, 6, 7).fillRect(18, 41, 6, 7);
+    // head (a third of his height)
+    g.fillStyle(PALETTE.ink).fillCircle(16, 11, 11);
+    g.fillStyle(0xd9a37e).fillCircle(16, 11, 10);
+    // hair/cap
+    g.fillStyle(PALETTE.ink).fillRect(6, 1, 20, 6);
+    // eye + smile, looking right
+    g.fillStyle(PALETTE.ink).fillRect(21, 9, 3, 3);
+    g.fillRect(19, 15, 6, 1);
+    g.generateTexture('heavyt', 32, 48);
+    g.destroy();
+  }
+
+  private makePerson(key: string, w: number, h: number, body: number, outline: number): void {
+    const g = this.gfx();
+    const head = Math.round(w * 0.42);
+    g.fillStyle(outline).fillRoundedRect(1, head * 2 - 2, w - 2, h - head * 2 + 2, 3);
+    g.fillStyle(body).fillRoundedRect(2, head * 2 - 1, w - 4, h - head * 2 - 1, 3);
+    g.fillStyle(outline).fillCircle(w / 2, head, head);
+    g.fillStyle(0xe8d2b8).fillCircle(w / 2, head, head - 1);
+    g.fillStyle(outline).fillRect(w / 2 - 3, head - 1, 2, 2).fillRect(w / 2 + 2, head - 1, 2, 2);
+    g.generateTexture(key, w, h);
+    g.destroy();
+  }
+
+  private makeAppShopper(): void {
+    const g = this.gfx();
+    g.fillStyle(PALETTE.ink).fillRoundedRect(1, 18, 22, 28, 3);
+    g.fillStyle(PALETTE.appShopper).fillRoundedRect(2, 19, 20, 26, 3);
+    g.fillStyle(PALETTE.ink).fillCircle(12, 10, 10);
+    g.fillStyle(0xe8d2b8).fillCircle(12, 10, 9);
+    // earbuds + glowing phone held up to the face
+    g.fillStyle(0xffffff).fillRect(2, 9, 2, 3).fillRect(20, 9, 2, 3);
+    g.fillStyle(PALETTE.ink).fillRect(15, 13, 7, 10);
+    g.fillStyle(0x9fe8ff).fillRect(16, 14, 5, 8);
+    g.generateTexture('appshopper', 24, 46);
+    g.destroy();
+  }
+
+  private makeCart(): void {
+    const g = this.gfx();
+    g.lineStyle(2, PALETTE.ink);
+    g.fillStyle(PALETTE.cart).fillRect(2, 4, 30, 16);
+    g.strokeRect(2, 4, 30, 16);
+    g.lineBetween(32, 4, 36, 0);
+    g.fillStyle(PALETTE.ink).fillCircle(8, 24, 3).fillCircle(28, 24, 3);
+    g.generateTexture('cart', 38, 28);
+    g.destroy();
+  }
+
+  private makePickups(): void {
+    let g = this.gfx();
+    // coffee cup
+    g.fillStyle(PALETTE.ink).fillRect(1, 2, 10, 12);
+    g.fillStyle(PALETTE.paper).fillRect(2, 3, 8, 10);
+    g.fillStyle(PALETTE.coffee).fillRect(2, 6, 8, 4);
+    g.fillStyle(PALETTE.ink).fillRect(0, 1, 12, 2);
+    g.generateTexture('coffee', 12, 14);
+    g.destroy();
+
+    // sample cup (tinted good/gross at runtime)
+    g = this.gfx();
+    g.fillStyle(PALETTE.ink).fillRect(1, 4, 10, 7);
+    g.fillStyle(0xffffff).fillRect(2, 5, 8, 5);
+    g.fillStyle(PALETTE.ink).fillRect(5, 0, 1, 5);
+    g.generateTexture('sample', 12, 11);
+    g.destroy();
+
+    // hot dog combo
+    g = this.gfx();
+    g.fillStyle(0xd9a55a).fillRoundedRect(0, 2, 18, 7, 3);
+    g.fillStyle(0xb5473a).fillRoundedRect(2, 3, 14, 4, 2);
+    g.fillStyle(0xf2c230).fillRect(4, 4, 10, 1);
+    g.generateTexture('hotdog', 18, 10);
+    g.destroy();
+
+    // ingredient (a glinting star)
+    g = this.gfx();
+    g.fillStyle(PALETTE.ink).fillCircle(7, 7, 7);
+    g.fillStyle(PALETTE.ingredient).fillCircle(7, 7, 6);
+    g.fillStyle(0xffffff).fillRect(4, 4, 2, 2);
+    g.generateTexture('ingredient', 14, 14);
+    g.destroy();
+
+    // a fly, the tell for a gross sample
+    g = this.gfx();
+    g.fillStyle(PALETTE.ink).fillRect(0, 0, 2, 2);
+    g.generateTexture('fly', 2, 2);
+    g.destroy();
+  }
+
+  private makeDoor(): void {
+    const g = this.gfx();
+    g.fillStyle(PALETTE.ink).fillRect(0, 0, 36, 60);
+    g.fillStyle(PALETTE.coral).fillRect(3, 3, 30, 57);
+    g.fillStyle(PALETTE.paper).fillRect(6, 8, 24, 20);
+    g.generateTexture('exit', 36, 60);
+    g.destroy();
+  }
+
+  private makeStation(): void {
+    const g = this.gfx();
+    g.fillStyle(PALETTE.ink).fillRect(0, 10, 40, 22);
+    g.fillStyle(PALETTE.paper).fillRect(2, 12, 36, 18);
+    g.fillStyle(PALETTE.coral).fillRect(0, 0, 40, 10);
+    g.generateTexture('station', 40, 32);
+    g.destroy();
+  }
+}
