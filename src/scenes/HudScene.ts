@@ -77,7 +77,10 @@ export class HudScene extends Phaser.Scene {
     ev.on('chase-start', onChase);
     ev.on('chase-end', onChaseEnd);
     ev.on('respect', onRespect);
+    const onTurn = (joke: string) => this.endCapTurn(joke);
+    ev.on('aisle-turn', onTurn);
     this.events.once('shutdown', () => {
+      ev.off('aisle-turn', onTurn);
       ev.off('chase-start', onChase);
       ev.off('chase-end', onChaseEnd);
       ev.off('respect', onRespect);
@@ -99,6 +102,46 @@ export class HudScene extends Phaser.Scene {
         .setPadding(6, 3, 6, 3);
       this.tweens.add({ targets: hint, alpha: 0, delay: 7000, duration: 800 });
     }
+  }
+
+  /**
+   * Rounding the end of an aisle: an end-cap display swings in from the right like you're turning
+   * the corner (a quick fake-3D squash), holds a beat for the joke, and swings out to the left.
+   */
+  private endCapTurn(joke: string): void {
+    const W = VIEW.width;
+    const H = VIEW.height;
+    const w = W * 0.84;
+    const h = H * 0.8;
+    const c = this.add.container(W * 1.4, H / 2).setDepth(100);
+    c.add(this.add.rectangle(0, 0, w, h, PALETTE.coral).setStrokeStyle(6, PALETTE.ink));
+    c.add(this.add.rectangle(0, -h / 2 + 34, w - 24, 44, PALETTE.paper).setStrokeStyle(3, PALETTE.ink));
+    c.add(this.add.text(0, -h / 2 + 34, 'END CAP', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: CSS.coral, resolution: 2 }).setOrigin(0.5));
+    // stacked product on three shelves
+    const colors = [0xf2c230, 0x3a4c7e, 0x4caf50, 0xf29330, 0xa78bc9, 0x9fd3f0];
+    for (let row = 0; row < 3; row++) {
+      const y = -h / 2 + 96 + row * 74;
+      c.add(this.add.rectangle(0, y + 30, w - 24, 6, PALETTE.ink));
+      for (let i = 0; i < 9; i++) {
+        c.add(this.add.rectangle(-w / 2 + 50 + i * ((w - 80) / 8), y + 6, 44, 42, colors[(i + row * 2) % colors.length]).setStrokeStyle(2, PALETTE.ink));
+      }
+    }
+    c.add(
+      this.add
+        .text(0, h / 2 - 54, joke, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: CSS.paper, align: 'center', wordWrap: { width: w - 60 }, resolution: 2 })
+        .setOrigin(0.5)
+        .setStroke(CSS.ink, 6),
+    );
+    c.setScale(0.12, 0.92);
+    this.tweens.chain({
+      targets: c,
+      tweens: [
+        { x: W / 2, scaleX: 1, scaleY: 1, duration: 320, ease: 'Cubic.easeOut' },
+        { x: W / 2, duration: 520 },
+        { x: -W * 0.4, scaleX: 0.12, scaleY: 0.92, duration: 300, ease: 'Cubic.easeIn' },
+      ],
+      onComplete: () => c.destroy(),
+    });
   }
 
   private flashUntil = 0;

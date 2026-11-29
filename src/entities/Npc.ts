@@ -173,6 +173,26 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   }
 }
 
+/**
+ * Part of a crowd: steps out into your lane for a couple of seconds, then back into the crowd.
+ * Excuse me and yell work as usual.
+ */
+export class Popper extends Npc {
+  constructor(scene: Phaser.Scene, x: number, floorY: number, texture = 'npc') {
+    super(scene, x, floorY, { texture, minX: x, maxX: x, speed: 0 });
+    // start in the crowd, staggered so they don't all step out at once
+    this.scene.time.delayedCall(Phaser.Math.Between(10, 1600), () => this.stepAside());
+  }
+
+  returnToLane(): void {
+    super.returnToLane();
+    this.say(Phaser.Utils.Array.GetRandom(['scuse me', '*ticket*', 'is that 4,018?', 'oh, sorry']), 800);
+    this.later(Phaser.Math.Between(1300, 2300), () => {
+      if (this.state === 'walk') this.stepAside();
+    });
+  }
+}
+
 /** App Shopper: fast, eyes on the phone, changes direction without looking, earbuds in (ignores yelling). */
 export class AppShopper extends Npc {
   private nextTurn = 0;

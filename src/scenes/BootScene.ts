@@ -42,6 +42,7 @@ export class BootScene extends Phaser.Scene {
     this.makePickups();
     this.makeDoor();
     this.makeStation();
+    this.makeSetPieceArt();
     this.scene.start('Title');
   }
 
@@ -212,5 +213,116 @@ export class BootScene extends Phaser.Scene {
     g.fillStyle(PALETTE.coral).fillRect(0, 0, 40, 10);
     g.generateTexture('station', 40, 32);
     g.destroy();
+  }
+
+  /** Greybox art for the Level 1 set pieces: stockers, the butcher, fruit, boxes, meat, the car, kiosks. */
+  private makeSetPieceArt(): void {
+    const tex = (key: string, w: number, h: number, draw: (g: Phaser.GameObjects.Graphics) => void) => {
+      const g = this.gfx();
+      draw(g);
+      g.generateTexture(key, w, h);
+      g.destroy();
+    };
+    const ink = PALETTE.ink;
+    // people in uniform: a body color, an apron, a hat
+    const worker = (key: string, shirt: number, apron: number, hat: number) =>
+      tex(key, 24, 46, (g) => {
+        g.fillStyle(ink).fillRoundedRect(1, 18, 22, 28, 3);
+        g.fillStyle(shirt).fillRoundedRect(2, 19, 20, 26, 3);
+        g.fillStyle(apron).fillRect(6, 24, 12, 21);
+        g.fillStyle(ink).fillCircle(12, 10, 10);
+        g.fillStyle(0xd9a37e).fillCircle(12, 10, 9);
+        g.fillStyle(hat).fillRect(3, 0, 18, 5);
+        g.fillStyle(ink).fillRect(9, 9, 2, 2).fillRect(14, 9, 2, 2);
+      });
+    worker('stocker', 0x4f8a5b, 0x2f5d3a, 0x2f5d3a); // Stole Paycheck green
+    worker('butcher', 0xffffff, 0xc94b4b, 0xffffff);
+    worker('greeter', 0x3a4c7e, 0x2c3a63, 0xec5840); // Costmore navy, red cap
+    // a parent with a cart: the baby sits in the seat
+    tex('parent-cart', 60, 46, (g) => {
+      g.fillStyle(ink).fillRoundedRect(1, 18, 22, 28, 3);
+      g.fillStyle(0xa78bc9).fillRoundedRect(2, 19, 20, 26, 3);
+      g.fillStyle(ink).fillCircle(12, 10, 10);
+      g.fillStyle(0xe8d2b8).fillCircle(12, 10, 9);
+      g.lineStyle(2, ink).fillStyle(PALETTE.cart).fillRect(24, 22, 32, 16).strokeRect(24, 22, 32, 16);
+      g.fillStyle(ink).fillCircle(30, 42, 3).fillCircle(50, 42, 3);
+      // baby in the seat
+      g.fillStyle(ink).fillCircle(30, 16, 6);
+      g.fillStyle(0xf3d6c0).fillCircle(30, 16, 5);
+      g.fillStyle(0xf2c230).fillRect(25, 9, 10, 3);
+    });
+    // produce: small (orange) and big (cantaloupe) rollers
+    tex('fruit-s', 10, 10, (g) => {
+      g.fillStyle(ink).fillCircle(5, 5, 5);
+      g.fillStyle(0xf29330).fillCircle(5, 5, 4);
+      g.fillStyle(0x4caf50).fillRect(4, 0, 2, 2);
+    });
+    tex('fruit-l', 18, 18, (g) => {
+      g.fillStyle(ink).fillCircle(9, 9, 9);
+      g.fillStyle(0xd8c48a).fillCircle(9, 9, 8);
+      g.lineStyle(1, 0xb5a06a).strokeCircle(9, 9, 5);
+    });
+    tex('box', 12, 10, (g) => {
+      g.fillStyle(ink).fillRect(0, 0, 12, 10);
+      g.fillStyle(0xc89b62).fillRect(1, 1, 10, 8);
+      g.fillStyle(0xa57a45).fillRect(1, 4, 10, 1);
+    });
+    tex('can', 8, 10, (g) => {
+      g.fillStyle(ink).fillRect(0, 0, 8, 10);
+      g.fillStyle(0xd0d4da).fillRect(1, 1, 6, 8);
+      g.fillStyle(PALETTE.coral).fillRect(1, 3, 6, 4);
+    });
+    tex('kale', 10, 10, (g) => {
+      g.fillStyle(ink).fillCircle(5, 5, 5);
+      g.fillStyle(0x3e8e41).fillCircle(5, 5, 4);
+      g.fillStyle(0x6cc070).fillCircle(4, 4, 2);
+    });
+    // the butcher's three cuts
+    tex('meat-rib', 18, 12, (g) => {
+      g.fillStyle(ink).fillRoundedRect(0, 1, 16, 11, 4);
+      g.fillStyle(0xb5473a).fillRoundedRect(1, 2, 14, 9, 4);
+      g.fillStyle(0xf2e6d8).fillRect(14, 4, 4, 3);
+    });
+    tex('meat-turkey', 18, 14, (g) => {
+      g.fillStyle(ink).fillEllipse(8, 8, 16, 12);
+      g.fillStyle(0xd99a52).fillEllipse(8, 8, 14, 10);
+      g.fillStyle(0xf2e6d8).fillRect(14, 2, 3, 3).fillRect(1, 2, 3, 3);
+    });
+    tex('meat-fish', 20, 10, (g) => {
+      g.fillStyle(ink).fillEllipse(9, 5, 16, 9);
+      g.fillStyle(0x9fb8c8).fillEllipse(9, 5, 14, 7);
+      g.fillStyle(0x9fb8c8).fillTriangle(16, 5, 20, 1, 20, 9);
+      g.fillStyle(ink).fillRect(4, 4, 1, 1);
+    });
+    // the spot stealer's car (side view)
+    tex('car', 72, 30, (g) => {
+      g.fillStyle(ink).fillRoundedRect(0, 10, 72, 16, 4);
+      g.fillStyle(0x6f8fb8).fillRoundedRect(1, 11, 70, 14, 4);
+      g.fillStyle(ink).fillRoundedRect(14, 1, 40, 12, 4);
+      g.fillStyle(0x6f8fb8).fillRoundedRect(15, 2, 38, 11, 4);
+      g.fillStyle(0xbfe3f2).fillRect(18, 4, 15, 7).fillRect(36, 4, 15, 7);
+      g.fillStyle(ink).fillCircle(16, 26, 5).fillCircle(56, 26, 5);
+      g.fillStyle(0x9aa0ac).fillCircle(16, 26, 2).fillCircle(56, 26, 2);
+      g.fillStyle(0xffe08a).fillRect(69, 13, 3, 3);
+    });
+    // the yellow A-frame wet floor sign
+    tex('aframe', 12, 16, (g) => {
+      g.fillStyle(ink).fillTriangle(6, 0, 0, 16, 12, 16);
+      g.fillStyle(0xf2c230).fillTriangle(6, 2, 2, 15, 10, 15);
+      g.fillStyle(ink).fillRect(5, 7, 2, 4).fillRect(5, 12, 2, 1);
+    });
+    // self-checkout kiosk
+    tex('kiosk', 26, 44, (g) => {
+      g.fillStyle(ink).fillRect(4, 0, 18, 44);
+      g.fillStyle(0xdfe3ea).fillRect(5, 1, 16, 42);
+      g.fillStyle(0x3a4c7e).fillRect(7, 4, 12, 10);
+      g.fillStyle(0x9fe8ff).fillRect(8, 5, 10, 8);
+      g.fillStyle(ink).fillRect(0, 22, 26, 3);
+      g.fillStyle(PALETTE.coral).fillRect(18, 0, 4, 3);
+    });
+    // a pothole (sits over a gap in the ground)
+    tex('pothole', 34, 6, (g) => {
+      g.fillStyle(0x3b3f46).fillEllipse(17, 3, 34, 6);
+    });
   }
 }

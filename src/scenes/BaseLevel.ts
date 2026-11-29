@@ -4,7 +4,7 @@ import { CSS, FONT, PALETTE } from '../config/palette';
 import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
 import { InputState } from '../systems/InputState';
 import { Player, type PlayerAction } from '../entities/Player';
-import { Npc, NpcGroup } from '../entities/Npc';
+import { Npc, NpcGroup, Popper } from '../entities/Npc';
 import { Staff, type ChaseResult } from '../entities/Staff';
 import { saveBest, tierFor } from '../systems/Progress';
 
@@ -53,7 +53,7 @@ interface CheckpointSign {
 /** Where the "you are here" star sits on the directory sign, from its bottom center. */
 const DIRECTORY_STAR = { x: 4, y: 33 };
 
-type PickupKind = 'coffee' | 'goodSample' | 'grossSample' | 'hotDog' | 'ingredient' | 'coupon';
+type PickupKind = 'coffee' | 'goodSample' | 'grossSample' | 'hotDog' | 'ingredient' | 'coupon' | 'meat';
 /** Pickups that come back after a while instead of being gone for good. */
 const RESTOCKS: PickupKind[] = ['goodSample', 'grossSample'];
 
@@ -88,6 +88,7 @@ export abstract class BaseLevel extends Phaser.Scene {
   private cleanSince = 0;
 
   init(data: LevelStartData): void {
+    this.tickers = [];
     // dev shortcut: ?cool=25 starts the level at that Cool
     const devCool = Number(new URLSearchParams(location.search).get('cool'));
     this.startCool = data.startCool ?? (devCool > 0 ? devCool : COOL.start);
@@ -126,6 +127,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.solids = this.physics.add.staticGroup();
     this.hazards = this.physics.add.staticGroup();
     this.pickups = this.physics.add.group({ allowGravity: false, immovable: true });
+    this.things = this.physics.add.group();
+    this.movers = this.physics.add.group({ allowGravity: false, immovable: true });
 
     this.buildLevel();
 
@@ -141,6 +144,12 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.physics.add.overlap(this.player, npc, () => this.bumpInto(npc));
     }
     if (this.exit) this.physics.add.overlap(this.player, this.exit, () => this.complete());
+    this.physics.add.collider(this.things, this.solids, (t) => this.thingLanded(t as Phaser.Physics.Arcade.Image));
+    this.physics.add.overlap(this.player, this.things, (_p, t) => this.hitByThing(t as Phaser.Physics.Arcade.Image));
+    this.physics.add.collider(this.player, this.movers, (_p, m) => {
+      const mover = m as Phaser.Physics.Arcade.Image;
+      if (mover.getData('moving') && this.player.hurt(mover.x)) this.cool.apply(COOL.bump, 'bump');
+    });
     this.player.on('action', (a: PlayerAction) => this.doAction(a));
 
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
@@ -162,6 +171,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.player.update(this.input_, time);
     if (this.staff && !this.staff.done) this.staff.tick(delta, this.player, this.playerHidden());
     this.updateTug(time);
+    for (const t of this.tickers) t(time, delta);
     for (const c of this.checkpoints) if (!c.lit && !this.finished && this.player.x >= c.x) this.lightCheckpoint(c, true);
     if (this.slipZone && !this.player.slipping && !this.physics.overlap(this.player, this.slipZone)) this.slipZone = undefined;
     this.vogueWatch(time);
@@ -210,6 +220,282 @@ export abstract class BaseLevel extends Phaser.Scene {
     body.checkCollision.down = false;
     body.checkCollision.left = false;
     body.checkCollision.right = false;
+  }
+
+  // ---------- set pieces: things that move and hurt, and the people who send them ----------
+
+  /** Rolling fruit, falling boxes, thrown kale: moving things that cost Cool on contact. */
+  protected things!: Phaser.Physics.Arcade.Group;
+  /** Solid things that move (the spot stealer's car). Stand on them; get hit while they move and it costs Cool. */
+  protected movers!: Phaser.Physics.Arcade.Group;
+  private tickers: ((time: number, delta: number) => void)[] = [];
+
+  /** Is Heavy T within `range` px (horizontally) of x? */
+  protected near(x: number, range: number): boolean {
+    return !!this.player && Math.abs(this.player.x - x) <= range;
+  }
+
+  /** Run `fn` every minMs..maxMs while `when()` is true (first time shortly after it becomes true). */
+  protected every(minMs: number, maxMs: number, when: () => boolean, fn: () => void): void {
+    let next = -1;
+    this.tickers.push((time) => {
+      if (this.finished || !this.player || !when()) return;
+      if (next < 0) next = time + 400;
+      if (time < next) return;
+      next = time + Phaser.Math.Between(minMs, maxMs);
+      fn();
+    });
+  }
+
+  /** Run `fn` once, the first time `when()` is true. */
+  protected once(when: () => boolean, fn: () => void): void {
+    let done = false;
+    this.tickers.push(() => {
+      if (done || this.finished || !this.player || !when()) return;
+      done = true;
+      fn();
+    });
+  }
+
+  protected spawnThing(
+    x: number,
+    y: number,
+    key: string,
+    vx: number,
+    vy: number,
+    opts: { cost?: number; reason?: CoolReason; breakOnLand?: boolean; lifeMs?: number; spin?: boolean } = {},
+  ): Phaser.Physics.Arcade.Image {
+    const t = this.things.create(x, y, key) as Phaser.Physics.Arcade.Image;
+    t.setDepth(7)
+      .setData('cost', opts.cost ?? COOL.bump)
+      .setData('reason', opts.reason ?? 'bump')
+      .setData('breakOnLand', opts.breakOnLand ?? true);
+    const b = t.body as Phaser.Physics.Arcade.Body;
+    b.setGravityY(700).setVelocity(vx, vy).setBounce(0, 0.15);
+    if (key.startsWith('fruit')) b.setCircle(t.width / 2);
+    if (opts.spin) b.setAngularVelocity(vx * 3);
+    this.time.delayedCall(opts.lifeMs ?? 6000, () => t.active && t.destroy());
+    return t;
+  }
+
+  private thingLanded(t: Phaser.Physics.Arcade.Image): void {
+    const b = t.body as Phaser.Physics.Arcade.Body;
+    if (t.getData('rolling')) return;
+    if (!t.getData('breakOnLand')) {
+      // rollers keep rolling, spinning the way they go
+      t.setData('rolling', true);
+      b.setAngularVelocity(b.velocity.x * 6);
+      return;
+    }
+    if (t.getData('harmless')) return;
+    t.setData('harmless', true);
+    b.setVelocity(0, 0).setAngularVelocity(0);
+    this.tweens.add({ targets: t, alpha: 0, delay: 250, duration: 300, onComplete: () => t.destroy() });
+  }
+
+  private hitByThing(t: Phaser.Physics.Arcade.Image): void {
+    if (this.finished || t.getData('harmless')) return;
+    if (this.player.hurt(t.x)) {
+      this.cool.apply(t.getData('cost') as number, t.getData('reason') as CoolReason);
+      this.cleanSince = 0;
+      t.setData('harmless', true);
+      const poof = this.add.circle(t.x, t.y, 5, 0xffffff, 0.9).setDepth(30);
+      this.tweens.add({ targets: poof, scale: 2, alpha: 0, duration: 220, onComplete: () => poof.destroy() });
+      t.destroy();
+    }
+  }
+
+  /** A gap in the floor: the ground stops at x and picks up again at x + w. Fall in and it's a pitfall. */
+  protected pothole(x: number, w = 30): void {
+    this.add.rectangle(x + w / 2, this.floorY + 10, w, 20, 0x2a2d33).setDepth(3);
+    this.add.rectangle(x + w / 2, this.floorY + 1, w + 6, 3, 0x3b3f46).setDepth(3);
+  }
+
+  /** Grocery stocker restocking a display: fruit rolls off toward you. Jump the fruit, then get past them. */
+  protected produceStocker(x: number): void {
+    const F = this.floorY;
+    // the display crate behind them, piled with fruit
+    this.add.rectangle(x + 20, F - 14, 34, 28, 0x8a5a3c).setDepth(2).setStrokeStyle(1, PALETTE.ink);
+    for (let i = 0; i < 7; i++) this.add.circle(x + 6 + i * 4.5, F - 30 - (i % 2) * 3, 3, i % 3 ? 0xf29330 : 0xd8c48a).setDepth(2);
+    this.addNpc(new Npc(this, x, F, { texture: 'stocker', minX: x, maxX: x, speed: 0 }));
+    this.every(1500, 2300, () => this.near(x, 280) && this.player.x < x, () => {
+      const big = Math.random() < 0.35;
+      const f = this.spawnThing(x - 16, F - 14, big ? 'fruit-l' : 'fruit-s', big ? -75 : -105, -60, { breakOnLand: false, lifeMs: 5000 });
+      f.setData('big', big);
+    });
+  }
+
+  /**
+   * A stocker up a ladder knocking stock off the top shelf. High ladders you walk under; a low one
+   * you duckwalk under. Either way, watch your head.
+   */
+  protected ladderStocker(x: number, low = false): void {
+    const F = this.floorY;
+    const top = low ? F - PLAYER.crouchHeight - 10 : F - 94; // where the stocker stands
+    const g = this.add.graphics().setDepth(3);
+    g.lineStyle(2, 0x8a8f99);
+    g.lineBetween(x - 16, F, x - 7, top).lineBetween(x + 16, F, x + 7, top);
+    for (let y = F - 14; y > top; y -= 14) {
+      const k = (F - y) / (F - top);
+      g.lineBetween(x - 16 + 9 * k, y, x + 16 - 9 * k, y);
+    }
+    g.fillStyle(0x8a8f99).fillRect(x - 9, top - 2, 18, 3);
+    this.add.image(x, top - 2, 'stocker').setOrigin(0.5, 1).setDepth(4);
+    if (low) this.clearance(x, 30, top - 46, top + 1);
+    this.every(1000, 1600, () => this.near(x, 200), () => {
+      this.spawnThing(x + Phaser.Math.Between(-30, 30), top - 34, Math.random() < 0.5 ? 'box' : 'can', 0, 20, { spin: true });
+    });
+  }
+
+  /** Something you can't stand up under: walk in standing and bonk it; duckwalk under. */
+  private clearance(x: number, w: number, top: number, bottom: number): void {
+    const zone = this.add.rectangle(x, (top + bottom) / 2, w, bottom - top, 0x000000, 0);
+    zone.setData('cost', COOL.bump);
+    this.hazards.add(zone);
+  }
+
+  /** Someone who throws things at you in an arc when you get close: the cart baby, the bad-sample server. */
+  protected thrower(
+    x: number,
+    y: number,
+    keys: string[],
+    opts: { range?: number; cost?: number; reason?: CoolReason; every?: [number, number]; says?: () => void; tint?: number } = {},
+  ): void {
+    const [lo, hi] = opts.every ?? [1300, 2000];
+    this.every(lo, hi, () => this.near(x, opts.range ?? 230), () => {
+      const flight = 0.8;
+      const dx = this.player.x - x;
+      const vx = Phaser.Math.Clamp(dx / flight, -230, 230);
+      const t = this.spawnThing(x, y, Phaser.Utils.Array.GetRandom(keys), vx, -250, { cost: opts.cost, reason: opts.reason, spin: true });
+      if (opts.tint) t.setTint(opts.tint);
+      opts.says?.();
+    });
+  }
+
+  /** A parent loading a cart (harmless) while the baby in the seat throws it all back out at you. */
+  protected cartBaby(x: number): void {
+    const F = this.floorY;
+    this.add.image(x, F, 'parent-cart').setOrigin(0.5, 1).setDepth(4);
+    const lines = ['NO KALE.', 'BLEH!', 'mine', 'yeet'];
+    const bubble = () => {
+      if (Math.random() < 0.4) this.floatText(x + 6, F - 46, Phaser.Utils.Array.GetRandom(lines), CSS.coral);
+    };
+    this.thrower(x + 6, F - 34, ['kale', 'box', 'can', 'fruit-s'], { says: bubble });
+  }
+
+  /** The bad-sample server: throws sugar-free eggnog and kale shots. Dodge them. */
+  protected badSampleServer(x: number, text = 'sugar-free eggnog\n(sorry)'): void {
+    const F = this.floorY;
+    this.add.image(x, F - 18, 'npc').setOrigin(0.5, 1).setDepth(2).setTint(0xe8b4c8);
+    this.station(x, text);
+    for (let i = 0; i < 3; i++) this.add.image(x - 10 + i * 10, F - 36, 'sample').setTint(PALETTE.gross).setDepth(5);
+    this.thrower(x, F - 44, ['sample'], { cost: COOL.grossSample, reason: 'grossSample', every: [1200, 1800], range: 220, tint: PALETTE.gross });
+  }
+
+  /**
+   * The butcher counter: a crowd you weave through (people step out of it and back in) while the
+   * swamped butcher tosses meat over their heads. Catch the cuts for points.
+   */
+  protected butcherCounter(x1: number, x2: number, counterX: number, poppers: number[]): void {
+    const F = this.floorY;
+    this.crowd(x1, x2, poppers);
+    // the counter (stand on it if you like) with the butcher behind it and the ticket sign up high
+    this.add.image(counterX, F, 'station').setOrigin(0.5, 1).setDepth(4);
+    this.platform(counterX - 20, F - 32, 40, PALETTE.coral);
+    const butcher = this.add.image(counterX + 4, F - 22, 'butcher').setOrigin(0.5, 1).setDepth(3);
+    this.sign(counterX, F - 118, 'now serving: 12 · you are: 4,019', 7, CSS.ink, '#F2F0EAdd');
+    // the three cuts exist from the start (so a checkpoint remembers which you caught), hidden behind the counter
+    const cuts = ['meat-rib', 'meat-turkey', 'meat-fish'].map((key) => {
+      const m = this.addPickup('meat', counterX, F - 46, key);
+      if (m.active) m.disableBody(true, true).setData('waiting', true);
+      return m;
+    });
+    const calls: Record<string, string> = { 'meat-rib': 'PRIME RIB!', 'meat-turkey': 'TURKEY!', 'meat-fish': 'FISH!' };
+    this.every(1800, 2600, () => this.near(counterX, 340) && cuts.some((c) => c.getData('waiting')), () => {
+      const m = cuts.find((c) => c.getData('waiting'))!;
+      m.setData('waiting', false);
+      const landX = Phaser.Math.Clamp(this.player.x + Phaser.Math.Between(-30, 50), x1 + 10, counterX - 30);
+      m.enableBody(true, counterX, F - 46, true, true);
+      this.floatText(counterX, F - 70, calls[m.texture.key] ?? 'ORDER UP!', CSS.coral);
+      this.tweens.add({ targets: butcher, angle: -12, duration: 120, yoyo: true });
+      // a high arc over the crowd, landing on the floor where you can still grab it
+      const sx = counterX, sy = F - 46, peak = F - 120, ey = F - 8;
+      this.tweens.addCounter({
+        from: 0, to: 1, duration: 1100,
+        onUpdate: (tw) => {
+          const t = tw.getValue() ?? 0;
+          const y = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * peak + t * t * ey;
+          m.setPosition(sx + (landX - sx) * t, y).setAngle(t * 360);
+          (m.body as Phaser.Physics.Arcade.Body).reset(m.x, m.y);
+        },
+        onComplete: () => m.setAngle(0),
+      });
+    });
+  }
+
+  /** A crowd: background shoppers you walk past, plus a few who step out into your lane and back. */
+  protected crowd(x1: number, x2: number, poppers: number[]): void {
+    const F = this.floorY;
+    const keys = ['npc', 'family', 'npc-kid'];
+    const tints = [0xc9c3d8, 0xd8cfc3, 0xbfd3cf, 0xd8c3c3];
+    for (let x = x1; x < x2; x += Phaser.Math.Between(10, 18)) {
+      this.add.image(x, F - 8 - Phaser.Math.Between(0, 4), Phaser.Utils.Array.GetRandom(keys))
+        .setOrigin(0.5, 1).setScale(0.8).setAlpha(0.45).setTint(Phaser.Utils.Array.GetRandom(tints)).setDepth(1);
+    }
+    for (const px of poppers) this.addNpc(new Popper(this, px, F, Phaser.Utils.Array.GetRandom(['npc', 'family'])));
+  }
+
+  /**
+   * The spot stealer: when you get close, a car swoops into the spot ahead of you, and the driver
+   * gets out yelling that it was theirs. Climb over the car (or get the driver to move).
+   */
+  protected spotStealer(triggerX: number, parkX: number): void {
+    const F = this.floorY;
+    const car = this.movers.create(parkX + 260, F, 'car') as Phaser.Physics.Arcade.Image;
+    car.setOrigin(0.5, 1).setDepth(6).setVisible(false);
+    const body = car.body as Phaser.Physics.Arcade.Body;
+    body.setSize(70, 22).setOffset(1, 6);
+    body.enable = false;
+    this.once(() => this.player.x >= triggerX, () => {
+      car.setVisible(true).setData('moving', true);
+      body.enable = true;
+      this.tweens.add({
+        targets: car,
+        x: parkX,
+        duration: 900,
+        ease: 'Quad.easeOut',
+        onUpdate: () => body.reset(car.x, car.y),
+        onComplete: () => {
+          car.setData('moving', false);
+          this.cameras.main.shake(80, 0.003);
+          const driver = this.addNpc(new Npc(this, parkX - 46, F, { texture: 'npc', minX: parkX - 46, maxX: parkX - 46, speed: 0 }));
+          driver.setTint(0xe0a080).setFlipX(true);
+          driver.say('That was MY spot!', 1600, PALETTE.coral);
+          this.time.delayedCall(1800, () => driver.state === 'walk' && driver.say("I was CIRCLING.", 1400));
+        },
+      });
+    });
+  }
+
+  /** A store end-cap turn: Heavy T rounds the end of the aisle (a quick fake-3D swing) past a joke display. */
+  protected aisleTurn(x: number, joke: string): void {
+    this.once(() => this.player.x >= x, () => {
+      const p = this.player;
+      p.frozen = true;
+      p.setVelocity(0, 0);
+      this.events.emit('aisle-turn', joke);
+      this.time.delayedCall(1150, () => {
+        if (!this.finished && !p.tugging && !p.slipping) p.frozen = false;
+      });
+    });
+  }
+
+  /** A wet floor: the puddle and its yellow A-frame sign, which goes over when you slip. */
+  protected wetFloor(x: number): void {
+    const F = this.floorY;
+    const zone = this.addHazard(x, F, 28, 3, 0x9fd3f0).setData('slip', true);
+    const sign = this.add.image(x + 22, F, 'aframe').setOrigin(0.5, 1).setDepth(6);
+    zone.setData('aframe', sign);
   }
 
   /**
@@ -275,6 +561,8 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   protected addNpc(npc: Npc): Npc {
     this.npcs.push(npc);
+    // people who show up mid-level (the spot stealer) need their bump wired up now
+    if (this.player) this.physics.add.overlap(this.player, npc, () => this.bumpInto(npc));
     return npc;
   }
 
@@ -283,8 +571,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.groups.push(g);
   }
 
-  protected addPickup(kind: PickupKind, x: number, y: number): Phaser.Physics.Arcade.Image {
-    const tex = { coffee: 'coffee', goodSample: 'sample', grossSample: 'sample', hotDog: 'hotdog', ingredient: 'ingredient', coupon: 'coupon' }[kind];
+  protected addPickup(kind: PickupKind, x: number, y: number, texture?: string): Phaser.Physics.Arcade.Image {
+    const tex = texture ?? { coffee: 'coffee', goodSample: 'sample', grossSample: 'sample', hotDog: 'hotdog', ingredient: 'ingredient', coupon: 'coupon', meat: 'meat-rib' }[kind];
     const img = this.pickups.create(x, y, tex) as Phaser.Physics.Arcade.Image;
     const id = this.pickupSeq++;
     img.setData('kind', kind).setData('id', id).setDepth(8);
@@ -372,6 +660,12 @@ export abstract class BaseLevel extends Phaser.Scene {
       if (this.slipZone === zone) return;
       if (this.player.slip()) {
         this.slipZone = zone;
+        // the yellow A-frame sign goes over on its side
+        const aframe = zone.getData('aframe') as Phaser.GameObjects.Image | undefined;
+        if (aframe && !aframe.getData('down')) {
+          aframe.setData('down', true);
+          this.tweens.add({ targets: aframe, angle: this.player.facing * 90, duration: 260, ease: 'Bounce.easeOut' });
+        }
         this.cool.apply(COOL.slip, 'slip');
         this.cleanSince = 0;
         this.time.delayedCall(700, () => this.playerSays(Phaser.Utils.Array.GetRandom(LINES.slip), PALETTE.blue));
@@ -399,6 +693,9 @@ export abstract class BaseLevel extends Phaser.Scene {
         break;
       case 'coupon':
         this.addPoints(SCORE.coupon);
+        break;
+      case 'meat':
+        this.addPoints(SCORE.meat, 'nice catch');
         break;
       case 'grossSample':
         this.cool.apply(COOL.grossSample, 'grossSample');
