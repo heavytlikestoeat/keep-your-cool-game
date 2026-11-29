@@ -203,7 +203,19 @@ export class Shuffler extends Npc {
     this.scene.time.delayedCall(Phaser.Math.Between(10, 1200), () => this.stepAside());
   }
 
+  private warned = false;
+
   returnToLane(): void {
+    // the tell: a hop and a "!" before they step out, so you can get clear
+    if (!this.warned) {
+      this.warned = true;
+      this.say('!', 700, PALETTE.coral);
+      this.setAlpha(0.85);
+      this.scene.tweens.add({ targets: this, y: this.y - 4, duration: 110, yoyo: true, repeat: 2 });
+      this.later(750, () => this.returnToLane());
+      return;
+    }
+    this.warned = false;
     super.returnToLane();
     // out in the lane: shuffle a bit to one side, then back into the crowd
     const to = Phaser.Math.Clamp(this.x + Phaser.Math.Between(30, 70) * (Math.random() < 0.5 ? -1 : 1), this.minX, this.maxX);
@@ -229,7 +241,7 @@ export class SpaceHolder extends Npc {
     floorY: number,
     private readonly watch: () => { x: number; facing: number } | undefined,
   ) {
-    super(scene, x, floorY, { texture: 'holder-sit', minX: x - 34, maxX: x + 34, speed: 0 });
+    super(scene, x, floorY, { texture: 'holder-sit', minX: x - 24, maxX: x + 24, speed: 0 });
     this.home = x;
     this.sit();
   }
@@ -244,7 +256,7 @@ export class SpaceHolder extends Npc {
 
   private stand(): void {
     this.seated = false;
-    this.speed = 120;
+    this.speed = 75;
     this.setTexture('npc');
     this.setTint(0xe0a080);
     (this.body as Phaser.Physics.Arcade.Body).setSize(19, 42).setOffset(2, 4);
@@ -256,7 +268,7 @@ export class SpaceHolder extends Npc {
     if (p && this.state === 'walk') {
       const dx = this.x - p.x;
       const facingMe = Math.sign(dx) === Math.sign(p.facing) || Math.abs(dx) < 8;
-      const close = Math.abs(dx) < 140;
+      const close = Math.abs(dx) < 110;
       if (this.seated && close && facingMe) this.stand();
       else if (!this.seated && (!close || !facingMe)) this.sit();
     }

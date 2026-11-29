@@ -13,9 +13,9 @@ const SP_GREEN_CSS = '#2F7D4A';
  *   1. Stole Paycheck lot (0–900): the spot stealer (excuse me / yell tutorial), potholes (jump tutorial)
  *   2. Stole Paycheck (900–6260): produce, four aisles with end caps, the butcher counter round,
  *      self-checkout (the Red Hat Lady mini-boss lands here next)
- *   3. Costmore lot (6260–8880): the car-at-the-camera intro, parked rows with cars backing out,
- *      space holders, traffic lanes, potholes, the gas station
- *   4. Costmore (8880–11720): the original greybox, shifted right (reworked next)
+ *   3. Costmore lot (6260–10060): the car-at-the-camera intro, two long parked rows (backers at the
+ *      ends, a space holder in the middle), aisles with one car at a time, potholes, the gas station
+ *   4. Costmore (10060–12900): the original greybox, shifted right (reworked next)
  *   5. The rotisserie chicken chase comes in a later build.
  *
  * Every section has a checkpoint at its start and midpoint.
@@ -24,7 +24,7 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Bulk Run';
-  readonly worldWidth = 11720;
+  readonly worldWidth = 12900;
 
   constructor() {
     super('Level1');
@@ -34,7 +34,7 @@ export class Level1Scene extends BaseLevel {
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
-    this.buildCostmore(8320);
+    this.buildCostmore(9500);
   }
 
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
@@ -50,14 +50,13 @@ export class Level1Scene extends BaseLevel {
     this.ground(790, 900, 0x5d6168);
     for (let x = 30; x < 880; x += 60) if (x < 610 || x > 800) this.add.rectangle(x, F + 8, 24, 2, 0xf2c230).setDepth(3);
 
-    // a car swoops into the spot ahead of you, the driver says it was theirs: the excuse me / yell tutorial
-    this.spotStealer(60, 420, () =>
+    // a car pulls into a spot ahead (background), the driver gets out and comes at you: the excuse me / yell tutorial
+    this.spotStealer(60, 300, () =>
       this.showTutorial('excuse', {
         title: "\"Hey, that's MY spot!\"",
         tips: [
           ['Tap C', 'Excuse me. Free, but slow. Up to 2 people close to you step aside.'],
           ['Hold C', 'Yell. Costs 10 Cool, but everyone nearby moves, whole groups at once.'],
-          ['↑ / Space', 'Or skip the conversation and climb over the car.'],
         ],
       }),
     );
@@ -70,7 +69,7 @@ export class Level1Scene extends BaseLevel {
       ],
     });
 
-    this.addPickup('coupon', 420, F - 42); // on the car roof
+    this.addPickup('coupon', 420, F - 14);
     this.addPickup('coupon', 635, F - 56); // over the potholes
     this.addPickup('coupon', 775, F - 56);
 
@@ -180,14 +179,14 @@ export class Level1Scene extends BaseLevel {
     this.add.rectangle(6252, F - 30, 16, 60, SP_GREEN).setDepth(1);
   }
 
-  // ---------- 3. Costmore parking lot (6260–8880) ----------
+  // ---------- 3. Costmore parking lot (6260–10060) ----------
   private buildCostmoreLot(): void {
     const F = this.floorY;
     const L = 6260;
-    const E = 8880;
+    const E = 10060;
     this.lotBackdrop(L, E);
-    // ground, with potholes
-    const holes = [6880, 7560, 8060];
+    // ground, with potholes, each with room around it
+    const holes = [L + 330, L + 1770, L + 3150];
     let gx = L;
     for (const h of holes) {
       this.ground(gx, h, 0x5d6168);
@@ -198,33 +197,36 @@ export class Level1Scene extends BaseLevel {
 
     // walking out of Stole Paycheck: a car races straight at you (cutscene), then a checkpoint
     this.lotIntro(L + 40);
-    this.checkpoint(L + 190);
+    this.checkpoint(L + 200);
 
-    // row A: parked cars, a couple that back out, one dibs spot
-    this.sign(L + 330, F - 96, 'COSTMORE PARKING · ROW A', 8, CSS.ink);
-    this.parkedRow(L + 290, ['car', 'backer', 'car', 'dibs', 'car', 'backer', 'car'], 70);
-    this.addPickup('coupon', L + 500, F - 60);
+    // row A: 14 spots. Backers at the start and two at the end, one space holder in the middle.
+    const rowA = L + 460;
+    this.sign(rowA + 120, F - 96, 'COSTMORE PARKING · ROW A', 8, CSS.ink);
+    this.parkedRow(rowA, ['backer', 'car', 'car', 'car', 'car', 'car', 'car', 'dibs', 'car', 'car', 'car', 'car', 'backer', 'backer']);
+    this.addPickup('coupon', rowA + 64 * 4, F - 14);
+    this.addPickup('coupon', rowA + 64 * 10, F - 14);
 
-    // traffic lane
-    this.trafficLane(6900, 7120);
+    // the aisle between rows: one car at a time comes down it, turns into your lane
+    this.trafficLane(L + 1400, L + 1640);
 
-    // row B: more backers, two space holders
-    this.checkpoint(7160);
-    this.sign(7330, F - 96, 'ROW B · (B is for "bring snacks")', 8, CSS.ink);
-    this.parkedRow(7230, ['backer', 'car', 'dibs', 'car', 'backer', 'empty', 'dibs', 'car'], 70);
-    this.addPickup('coupon', 7575, F - 56);
-    this.addPickup('coffee', 7440, F - 64);
+    // row B
+    this.checkpoint(L + 1700);
+    const rowB = L + 1900;
+    this.sign(rowB + 120, F - 96, 'ROW B · (B is for "bring snacks")', 8, CSS.ink);
+    this.parkedRow(rowB, ['backer', 'car', 'car', 'car', 'car', 'car', 'dibs', 'car', 'car', 'car', 'car', 'car', 'backer', 'backer']);
+    this.addPickup('coffee', rowB + 64 * 3, F - 60);
+    this.addPickup('coupon', rowB + 64 * 9, F - 14);
 
-    // traffic lane
-    this.trafficLane(7800, 8020, [1800, 3000]);
+    this.trafficLane(L + 2840, L + 3080);
 
-    // the gas station: the line, the absurd price, cars pulling in across your path
-    this.sign(8120, F - 150, 'COSTMORE GAS', 12, CSS.coral);
-    this.sign(8120, F - 122, '$8.99 · members $8.98 · save 1¢ a gallon!', 8, CSS.ink, '#F2F0EAdd');
-    for (let x = 8100; x < 8700; x += 64) this.add.image(x, F - 40, 'car').setOrigin(0.5, 1).setDepth(0.2).setAlpha(0.45).setScale(0.7);
-    this.sign(8240, F - 66, 'line starts here →\n(it does not)', 7, CSS.ink);
-    this.gasPumps(8180, [8330, 8530]);
-    this.addPickup('coupon', 8075, F - 56);
+    // the gas station: the line, the absurd price, one car at a time pulling in across your path
+    const gas = L + 3260;
+    this.sign(gas + 160, F - 150, 'COSTMORE GAS', 12, CSS.coral);
+    this.sign(gas + 160, F - 122, '$8.99 · members $8.98 · save 1¢ a gallon!', 8, CSS.ink, '#F2F0EAdd');
+    for (let x = gas; x < gas + 440; x += 64) this.add.image(x, F - 40, 'car').setOrigin(0.5, 1).setDepth(0.2).setAlpha(0.45).setScale(0.7);
+    this.sign(gas + 40, F - 66, 'line starts here →\n(it does not)', 7, CSS.ink);
+    this.gasPumps(gas, [gas + 180, gas + 360]);
+    this.addPickup('coupon', L + 3165, F - 56);
 
     // the Costmore front door
     this.add.rectangle(E - 20, F - 90, 40, 180, PALETTE.blue).setDepth(0);

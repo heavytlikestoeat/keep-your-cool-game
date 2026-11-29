@@ -149,14 +149,22 @@ export abstract class BaseLevel extends Phaser.Scene {
     if (this.exit) this.physics.add.overlap(this.player, this.exit, () => this.complete());
     this.physics.add.collider(this.things, this.solids, (t) => this.thingLanded(t as Phaser.Physics.Arcade.Image));
     this.physics.add.overlap(this.player, this.things, (_p, t) => this.hitByThing(t as Phaser.Physics.Arcade.Image));
-    this.physics.add.collider(this.player, this.movers, (_p, m) => {
-      const mover = m as Phaser.Physics.Arcade.Image;
-      // riding on top of a moving car is fine; getting hit by one isn't
-      const pb = this.player.body as Phaser.Physics.Arcade.Body;
-      const mb = mover.body as Phaser.Physics.Arcade.Body;
-      if (pb.bottom <= mb.top + 4) return;
-      if (mover.getData('moving') && this.player.hurt(mover.x)) this.cool.apply(COOL.bump, 'bump');
-    });
+    this.physics.add.collider(
+      this.player,
+      this.movers,
+      (_p, m) => {
+        const mover = m as Phaser.Physics.Arcade.Image;
+        // riding on top of a moving car is fine; getting hit by one isn't (once per car)
+        const pb = this.player.body as Phaser.Physics.Arcade.Body;
+        const mb = mover.body as Phaser.Physics.Arcade.Body;
+        if (pb.bottom <= mb.top + 4) return;
+        if (mover.getData('moving') && this.player.hurt(mover.x)) {
+          this.cool.apply(COOL.bump, 'bump');
+          mover.setData('ghost', true); // it already got you: let it pass through instead of shoving you down the lot
+        }
+      },
+      (_p, m) => !(m as Phaser.Physics.Arcade.Image).getData('ghost'),
+    );
     this.player.on('action', (a: PlayerAction) => this.doAction(a));
 
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
@@ -487,7 +495,23 @@ export abstract class BaseLevel extends Phaser.Scene {
           if (t > 0.5) m.setDepth(8);
           (m.body as Phaser.Physics.Arcade.Body).reset(m.x, m.y);
         },
-        onComplete: () => m.setAngle(0),
+        onComplete: () => {
+          m.setAngle(0);
+          // on the floor for a few seconds, then it blinks and it's gone
+          this.time.delayedCall(2600, () => {
+            if (!m.active) return;
+            this.tweens.add({
+              targets: m,
+              alpha: 0.2,
+              duration: 120,
+              yoyo: true,
+              repeat: 5,
+              onComplete: () => {
+                if (m.active) m.disableBody(true, true);
+              },
+            });
+          });
+        },
       });
       thrown++;
       if (thrown >= goods.length) {
@@ -515,52 +539,59 @@ export abstract class BaseLevel extends Phaser.Scene {
   }
 
   /**
-   * The spot stealer: when you get close, a car swoops into the spot ahead of you, and the driver
-   * gets out yelling that it was theirs. Climb over the car (or get the driver to move).
+   * The spot stealer: a car pulls into the spot ahead of you (in the background: you can walk right
+   * past it), the driver gets out and comes over: "Hey, that's MY spot!" Walk up to him and the game
+   * stops to teach excuse me vs. yell. One thing at a time.
    */
-  protected spotStealer(triggerX: number, parkX: number, onParked?: () => void): void {
+  protected spotStealer(triggerX: number, parkX: number, onMeet?: () => void): void {
     const F = this.floorY;
-    const car = this.movers.create(parkX + 260, F, 'car') as Phaser.Physics.Arcade.Image;
-    car.setOrigin(0.5, 1).setDepth(6).setVisible(false);
-    const body = car.body as Phaser.Physics.Arcade.Body;
-    body.setSize(70, 22).setOffset(1, 6);
-    body.enable = false;
+    const car = this.add.image(parkX + 300, F - 14, 'car').setOrigin(0.5, 1).setDepth(0.6).setScale(0.9).setFlipX(true).setVisible(false);
     this.once(() => this.player.x >= triggerX && this.player.x < parkX - 60, () => {
-      car.setVisible(true).setData('moving', true);
-      body.enable = true;
+      car.setVisible(true);
       this.tweens.add({
         targets: car,
         x: parkX,
-        duration: 900,
+        duration: 1200,
         ease: 'Quad.easeOut',
-        onUpdate: () => body.reset(car.x, car.y),
         onComplete: () => {
-          car.setData('moving', false);
-          this.cameras.main.shake(80, 0.003);
-          // the driver gets out and paces in front of the car, fuming
-          const driver = this.addNpc(new Npc(this, parkX - 48, F, { texture: 'npc', minX: parkX - 78, maxX: parkX - 44, speed: 26 }));
-          driver.setTint(0xe0a080).setFlipX(true);
-          driver.say("Hey, that's MY spot!", 1800, PALETTE.coral);
-          this.time.delayedCall(2200, () => driver.state === 'walk' && driver.say('I was CIRCLING.', 1400));
-          this.time.delayedCall(700, () => onParked?.());
+          // the door opens, he gets out and steps into your lane
+          const door = this.add.rectangle(parkX - 8, F - 32, 14, 12, 0x6f8fb8).setDepth(0.7).setStrokeStyle(1, PALETTE.ink);
+          this.tweens.add({ targets: door, x: parkX - 22, duration: 200 });
+          const driver = this.addNpc(new Npc(this, parkX - 30, F, { texture: 'npc', minX: parkX - 70, maxX: parkX - 30, speed: 0 }));
+          driver.setTint(0xe0a080).setFlipX(true).setAlpha(0).setY(F - 12).setScale(0.85);
+          this.tweens.add({
+            targets: driver,
+            alpha: 1,
+            y: F,
+            scale: 1,
+            x: parkX - 46,
+            duration: 500,
+            onComplete: () => {
+              door.destroy();
+              driver.say("Hey, that's MY spot!", 2200, PALETTE.coral);
+              driver.speed = 22; // pacing, fuming
+              this.time.delayedCall(2600, () => driver.state === 'walk' && driver.say('I was CIRCLING.', 1400));
+              this.once(() => Math.abs(this.player.x - driver.x) < 90, () => onMeet?.());
+            },
+          });
         },
       });
     });
   }
 
+
   // ---------- parking lots ----------
 
   /**
-   * A row of parked cars, rear ends toward you, tail lights and all. Now and then a car's reverse
-   * lights come on and it backs out into your lane: jump on it or get out of the way. Then it drives
-   * off and, a while later, someone else parks there. Empty spots (`dibs`) get a space holder.
+   * A row of parked cars, rear ends toward you. A backer's reverse lights blink, then it backs out
+   * into your lane once (jump on it or get out of the way) and drives off. A `dibs` spot is empty
+   * except for a space holder in a lawn chair.
    */
-  protected parkedRow(x1: number, spots: ('car' | 'backer' | 'dibs' | 'empty')[], spacing = 70): void {
+  protected parkedRow(x1: number, spots: ('car' | 'backer' | 'dibs' | 'empty')[], spacing = 64): void {
     const F = this.floorY;
     const tints = [0x6f8fb8, 0xd8d8d8, 0x3a3f4a, 0xb85a5a, 0x8fb88f, 0xe0c070];
     spots.forEach((kind, i) => {
       const x = x1 + i * spacing;
-      // the painted spot lines
       this.add.rectangle(x - spacing / 2, F - 22, 2, 18, 0xf2f0ea).setDepth(0.3).setAlpha(0.7);
       if (kind === 'empty') return;
       if (kind === 'dibs') {
@@ -573,91 +604,89 @@ export abstract class BaseLevel extends Phaser.Scene {
     });
   }
 
+  /** Backs out once, when you're coming up on it. */
   private backingCar(parked: Phaser.GameObjects.Image, tint: number): void {
     const F = this.floorY;
     const x = parked.x;
     const lights = [-1, 1].map((s) => this.add.rectangle(x + s * 17, F - 33, 7, 4, 0xffffff).setDepth(0.6).setVisible(false));
-    let busy = false;
-    this.every(3500, 6500, () => !busy && this.near(x, 260), () => {
-      busy = true;
-      // reverse lights blink a couple of times: the tell
+    this.once(() => this.player.x < x && x - this.player.x < 190, () => {
+      // reverse lights blink: the tell
       lights.forEach((l) => l.setVisible(true));
       this.tweens.add({ targets: lights, alpha: 0.2, duration: 160, yoyo: true, repeat: 3 });
       this.time.delayedCall(1100, () => {
-        lights.forEach((l) => l.setVisible(false).setAlpha(1));
+        lights.forEach((l) => l.destroy());
         parked.setVisible(false);
-        // the car backs out toward you and into your lane, as a solid you can stand on
         const car = this.movers.create(x, F - 18, 'car-rear') as Phaser.Physics.Arcade.Image;
         car.setOrigin(0.5, 1).setScale(0.8).setTint(tint).setDepth(6).setData('moving', true);
         const body = car.body as Phaser.Physics.Arcade.Body;
         body.setSize(54, 26).setOffset(1, 8);
-        this.tweens.add({
+        this.tweens.chain({
           targets: car,
-          y: F,
-          scale: 1,
-          duration: 900,
-          ease: 'Sine.easeOut',
-          onUpdate: () => body.reset(car.x, car.y),
-          onComplete: () => {
-            car.setData('moving', false);
-            this.time.delayedCall(1300, () => {
-              // turns and drives off down the lane
-              const dir = Math.random() < 0.5 ? -1 : 1;
-              car.setTexture('car').setFlipX(dir < 0).setData('moving', true);
-              body.setSize(70, 22).setOffset(1, 6);
-              this.tweens.add({
-                targets: car,
-                x: x + dir * 420,
-                duration: 1600,
-                ease: 'Quad.easeIn',
-                onUpdate: () => body.reset(car.x, car.y),
-                onComplete: () => {
-                  car.destroy();
-                  // someone else pulls in a while later
-                  this.time.delayedCall(Phaser.Math.Between(2500, 4500), () => {
-                    parked.setVisible(true).setAlpha(0);
-                    this.tweens.add({ targets: parked, alpha: 1, duration: 400 });
-                    busy = false;
-                  });
-                },
-              });
-            });
-          },
+          tweens: [
+            // backs out into your lane
+            { y: F, scale: 1, duration: 1000, ease: 'Sine.easeOut', onUpdate: () => body.reset(car.x, car.y), onComplete: () => car.setData('moving', false) },
+            { y: F, duration: 1400 },
+            // turns and drives off, away from you
+            {
+              x: x + 460,
+              duration: 2600,
+              ease: 'Quad.easeIn',
+              onStart: () => {
+                car.setTexture('car').setData('moving', true);
+                body.setSize(70, 22).setOffset(1, 6);
+              },
+              onUpdate: () => body.reset(car.x, car.y),
+            },
+          ],
+          onComplete: () => car.destroy(),
         });
       });
     });
   }
 
   /**
-   * A traffic lane between parking rows: cars turn in from the back of the lot at one end, drive
-   * across the lane along your path, and turn off into the back at the other end. Jump over them,
-   * ride on top, or wait for a gap. Getting hit costs Cool.
+   * A traffic lane between parking rows: now and then one car comes down the aisle toward the
+   * camera, turns into your lane, drives across it and off into the next aisle. One at a time.
+   * Jump over it, ride on top, or wait. Getting hit costs Cool.
    */
-  protected trafficLane(x1: number, x2: number, every: [number, number] = [2200, 3600]): void {
+  protected trafficLane(x1: number, x2: number, every: [number, number] = [5000, 8000]): void {
     const F = this.floorY;
+    const mid = (x1 + x2) / 2;
     for (let x = x1 + 10; x < x2; x += 40) this.add.rectangle(x, F + 8, 20, 2, 0xf2f2f2).setDepth(3);
-    this.sign((x1 + x2) / 2, F - 92, 'traffic: look both ways', 7, CSS.coral);
-    let dir = 1;
-    const speed = 140;
-    this.every(every[0], every[1], () => this.near((x1 + x2) / 2, 340), () => {
-      dir = -dir;
-      const from = dir > 0 ? x1 + 20 : x2 - 20;
-      const to = dir > 0 ? x2 - 20 : x1 + 20;
-      // turning in from the back of the lot
-      const car = this.movers.create(from, F - 18, 'car') as Phaser.Physics.Arcade.Image;
-      car.setOrigin(0.5, 1).setDepth(6).setFlipX(dir < 0).setScale(0.75).setAlpha(0.6);
-      car.setTint(Phaser.Utils.Array.GetRandom([0xffffff, 0xf2c8c8, 0xc8d8f2, 0xd8f2c8, 0xe0c070]));
-      const body = car.body as Phaser.Physics.Arcade.Body;
-      body.setSize(70, 22).setOffset(1, 6);
-      body.enable = false;
-      this.tweens.chain({
-        targets: car,
-        tweens: [
-          { y: F, scale: 1, alpha: 1, duration: 350, ease: 'Sine.easeOut', onComplete: () => { body.enable = true; car.setData('moving', true); body.reset(car.x, car.y); } },
-          { x: to, duration: (Math.abs(to - from) / speed) * 1000, onUpdate: () => body.reset(car.x, car.y) },
-          { y: F - 18, scale: 0.75, alpha: 0, duration: 350, onStart: () => { body.enable = false; } },
-        ],
-        onComplete: () => car.destroy(),
+    this.sign(mid, F - 92, 'look both ways', 7, CSS.coral);
+    let busy = false;
+    this.every(every[0], every[1], () => !busy && this.near(mid, 360), () => {
+      busy = true;
+      const dir = this.player.x < mid ? -1 : 1; // turns toward you
+      const tint = Phaser.Utils.Array.GetRandom([0xffffff, 0xf2c8c8, 0xc8d8f2, 0xd8f2c8, 0xe0c070]);
+      // coming down the aisle toward the camera, headlights first
+      const front = this.add.image(mid, F - 40, 'car-front').setOrigin(0.5, 1).setScale(0.3).setDepth(0.6).setTint(tint);
+      this.tweens.add({
+        targets: front,
+        y: F,
+        scale: 0.9,
+        duration: 1500,
+        ease: 'Sine.easeIn',
+        onComplete: () => {
+          front.destroy();
+          // turns into your lane and drives across it
+          const car = this.movers.create(mid, F, 'car') as Phaser.Physics.Arcade.Image;
+          car.setOrigin(0.5, 1).setDepth(6).setFlipX(dir < 0).setTint(tint).setData('moving', true);
+          const body = car.body as Phaser.Physics.Arcade.Body;
+          body.setSize(70, 22).setOffset(1, 6);
+          const to = dir < 0 ? x1 - 60 : x2 + 60;
+          this.tweens.chain({
+            targets: car,
+            tweens: [
+              { x: to, duration: (Math.abs(to - mid) / 110) * 1000, onUpdate: () => body.reset(car.x, car.y) },
+              { y: F - 18, scale: 0.7, alpha: 0, duration: 400, onStart: () => { body.enable = false; } },
+            ],
+            onComplete: () => {
+              car.destroy();
+              busy = false;
+            },
+          });
+        },
       });
     });
   }
@@ -669,41 +698,29 @@ export abstract class BaseLevel extends Phaser.Scene {
   protected gasPumps(x1: number, pumps: number[]): void {
     const F = this.floorY;
     this.add.rectangle((x1 + pumps[pumps.length - 1] + 60) / 2, F - 130, pumps[pumps.length - 1] - x1 + 120, 10, PALETTE.coral).setDepth(0.4);
-    for (const px of pumps) {
-      this.add.image(px, F - 20, 'pump').setOrigin(0.5, 1).setDepth(0.5);
-      let busy = false;
-      this.every(2600, 4400, () => !busy && this.near(px, 280), () => {
-        busy = true;
-        const car = this.movers.create(px + 260, F, 'car') as Phaser.Physics.Arcade.Image;
-        car.setOrigin(0.5, 1).setDepth(6).setFlipX(true).setData('moving', true).setTint(Phaser.Utils.Array.GetRandom([0xffffff, 0xe0c070, 0xb85a5a]));
-        const body = car.body as Phaser.Physics.Arcade.Body;
-        body.setSize(70, 22).setOffset(1, 6);
-        this.tweens.add({
-          targets: car,
-          x: px + 10,
-          duration: 1200,
-          ease: 'Quad.easeOut',
-          onUpdate: () => body.reset(car.x, car.y),
-          onComplete: () => {
-            car.setData('moving', false);
-            this.time.delayedCall(2400, () => {
-              car.setData('moving', true);
-              this.tweens.add({
-                targets: car,
-                x: px - 320,
-                duration: 1500,
-                ease: 'Quad.easeIn',
-                onUpdate: () => body.reset(car.x, car.y),
-                onComplete: () => {
-                  car.destroy();
-                  busy = false;
-                },
-              });
-            });
-          },
-        });
+    for (const px of pumps) this.add.image(px, F - 20, 'pump').setOrigin(0.5, 1).setDepth(0.5);
+    // one car at a time pulls in to a pump across your path, fills up, pulls out
+    let busy = false;
+    this.every(4500, 7000, () => !busy && this.near((x1 + pumps[pumps.length - 1]) / 2, 360), () => {
+      busy = true;
+      const px = Phaser.Utils.Array.GetRandom(pumps);
+      const car = this.movers.create(px + 300, F, 'car') as Phaser.Physics.Arcade.Image;
+      car.setOrigin(0.5, 1).setDepth(6).setFlipX(true).setData('moving', true).setTint(Phaser.Utils.Array.GetRandom([0xffffff, 0xe0c070, 0xb85a5a]));
+      const body = car.body as Phaser.Physics.Arcade.Body;
+      body.setSize(70, 22).setOffset(1, 6);
+      this.tweens.chain({
+        targets: car,
+        tweens: [
+          { x: px + 10, duration: 2200, ease: 'Quad.easeOut', onUpdate: () => body.reset(car.x, car.y), onComplete: () => car.setData('moving', false) },
+          { x: px + 10, duration: 3200 },
+          { x: px - 340, duration: 2600, ease: 'Quad.easeIn', onStart: () => car.setData('moving', true), onUpdate: () => body.reset(car.x, car.y) },
+        ],
+        onComplete: () => {
+          car.destroy();
+          busy = false;
+        },
       });
-    }
+    });
   }
 
   /**
