@@ -5,11 +5,13 @@ import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
 import type { TutorialCard } from './OverlayScenes';
 import { InputState } from '../systems/InputState';
 import { Player, type PlayerAction } from '../entities/Player';
-import { AppShopper, Npc, NpcGroup, Popper, Shuffler, SpaceHolder } from '../entities/Npc';
+import { AppShopper, FreezerOpener, Npc, NpcGroup, Popper, Shuffler, SpaceHolder } from '../entities/Npc';
 import { Staff, type ChaseResult } from '../entities/Staff';
 import { saveBest, tierFor } from '../systems/Progress';
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
+/** dev shortcut: ?notut skips the tutorial cards */
+const NO_TUTORIALS = new URLSearchParams(location.search).has('notut');
 
 /** Everything needed to pick a level back up at a checkpoint. */
 export interface Checkpoint {
@@ -351,7 +353,8 @@ export abstract class BaseLevel extends Phaser.Scene {
       ease: 'Quad.easeIn',
       onComplete: () => {
         this.time.delayedCall(250, () => {
-          p.setPosition(x - 40, this.floorY);
+          // drop back in from the top, a few steps back
+          p.setPosition(x - 40, 30);
           (p.body as Phaser.Physics.Arcade.Body).setAllowGravity(true);
           (p.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y);
           p.frozen = false;
@@ -361,16 +364,16 @@ export abstract class BaseLevel extends Phaser.Scene {
   }
 
   /** Grocery stocker restocking a display: fruit rolls off toward you. Jump the fruit, then get past them. */
-  protected produceStocker(x: number): void {
+  protected produceStocker(x: number, rollers: string[] = ['fruit-s', 'fruit-l']): void {
     const F = this.floorY;
     // the display crate behind them, piled with fruit
     this.add.rectangle(x + 20, F - 14, 34, 28, 0x8a5a3c).setDepth(2).setStrokeStyle(1, PALETTE.ink);
     for (let i = 0; i < 7; i++) this.add.circle(x + 6 + i * 4.5, F - 30 - (i % 2) * 3, 3, i % 3 ? 0xf29330 : 0xd8c48a).setDepth(2);
     this.addNpc(new Npc(this, x, F, { texture: 'stocker', minX: x, maxX: x, speed: 0 }));
     this.every(1500, 2300, () => this.near(x, 280) && this.player.x < x, () => {
-      const big = Math.random() < 0.35;
-      const f = this.spawnThing(x - 16, F - 14, big ? 'fruit-l' : 'fruit-s', big ? -75 : -105, -60, { breakOnLand: false, lifeMs: 5000 });
-      f.setData('big', big);
+      const key = Phaser.Utils.Array.GetRandom(rollers);
+      const big = key === 'fruit-l';
+      this.spawnThing(x - 16, F - 14, key, big ? -75 : -105, -60, { breakOnLand: false, lifeMs: 5000 });
     });
   }
 
@@ -876,6 +879,177 @@ export abstract class BaseLevel extends Phaser.Scene {
     });
   }
 
+  // ---------- Costmore ----------
+
+  /**
+   * The membership checker at the door: walk past her standing up and she stops you ("Card,
+   * please!", knocked back, a little Cool). Duckwalk past and she never sees you. The door frame is
+   * too low to jump. The first time, the game stops to teach the duckwalk.
+   */
+  protected membershipChecker(x: number): void {
+    const F = this.floorY;
+    // the door frame: low enough that you can't jump past her
+    const header = this.add.rectangle(x, F - 62, 120, 10, PALETTE.blue).setDepth(4).setStrokeStyle(1, PALETTE.ink);
+    this.solids.add(header);
+    this.add.rectangle(x - 60, F - 31, 6, 62, PALETTE.blue).setDepth(0.9);
+    this.add.rectangle(x + 60, F - 31, 6, 62, PALETTE.blue).setDepth(0.9);
+    this.sign(x, F - 68, 'WELCOME TO COSTMORE', 7, CSS.paper, CSS.ink).setDepth(5);
+    // her stool and podium, behind the lane
+    this.add.rectangle(x + 4, F - 16, 16, 32, 0x8a5a3c).setDepth(0.95).setStrokeStyle(1, PALETTE.ink);
+    const her = this.add.image(x - 10, F - 2, 'greeter').setOrigin(0.5, 1).setDepth(1);
+    // her sight line: the lane in front of the podium, at standing height
+    const zone = { x1: x - 46, x2: x + 40 };
+    this.tutorialAt(x - 130, 'crouch', {
+      title: 'Membership cards only.',
+      tips: [
+        ['↓', 'Duckwalk: slow, low, and under the radar. No jumping while you do it.'],
+        ['Standing up', 'She stops you at the door. Card, please.'],
+      ],
+    });
+    let nextStop = 0;
+    this.tickers.push((time) => {
+      const p = this.player;
+      if (!p || this.finished || p.frozen) return;
+      if (p.x < zone.x1 || p.x > zone.x2 || p.crouching) return;
+      if (time < nextStop) return;
+      nextStop = time + 900;
+      this.tweens.add({ targets: her, x: her.x + 3, duration: 60, yoyo: true, repeat: 2 });
+      this.floatText(her.x, F - 54, 'Card, please!', CSS.coral);
+      if (p.hurt(x + 60)) this.cool.apply(COOL.bump, 'bump');
+    });
+  }
+
+  /** A Mega Man-style name card for a cast member's first appearance. Doesn't stop play. */
+  protected castIntro(x: number, name: string, line: string): void {
+    this.once(() => this.player.x >= x && this.player.x < x + 300, () => this.events.emit('cast-intro', name, line));
+  }
+
+  /**
+   * A freezer aisle: glass doors along the back. Shoppers walk to a door and open it, and an open
+   * door swings out into your lane as a wall you can't jump (bumping it costs Cool). Wait for it to
+   * close, then go.
+   */
+  protected freezerAisle(x1: number, x2: number, openers: number): void {
+    const F = this.floorY;
+    // the case along the back
+    this.add.rectangle((x1 + x2) / 2, F - 56, x2 - x1, 112, 0xdfeef5).setDepth(0.2).setStrokeStyle(1, PALETTE.ink);
+    this.sign((x1 + x2) / 2, F - 118, 'FROZEN · dress warm', 10, '#3A7CA5');
+    const doors: number[] = [];
+    for (let x = x1 + 40; x < x2 - 30; x += 64) doors.push(x);
+    const walls = doors.map((dx) => {
+      this.add.rectangle(dx, F - 56, 56, 100, 0xbfe3f2).setDepth(0.25).setStrokeStyle(2, 0x8fb8cc);
+      this.add.rectangle(dx + 20, F - 56, 3, 24, 0x8fb8cc).setDepth(0.26);
+      // the open door: a glass panel swung out across the lane, floor to ceiling
+      const panel = this.add.rectangle(dx + 26, F - 60, 8, 120, 0xbfe3f2, 0.85).setDepth(7).setStrokeStyle(2, 0x6fa8c4).setVisible(false);
+      const zone = this.add.rectangle(dx + 26, F - 108, 10, 216, 0x000000, 0);
+      zone.setData('cost', COOL.bump);
+      this.hazards.add(zone);
+      (zone.body as Phaser.Physics.Arcade.StaticBody).enable = false;
+      return { panel, zone };
+    });
+    const onDoor = (i: number, open: boolean) => {
+      const w = walls[i];
+      w.panel.setVisible(open);
+      (w.zone.body as Phaser.Physics.Arcade.StaticBody).enable = open;
+      if (open) {
+        w.panel.setScale(0.2, 1);
+        this.tweens.add({ targets: w.panel, scaleX: 1, duration: 200 });
+      }
+    };
+    for (let i = 0; i < openers; i++) {
+      // each opener works their own stretch of doors
+      const per = Math.ceil(doors.length / openers);
+      const mine = doors.slice(i * per, (i + 1) * per);
+      if (mine.length < 2) continue;
+      const idx = mine.map((d) => doors.indexOf(d));
+      this.addNpc(new FreezerOpener(this, F, mine, (k, open) => onDoor(idx[k], open), i % 2 ? 'family' : 'npc'));
+    }
+  }
+
+  /**
+   * The roving crowd: a long train of shoppers ("they have the TVs!") comes through from the right.
+   * You can't get past them; duck into the walk-in cooler (press down at its door) until they pass,
+   * and come out blue with icicles.
+   */
+  protected crowdTrain(x1: number, x2: number, coolerX: number, coolerName: string): void {
+    const F = this.floorY;
+    // the walk-in cooler door, with its prompt
+    this.add.rectangle(coolerX, F - 34, 40, 68, 0xd0d4da).setDepth(0.6).setStrokeStyle(2, PALETTE.ink);
+    this.add.rectangle(coolerX + 14, F - 34, 3, 14, PALETTE.ink).setDepth(0.61);
+    this.sign(coolerX, F - 72, `WALK-IN: ${coolerName}`, 7, CSS.paper, '#3A7CA5');
+    const prompt = this.sign(coolerX, F - 84, '↓ step in', 8, CSS.coral, '#F2F0EAdd').setVisible(false);
+    this.tutorialAt(coolerX - 60, `cooler`, {
+      title: 'Incoming crowd.',
+      tips: [
+        ['↓ at the door', 'Step into the walk-in cooler and let them pass. It is cold in there.'],
+        ['Hold C', 'Or yell them aside. All of them. It will cost you.'],
+      ],
+    });
+    let inside = false;
+    let insideSince = 0;
+    const train: Npc[] = [];
+    // the train starts when you get close to the cooler
+    this.once(() => this.player.x >= coolerX - 140 && this.player.x < x2, () => {
+      // just off the right edge of the screen, so they're coming right away
+      const startX = Math.min(x2, this.player.x + 240);
+      for (let i = 0; i < 9; i++) {
+        const npc = this.addNpc(new Npc(this, startX + i * 22, F, { texture: i % 3 === 1 ? 'npc-kid' : i % 2 ? 'family' : 'npc', minX: -99999, maxX: 99999, speed: 80 }));
+        npc.dir = -1;
+        npc.setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS));
+        train.push(npc);
+      }
+      train[0].say('THEY HAVE THE TVs!', 1600, PALETTE.coral);
+    });
+    this.tickers.push(() => {
+      const p = this.player;
+      if (!p) return;
+      // keep the train walking left, and clear it out once it's well past
+      for (const npc of train) {
+        if (npc.state === 'walk') (npc.body as Phaser.Physics.Arcade.Body).setVelocityX(-80);
+        npc.setFlipX(true);
+        if (npc.x < x1 - 200 && npc.active) {
+          npc.setActive(false).setVisible(false);
+          (npc.body as Phaser.Physics.Arcade.Body).enable = false;
+        }
+      }
+      const atDoor = Math.abs(p.x - coolerX) < 18 && !inside;
+      prompt.setVisible(atDoor);
+      if (atDoor && this.input_.down && (p.body as Phaser.Physics.Arcade.Body).blocked.down && !p.frozen) {
+        inside = true;
+        insideSince = this.time.now;
+        p.frozen = true;
+        p.setVelocity(0, 0).setVisible(false);
+        this.floatText(coolerX, F - 90, 'brrr', '#3A7CA5');
+      }
+      // out once the whole crowd is past the door
+      const passed = train.every((n) => !n.active || n.x < coolerX - 70);
+      if (inside && passed && this.time.now > insideSince + 1200) {
+        inside = false;
+        p.setVisible(true);
+        p.frozen = false;
+        this.frostbite();
+      }
+    });
+  }
+
+  /** Coming out of a walk-in: blue, with icicles, for a few seconds. */
+  private frostbite(): void {
+    const p = this.player;
+    p.setTint(0x9fd3f0);
+    this.playerSays(Phaser.Utils.Array.GetRandom(['b-b-b-brrr', 'worth it', 'I can feel my teeth']), PALETTE.blue);
+    const icicles = [-8, -2, 5].map((dx) => this.add.triangle(0, 0, 0, 0, 4, 0, 2, 7, 0xe6f6ff).setStrokeStyle(1, 0x6fa8c4).setDepth(12).setData('dx', dx));
+    const follow = this.time.addEvent({
+      delay: 16,
+      loop: true,
+      callback: () => icicles.forEach((ic) => ic.setPosition(p.x + (ic.getData('dx') as number), p.y - 58)),
+    });
+    this.time.delayedCall(4000, () => {
+      follow.remove(false);
+      icicles.forEach((ic) => ic.destroy());
+      p.clearTint();
+    });
+  }
+
   // ---------- pause, tutorials, restarts ----------
 
   pauseGame(): void {
@@ -904,7 +1078,7 @@ export abstract class BaseLevel extends Phaser.Scene {
   /** Stop the action and teach something, once per session. */
   protected showTutorial(id: string, card: TutorialCard): void {
     const key = `tutorial-${id}`;
-    if (this.registry.get(key) || this.finished) return;
+    if (this.registry.get(key) || this.finished || NO_TUTORIALS) return;
     this.registry.set(key, true);
     this.scene.pause();
     this.scene.launch('Tutorial', { level: this, card });

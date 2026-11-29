@@ -86,9 +86,12 @@ export class HudScene extends Phaser.Scene {
     ev.on('corner-turn', onTurn);
     const onRound = (title: string) => this.flashStatus(`${title}: catch what gets thrown!`, CSS.coral);
     ev.on('round-start', onRound);
+    const onCast = (name: string, line: string) => this.castCard(name, line);
+    ev.on('cast-intro', onCast);
     this.events.once('shutdown', () => {
       ev.off('corner-turn', onTurn);
       ev.off('round-start', onRound);
+      ev.off('cast-intro', onCast);
       ev.off('chase-start', onChase);
       ev.off('chase-end', onChaseEnd);
       ev.off('respect', onRespect);
@@ -128,6 +131,24 @@ export class HudScene extends Phaser.Scene {
       const card = this.add.image(0, 0, key).setOrigin(0, 0).setDisplaySize(W, H).setDepth(-2);
       this.tweens.add({ targets: card, scaleX: 0, duration: 280, ease: 'Cubic.easeIn', onComplete: () => card.destroy() });
       this.tweens.add({ targets: shade, alpha: 0, delay: 220, duration: 300, onComplete: () => shade.destroy() });
+    });
+  }
+
+  /** A character's name card slides in from the left, Mega Man style, then slides out. */
+  private castCard(name: string, line: string): void {
+    const W = VIEW.width;
+    const c = this.add.container(-320, 150).setDepth(90);
+    c.add(this.add.rectangle(0, 0, 360, 74, PALETTE.ink, 0.92).setOrigin(0, 0.5).setStrokeStyle(3, PALETTE.coral));
+    c.add(this.add.text(18, -12, name.toUpperCase(), { fontFamily: FONT, fontSize: '24px', fontStyle: 'bold', color: CSS.coral, resolution: 2 }).setOrigin(0, 0.5));
+    c.add(this.add.text(18, 18, line, { fontFamily: FONT, fontSize: '14px', fontStyle: 'italic', color: CSS.paper, resolution: 2 }).setOrigin(0, 0.5));
+    this.tweens.chain({
+      targets: c,
+      tweens: [
+        { x: 24, duration: 320, ease: 'Back.easeOut' },
+        { x: 24, duration: 2200 },
+        { x: -W, duration: 300, ease: 'Cubic.easeIn' },
+      ],
+      onComplete: () => c.destroy(),
     });
   }
 

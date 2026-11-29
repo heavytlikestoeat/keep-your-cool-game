@@ -16,7 +16,9 @@ const SP_GREEN_CSS = '#2F7D4A';
  *      self-checkout (the Red Hat Lady mini-boss lands here next)
  *   3. Costmore lot (6260–10060): the car-at-the-camera intro, two long parked rows (backers at the
  *      ends, a space holder in the middle), aisles with one car at a time, potholes, the gas station
- *   4. Costmore (10060–12900): the original greybox, shifted right (reworked next)
+ *   4. Costmore (10200–17050): the membership checker (duckwalk tutorial), the TV wall and the Wide
+ *      Family, aisles, sample round, aisles with bad-sample servers, freezer aisle, crowd train and the
+ *      produce cooler, freezer aisle, crowd train and the dairy cooler, last sample round, registers
  *   5. The rotisserie chicken chase comes in a later build.
  *
  * Every section has a checkpoint at its start and midpoint.
@@ -25,7 +27,7 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Bulk Run';
-  readonly worldWidth = 13040;
+  readonly worldWidth = 17060;
 
   constructor() {
     super('Level1');
@@ -35,7 +37,7 @@ export class Level1Scene extends BaseLevel {
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
-    this.buildCostmore(9640);
+    this.buildCostmore(10200);
   }
 
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
@@ -238,81 +240,109 @@ export class Level1Scene extends BaseLevel {
     return npc;
   }
 
-  // ---------- 4. Costmore (the original greybox, shifted right by S) ----------
-  private buildCostmore(S: number): void {
+  // ---------- 4. Costmore (10200–17050) ----------
+  private buildCostmore(C: number): void {
     const F = this.floorY;
-    const X = (x: number) => x + S;
+    const end = C + 6850;
+    this.add.rectangle((C + end) / 2, F - 80, end - C, 160, 0xe9e5da).setDepth(0);
+    this.ground(C, end);
+    this.checkpoint(C + 30);
 
-    // store facade + shelving in the background
-    this.add.rectangle(X(1850), F - 80, 2600, 160, 0xe9e5da).setDepth(0);
-    this.add.rectangle(X(590), F - 90, 60, 180, PALETTE.blue).setDepth(0);
-    this.sign(X(590), F - 150, 'COSTMORE', 16, CSS.coral, CSS.ink);
-    this.sign(X(590), F - 120, 'members\nonly-ish', 8, CSS.paper);
-    for (let x = 680; x < 3150; x += 150) {
-      this.add.rectangle(X(x) + 55, F - 50, 110, 100, PALETTE.shelf).setDepth(0).setAlpha(0.25);
-      for (let y = F - 95; y < F; y += 25) this.add.rectangle(X(x) + 55, y, 110, 2, PALETTE.shelfDark).setDepth(0).setAlpha(0.3);
+    // the door: the membership checker. Duckwalk past (tutorial).
+    this.membershipChecker(C + 220);
+
+    // the TV wall: TVs the size of your apartment, and the Wide Family's entrance
+    for (let x = C + 420; x < C + 1120; x += 140) {
+      this.add.rectangle(x, F - 104, 124, 76, PALETTE.ink).setDepth(0.2);
+      this.add.rectangle(x, F - 104, 116, 68, Phaser.Utils.Array.GetRandom([0x3a7ca5, 0x6fb86f, 0xec5840, 0xa78bc9])).setDepth(0.21).setAlpha(0.85);
     }
-    this.ground(X(560), this.worldWidth);
+    this.sign(C + 760, F - 150, 'TVs THE SIZE OF YOUR APARTMENT', 10, CSS.coral);
+    this.castIntro(C + 460, 'The Wide Family', 'Here for one thing. Leaving with a kayak.');
+    this.addGroup((onCreate) => new NpcGroup(this, C + 700, F, C + 520, C + 1080, onCreate));
+    this.platform(C + 600, 140, 60);
+    this.platform(C + 900, 140, 60);
+    this.addPickup('coupon', C + 630, 128);
 
-    // store entrance: a low hanging display, duckwalk under it or bonk it
-    this.hangingSign(X(615), 'HOLIDAY\nSAVINGS');
-    this.checkpoint(X(680));
+    // aisle 12 and aisle 13
+    this.checkpoint(C + 1140);
+    this.shelves(C + 1160, C + 1600, 0x7b8fbf);
+    this.sign(C + 1380, F - 112, 'AISLE 12: SNACKS (x 48)', 8, CSS.ink);
+    this.addNpc(new AppShopper(this, C + 1300, F, C + 1220, C + 1420));
+    this.produceStocker(C + 1520, ['can']);
+    this.platform(C + 1260, 140, 70);
+    this.addPickup('ingredient', C + 1295, 128);
+    this.endCap(C + 1640, 'KIRKVILLE SIGNATURE\nEVERYTHING · 9 LB', 'stack', 'one of each, please');
+    this.shelves(C + 1700, C + 2140, 0xbf9a6b);
+    this.sign(C + 1920, F - 112, 'AISLE 13: KAYAKS, TIRES, 9 LB NUTELLA', 8, CSS.ink);
+    this.addNpc(new CartSwerver(this, C + 1850, F, C + 1760, C + 2000));
+    this.shopper(C + 2060, C + 2020, C + 2120, 16, 'family');
+    this.platform(C + 1780, 140, 60);
+    this.addPickup('coupon', C + 1810, 128);
 
-    // Aisle A: the App Shopper
-    this.sign(X(760), F - 108, 'AISLE A: SNACKS (x 48)', 8, CSS.ink);
-    this.addNpc(new AppShopper(this, X(900), F, X(680), X(1120)));
-    this.platform(X(720), 140, 100);
-    this.platform(X(900), 110, 90);
-    this.platform(X(1060), 140, 80);
-    this.addPickup('coffee', X(770), 130);
-    this.addPickup('ingredient', X(945), 98);
-    this.addPickup('coupon', X(845), F - 14);
+    // sample round 1: same as the butcher counter, but samples
+    this.checkpoint(C + 2170);
+    this.counterRound(C + 2200, {
+      title: 'FREE SAMPLES',
+      worker: 'npc',
+      tint: 0xec5840,
+      items: [
+        { kind: 'goodSample', key: 'sample', call: 'CHEESECAKE BITES!' },
+        { kind: 'goodSample', key: 'sample', call: 'DUMPLINGS!' },
+        { kind: 'goodSample', key: 'sample', call: 'PIZZA SQUARES!' },
+      ],
+    });
 
-    // free samples: good ones are points; the bad-sample server throws hers at you
-    this.sign(X(1360), F - 110, 'FREE SAMPLES', 12, CSS.coral);
-    this.station(X(1310), 'cheesecake bites!');
-    this.addPickup('goodSample', X(1310), F - 50);
-    this.addNpc(new Npc(this, X(1238), F, { texture: 'npc', minX: X(1238), maxX: X(1238), speed: 0 }));
-    this.addNpc(new Npc(this, X(1264), F, { texture: 'family', minX: X(1264), maxX: X(1264), speed: 0 }));
-    this.badSampleServer(X(1440));
-    this.platform(X(1470), 140, 60);
-    this.addPickup('coupon', X(1500), 128);
-    // hot dog combo, the price never changes
-    this.station(X(1590), 'HOT DOG + SODA\n$1.50 since forever');
-    this.addPickup('hotDog', X(1590), F - 48);
+    // aisles 14 and 15: bad-sample servers throwing, shoppers, a group
+    this.checkpoint(C + 2620);
+    this.shelves(C + 2640, C + 3100, 0x8fbf9a);
+    this.sign(C + 2860, F - 112, 'AISLE 14: PAPER TOWELS (A YEAR OF THEM)', 8, CSS.ink);
+    this.badSampleServer(C + 2760);
+    this.shopper(C + 2920, C + 2880, C + 2980, 16);
+    this.addPickup('coffee', C + 3020, F - 56);
+    this.endCap(C + 3140, 'ROTISSERIE CHICKEN\nTHIS WAY →', 'stack', 'it is always this way');
+    this.shelves(C + 3200, C + 3660, 0xbf8fb5);
+    this.sign(C + 3420, F - 112, 'AISLE 15: SNACK BARS FOR A SMALL ARMY', 8, CSS.ink);
+    this.badSampleServer(C + 3300, 'kale shots!\n(why)');
+    this.addGroup((onCreate) => new NpcGroup(this, C + 3460, F, C + 3380, C + 3640, onCreate));
+    this.platform(C + 3420, 140, 70);
+    this.addPickup('ingredient', C + 3455, 128);
 
-    this.checkpoint(X(1665));
+    // freezer aisle 1
+    this.checkpoint(C + 3690);
+    this.freezerAisle(C + 3720, C + 4300, 2);
+    this.addPickup('coupon', C + 4000, F - 14);
 
-    // Aisle 7: the Wide Family (go over the shelves, or wait them out)
-    this.sign(X(1760), F - 108, 'AISLE 7: KAYAKS, TIRES, 9 LB NUTELLA', 8, CSS.ink);
-    this.addGroup((onCreate) => new NpcGroup(this, X(1800), F, X(1720), X(2360), onCreate));
-    this.platform(X(1760), 140, 90);
-    this.platform(X(1900), 110, 90);
-    this.platform(X(2040), 140, 90);
-    this.platform(X(2180), 110, 90);
-    this.platform(X(2300), 140, 70);
-    this.addPickup('ingredient', X(1945), 98);
-    this.addPickup('coffee', X(2225), 98);
-    this.addPickup('coupon', X(1805), 128);
-    this.addPickup('coupon', X(2085), 128);
+    // the roving crowd: duck into the produce cooler
+    this.checkpoint(C + 4340);
+    this.crowdTrain(C + 4360, C + 4960, C + 4620, 'PRODUCE');
 
-    // Carts: the Cart Swervers
-    this.checkpoint(X(2405));
-    this.wetFloor(X(2470));
-    this.addNpc(new CartSwerver(this, X(2620), F, X(2500), X(2780)));
-    this.addNpc(new CartSwerver(this, X(2900), F, X(2810), X(3060)));
-    this.platform(X(2600), 140, 80);
-    this.platform(X(2710), 90, 60);
-    this.platform(X(2900), 140, 80);
-    this.addPickup('coupon', X(2740), 78);
-    this.addPickup('coupon', X(2645), 128);
-    this.addPickup('coupon', X(3000), F - 52);
+    // freezer aisle 2
+    this.checkpoint(C + 4990);
+    this.freezerAisle(C + 5020, C + 5600, 2);
+    this.addPickup('coupon', C + 5300, F - 14);
 
-    // registers + exit (the rotisserie chicken chase comes next)
-    this.hangingSign(X(3112), 'YOU SAVED\n$0.40!');
-    this.sign(X(3170), F - 100, 'REGISTERS', 12, CSS.ink);
-    this.sign(X(3170), F - 74, '(one rotisserie chicken left.\nthe chase is coming)', 7, CSS.coral);
-    this.exitDoor(X(3330));
+    // another crowd: duck into the dairy cooler
+    this.checkpoint(C + 5640);
+    this.crowdTrain(C + 5660, C + 6260, C + 5920, 'DAIRY');
+
+    // the last sample round, right before the chicken
+    this.checkpoint(C + 6290);
+    this.counterRound(C + 6310, {
+      title: 'FREE SAMPLES · LAST CALL',
+      worker: 'npc',
+      tint: 0xec5840,
+      items: [
+        { kind: 'goodSample', key: 'sample', call: 'MINI QUICHE!' },
+        { kind: 'goodSample', key: 'sample', call: 'MEATBALLS!' },
+        { kind: 'goodSample', key: 'sample', call: 'TRUFFLE CHIPS!' },
+      ],
+    });
+
+    // the hot dog combo, the registers, the exit (the rotisserie chicken chase comes next)
+    this.station(C + 6730, 'HOT DOG + SODA\n$1.50 since forever');
+    this.addPickup('hotDog', C + 6730, F - 48);
+    this.sign(C + 6790, F - 100, 'REGISTERS', 12, CSS.ink);
+    this.exitDoor(C + 6820);
   }
 
   // ---------- backdrop helpers ----------

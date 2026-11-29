@@ -276,6 +276,50 @@ export class SpaceHolder extends Npc {
   }
 }
 
+/**
+ * A shopper in the freezer aisle: walks to a freezer door, opens it (an open door is a wall you can't
+ * jump), stares inside, closes it, walks to the next one.
+ */
+export class FreezerOpener extends Npc {
+  private nextDoor = 0;
+  private busyUntil = 0;
+
+  constructor(
+    scene: Phaser.Scene,
+    floorY: number,
+    private readonly doors: number[],
+    private readonly onDoor: (index: number, open: boolean) => void,
+    texture = 'npc',
+  ) {
+    super(scene, doors[0], floorY, { texture, minX: Math.min(...doors), maxX: Math.max(...doors), speed: 38 });
+    this.nextDoor = 0;
+  }
+
+  protected walk(_delta: number): void {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const now = this.scene.time.now;
+    if (now < this.busyUntil) {
+      body.setVelocityX(0);
+      return;
+    }
+    const target = this.doors[this.nextDoor];
+    if (Math.abs(this.x - target) < 3) {
+      // at a door: open it, look for the good dumplings, close it, move on
+      body.setVelocityX(0);
+      const i = this.nextDoor;
+      this.onDoor(i, true);
+      this.say(Phaser.Utils.Array.GetRandom(['hmm...', 'where are the dumplings', '*cold air*', 'not this one']), 1600);
+      this.busyUntil = now + 2600;
+      this.scene.time.delayedCall(2400, () => this.onDoor(i, false));
+      this.nextDoor = (this.nextDoor + Phaser.Math.Between(1, this.doors.length - 1)) % this.doors.length;
+      return;
+    }
+    this.dir = Math.sign(target - this.x);
+    body.setVelocityX(this.speed * this.dir);
+    this.setFlipX(this.dir < 0);
+  }
+}
+
 /** App Shopper: fast, eyes on the phone, changes direction without looking, earbuds in (ignores yelling). */
 export class AppShopper extends Npc {
   private nextTurn = 0;
@@ -391,16 +435,27 @@ export class NpcGroup {
     return this.members.some((m) => m.blocking);
   }
 
+  /**
+   * They bunch up, then fan out, then bunch up again: easy to jump past when they're bunched,
+   * a wall when they're spread out.
+   */
   update(): void {
     const lead = this.members[0];
     const tail = this.members[this.members.length - 1];
     if (lead.x <= this.minX) this.dir = 1;
     if (tail.x >= this.maxX) this.dir = -1;
     const moving = this.members.every((m) => m.state === 'walk');
-    for (const m of this.members) {
-      (m.body as Phaser.Physics.Arcade.Body).setVelocityX(moving ? this.speed * this.dir : 0);
+    // spacing breathes between bunched (10 px) and fanned out (34 px) on a ~5 s cycle
+    const t = this.scene.time.now / 1000;
+    const spacing = 22 + 12 * Math.max(-1, Math.min(1, Math.sin(t * 1.25) * 1.6));
+    const center = this.members.reduce((a, m) => a + m.x, 0) / this.members.length;
+    const n = this.members.length;
+    this.members.forEach((m, i) => {
+      const target = center + (i - (n - 1) / 2) * spacing;
+      const correct = Phaser.Math.Clamp((target - m.x) * 4, -60, 60);
+      (m.body as Phaser.Physics.Arcade.Body).setVelocityX(moving ? this.speed * this.dir + correct : 0);
       m.setFlipX(this.dir < 0);
-    }
+    });
   }
 
   hearYell(): void {
