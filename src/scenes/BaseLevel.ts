@@ -271,7 +271,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         break;
       case 'ingredient':
         this.ingredients++;
-        this.floatText(this.player.x, this.player.y - 56, `ingredient ${this.ingredients}/${this.totalIngredients}`, CSS.ink);
+        this.floatText(this.player.x, this.player.y - 70, `ingredient ${this.ingredients}/${this.totalIngredients}`, CSS.ink);
         this.events.emit('ingredient', this.ingredients);
         break;
     }
@@ -328,7 +328,7 @@ export abstract class BaseLevel extends Phaser.Scene {
   private playerSays(text: string, color: number = PALETTE.blue): void {
     this.bubble?.destroy();
     const b = this.add
-      .text(this.player.x, this.player.y - 52, text, {
+      .text(this.player.x, this.player.y - 68, text, {
         fontFamily: FONT,
         fontSize: '9px',
         fontStyle: 'bold',
@@ -347,7 +347,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     if (delta === 0) return;
     const label = { bump: '', pitfall: '', yell: '', shove: '', coffee: 'coffee ', goodSample: 'tasty ', grossSample: 'gross ', hotDog: '$1.50 ', cleanSection: 'calm ' }[reason];
     const text = `${label}${delta > 0 ? '+' : ''}${delta} cool`;
-    this.floatText(this.player.x, this.player.y - 72, text, delta > 0 ? '#2E7D32' : CSS.coral);
+    this.floatText(this.player.x, this.player.y - 84, text, delta > 0 ? '#2E7D32' : CSS.coral);
   }
 
   floatText(x: number, y: number, text: string, color: string): void {

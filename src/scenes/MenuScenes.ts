@@ -38,10 +38,10 @@ export class TitleScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor(PALETTE.blue);
     label(this, W / 2, 96, 'KEEP YOUR COOL', 56, CSS.coral).setStroke(CSS.ink, 10);
     label(this, W / 2, 150, 'a Heavy T Likes to Eat game', 18, CSS.paper, 'italic');
-    label(this, W / 2, 210, 'Get ready for the holidays without losing it.', 18, CSS.paper, 'normal');
-    this.add.image(W / 2, 262, 'heavyt').setScale(2);
+    label(this, W / 2, 196, 'Get ready for the holidays without losing it.', 18, CSS.paper, 'normal');
+    this.add.sprite(W / 2, 264, 'heavyt').setScale(1.6).play('heavyt-idle');
     button(this, W / 2, 340, 'Level 1: Bulk Run', () => this.start());
-    label(this, W / 2, 400, 'greybox build · placeholder art · tuning in progress', 12, '#C9D1E8', 'normal');
+    label(this, W / 2, 400, 'greybox build · Heavy T sprite v1 · tuning in progress', 12, '#C9D1E8', 'normal');
     this.input.keyboard?.once('keydown-SPACE', () => this.start());
     this.input.keyboard?.once('keydown-ENTER', () => this.start());
   }

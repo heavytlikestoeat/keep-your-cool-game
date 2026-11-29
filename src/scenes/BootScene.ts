@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { PALETTE } from '../config/palette';
+import heavyTSheet from '../../assets/sprites/heavy-t.png';
+import heavyTMeta from '../../assets/sprites/heavy-t.json';
 
 /**
  * Draws every placeholder texture in code, so the game runs with zero art files.
@@ -10,8 +12,12 @@ export class BootScene extends Phaser.Scene {
     super('Boot');
   }
 
+  preload(): void {
+    this.load.spritesheet('heavyt', heavyTSheet, { frameWidth: heavyTMeta.frameWidth, frameHeight: heavyTMeta.frameHeight });
+  }
+
   create(): void {
-    this.makeHeavyT();
+    this.makeHeavyTAnims();
     this.makePerson('npc', 24, 46, PALETTE.npc, PALETTE.npcDark);
     this.makePerson('npc-kid', 18, 32, PALETTE.family, PALETTE.npcDark);
     this.makePerson('family', 22, 44, PALETTE.family, PALETTE.npcDark);
@@ -27,24 +33,25 @@ export class BootScene extends Phaser.Scene {
     return this.make.graphics({ x: 0, y: 0 }, false);
   }
 
-  /** Heavy T placeholder: big head, coral body, ink outline, facing right. */
-  private makeHeavyT(): void {
-    const g = this.gfx();
-    // body
-    g.fillStyle(PALETTE.ink).fillRoundedRect(5, 19, 22, 24, 4);
-    g.fillStyle(PALETTE.coral).fillRoundedRect(6, 20, 20, 22, 3);
-    // legs
-    g.fillStyle(PALETTE.ink).fillRect(8, 41, 6, 7).fillRect(18, 41, 6, 7);
-    // head (a third of his height)
-    g.fillStyle(PALETTE.ink).fillCircle(16, 11, 11);
-    g.fillStyle(0xd9a37e).fillCircle(16, 11, 10);
-    // hair/cap
-    g.fillStyle(PALETTE.ink).fillRect(6, 1, 20, 6);
-    // eye + smile, looking right
-    g.fillStyle(PALETTE.ink).fillRect(21, 9, 3, 3);
-    g.fillRect(19, 15, 6, 1);
-    g.generateTexture('heavyt', 32, 48);
-    g.destroy();
+  /** Heavy T's animations, from the PixelLab sprite sheet (tags in heavy-t.json). */
+  private makeHeavyTAnims(): void {
+    const t = heavyTMeta.tags as Record<string, number[]>;
+    const rates: Record<string, { fps: number; repeat: number }> = {
+      idle: { fps: 5, repeat: -1 },
+      run: { fps: 12, repeat: -1 },
+      jump: { fps: 8, repeat: 0 },
+      fall: { fps: 8, repeat: -1 },
+      land: { fps: 14, repeat: 0 },
+    };
+    for (const [name, [from, to]] of Object.entries(t)) {
+      const r = rates[name] ?? { fps: 8, repeat: -1 };
+      this.anims.create({
+        key: `heavyt-${name}`,
+        frames: this.anims.generateFrameNumbers('heavyt', { start: from, end: to }),
+        frameRate: r.fps,
+        repeat: r.repeat,
+      });
+    }
   }
 
   private makePerson(key: string, w: number, h: number, body: number, outline: number): void {

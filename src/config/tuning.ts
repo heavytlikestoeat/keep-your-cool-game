@@ -36,8 +36,8 @@ export const PLAYER = {
   jumpBufferMs: 120,
   knockbackX: 240,
   knockbackY: -180,
-  width: 20, // physics body, smaller than the 32×48 sprite so near-misses feel fair
-  height: 42,
+  width: 20, // physics body, smaller than the 48×64 sprite so near-misses feel fair
+  height: 50,
 };
 
 export const ACTION = {

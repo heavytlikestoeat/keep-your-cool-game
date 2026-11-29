@@ -22,6 +22,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private actionFired = false;
   private invulnUntil = 0;
   private charge: Phaser.GameObjects.Graphics;
+  private landingUntil = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'heavyt');
@@ -29,7 +30,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     scene.physics.add.existing(this);
     this.setOrigin(0.5, 1).setDepth(10);
     const body = this.body as Phaser.Physics.Arcade.Body;
-    body.setSize(PLAYER.width, PLAYER.height).setOffset((32 - PLAYER.width) / 2, 48 - PLAYER.height);
+    body.setSize(PLAYER.width, PLAYER.height).setOffset((48 - PLAYER.width) / 2, 64 - PLAYER.height);
+    this.play('heavyt-idle');
     body.setMaxVelocityX(PLAYER.runSpeed).setMaxVelocityY(700);
     body.setDragX(PLAYER.drag);
     body.setGravityY(PLAYER.gravity);
@@ -50,6 +52,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.frozen) {
       body.setAccelerationX(0);
       this.charge.clear();
+      if (this.anims.currentAnim?.key !== 'heavyt-idle') this.play('heavyt-idle', true);
       return;
     }
 
@@ -81,26 +84,35 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.jumping = true;
       this.jumpPressedAt = -Infinity;
       this.lastGroundedAt = -Infinity;
-      this.squash(0.9, 1.1);
+      this.squash(0.95, 1.05);
     }
     if (!jumpDown && this.jumpWasDown && body.velocity.y < 0) {
       body.setVelocityY(body.velocity.y * PLAYER.jumpCutMultiplier);
     }
     this.jumpWasDown = jumpDown;
 
-    if (grounded && !this.wasGrounded) this.squash(1.1, 0.9);
+    if (grounded && !this.wasGrounded) {
+      this.squash(1.06, 0.94);
+      this.landingUntil = time + 140;
+    }
     this.wasGrounded = grounded;
 
-    // little run bob so the block feels alive until real animation lands
-    if (grounded && Math.abs(body.velocity.x) > 20) {
-      this.setAngle(Math.sin(time / 60) * 3);
-    } else {
-      this.setAngle(0);
-    }
+    this.updateAnimation(grounded);
 
     // --- action button: tap / hold / long hold ---
     this.updateAction(input, time);
     if (input.yellShortcutPressed) this.emit('action', 'yell' as PlayerAction);
+  }
+
+  /** Pick the animation for what Heavy T is doing right now. */
+  private updateAnimation(grounded: boolean): void {
+    const body = this.body_;
+    let key: string;
+    if (!grounded) key = body.velocity.y < 0 ? 'heavyt-jump' : 'heavyt-fall';
+    else if (this.scene.time.now < this.landingUntil) key = 'heavyt-land';
+    else if (Math.abs(body.velocity.x) > 20) key = 'heavyt-run';
+    else key = 'heavyt-idle';
+    if (this.anims.currentAnim?.key !== key) this.play(key, true);
   }
 
   private updateAction(input: InputState, time: number): void {
@@ -135,7 +147,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const t = Math.min(held / ACTION.shoveHoldMs, 1);
     const color = held >= ACTION.yellHoldMs ? (t >= 0.85 ? PALETTE.coral : PALETTE.warn) : PALETTE.blue;
     const cx = this.x;
-    const cy = this.y - 56;
+    const cy = this.y - 70;
     g.lineStyle(3, PALETTE.ink, 0.35).strokeCircle(cx, cy, 6);
     g.lineStyle(3, color, 1);
     g.beginPath();
