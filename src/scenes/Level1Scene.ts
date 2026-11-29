@@ -18,8 +18,9 @@ const SP_GREEN_CSS = '#2F7D4A';
  *      ends, a space holder in the middle), aisles with one car at a time, potholes, the gas station
  *   4. Costmore (10460–17310): the membership checker (duckwalk tutorial), the TV wall and the Wide
  *      Family, aisles, sample round, aisles with bad-sample servers, freezer aisle, crowd train and the
- *      produce cooler, freezer aisle, crowd train and the dairy cooler, last sample round, registers
- *   5. The rotisserie chicken chase comes in a later build.
+ *      produce cooler, freezer aisle, crowd train and the dairy cooler, last sample round
+ *   5. The rotisserie chicken chase (C+6760 → C+10600): auto-scroller, the crowd is the edge; then
+ *      the registers, the receipt check, the hot dog, the door
  *
  * Every section has a checkpoint at its start and midpoint.
  * Platform reach: the jump apex is ~76 px, so from the floor (y 200) Heavy T can land on y 140.
@@ -27,7 +28,7 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Bulk Run';
-  readonly worldWidth = 17320;
+  readonly worldWidth = 21540;
 
   constructor() {
     super('Level1');
@@ -106,6 +107,9 @@ export class Level1Scene extends BaseLevel {
     this.addPickup('coupon', 1240, F - 14);
     this.addPickup('coupon', 1745, F - 52);
 
+    // a mystery box at the end of produce: land on it
+    this.mysteryBox(1960);
+
     // aisle 1: browsers, a Shamazon shopper, a stocker up a ladder, a puddle
     this.checkpoint(2010);
     this.shelves(2040, 2880, 0x7b8fbf);
@@ -163,6 +167,7 @@ export class Level1Scene extends BaseLevel {
 
     // aisle 4: everything at once
     this.checkpoint(5390);
+    this.mysteryBox(5450);
     this.shelves(5410, 6000, 0xbf8fb5);
     this.sign(5650, F - 112, 'AISLE 4: HOLIDAY · ALSO HALLOWEEN, STILL', 8, CSS.ink);
     this.ladderStocker(5500);
@@ -244,7 +249,7 @@ export class Level1Scene extends BaseLevel {
   // ---------- 4. Costmore (10460–17310) ----------
   private buildCostmore(C: number): void {
     const F = this.floorY;
-    const end = C + 6850;
+    const end = this.worldWidth; // Costmore runs to the end of the level (the chicken chase is inside)
     this.add.rectangle((C + end) / 2, F - 80, end - C, 160, 0xe9e5da).setDepth(0);
     this.ground(C, end);
     this.checkpoint(C + 30);
@@ -311,6 +316,7 @@ export class Level1Scene extends BaseLevel {
     this.addPickup('ingredient', C + 3455, 128);
 
     // freezer aisle 1
+    this.mysteryBox(C + 3620);
     this.checkpoint(C + 3690);
     this.freezerAisle(C + 3720, C + 4300, 2);
     this.addPickup('coupon', C + 4000, F - 14);
@@ -341,11 +347,68 @@ export class Level1Scene extends BaseLevel {
       ],
     });
 
-    // the hot dog combo, the registers, the exit (the rotisserie chicken chase comes next)
-    this.station(C + 6730, 'HOT DOG + SODA\n$1.50 since forever');
-    this.addPickup('hotDog', C + 6730, F - 48);
-    this.sign(C + 6790, F - 100, 'REGISTERS', 12, CSS.ink);
-    this.exitDoor(C + 6820);
+    // ---------- 5. the rotisserie chicken chase ----------
+    this.buildChickenChase(C + 6760);
+  }
+
+  // ---------- 5. The rotisserie chicken chase (C+6760 → registers) ----------
+  /**
+   * An auto-scroller: the crowd is the left edge of the screen. Obstacles to hop, shoppers in the
+   * way, chasers from behind (and later from ahead) who want your chicken. One checkpoint, at the
+   * warmer: the whole run is the checkpoint.
+   */
+  private buildChickenChase(W: number): void {
+    const F = this.floorY;
+    const R = W + 140; // the course starts here
+    const end = R + 3700; // the registers
+    this.add.rectangle((W + end) / 2 + 200, F - 80, end - W + 600, 160, 0xf3eee4).setDepth(0);
+    this.shelves(W - 60, end + 40, 0xbf9a6b);
+    this.sign(W + 60, F - 130, 'DELI · BAKERY · CHICKEN · RUN', 9, CSS.coral);
+    this.checkpoint(W + 40);
+    this.chickenChase(W, end);
+
+    const pallet = 0xb98b52;
+    const cart = 0x9aa3b5;
+    const chest = 0xbfe3f2;
+    const stack = 0xd9a45b;
+    // warm-up: low stuff, room to learn the scroll
+    this.block(R + 120, 34, 20, pallet);
+    this.block(R + 300, 26, 22, cart, 'CART');
+    this.block(R + 470, 70, 28, chest, 'FREEZER');
+    this.addPickup('coupon', R + 470, F - 44);
+    this.block(R + 660, 34, 44, stack);
+    this.platform(R + 740, 140, 60);
+    this.addPickup('coffee', R + 770, 128);
+    // steps
+    this.block(R + 900, 34, 20, pallet);
+    this.block(R + 950, 34, 38, pallet);
+    this.shopper(R + 1150, R + 1100, R + 1220, 14);
+    this.block(R + 1340, 26, 22, cart, 'CART');
+    this.block(R + 1380, 26, 22, cart);
+    this.block(R + 1560, 34, 52, stack, 'PAPER TOWELS · 48 ROLLS');
+    // halfway: a mystery box. The pill runs ahead of you; it's in the direction you're going anyway
+    this.mysteryBox(R + 1800);
+    this.block(R + 2020, 90, 30, chest, 'FREEZER');
+    this.addPickup('coupon', R + 2020, F - 46);
+    // a staircase of pallets
+    this.block(R + 2240, 34, 20, pallet);
+    this.block(R + 2290, 34, 38, pallet);
+    this.block(R + 2340, 34, 56, pallet);
+    this.block(R + 2520, 26, 22, cart, 'CART');
+    this.block(R + 2680, 34, 44, stack);
+    this.block(R + 2770, 34, 44, stack);
+    this.shopper(R + 2950, R + 2900, R + 3010, 16, 'family');
+    this.block(R + 3150, 34, 24, pallet);
+    this.block(R + 3300, 26, 22, cart, 'CART');
+    this.block(R + 3460, 80, 28, chest, 'LAST FREEZER');
+    this.addPickup('coupon', R + 3460, F - 44);
+
+    // the registers, the receipt check, the hot dog, the door
+    for (let x = end + 20; x < end + 160; x += 46) this.add.image(x, F, 'kiosk').setOrigin(0.5, 1).setDepth(1).setAlpha(0.7);
+    this.receiptCheck(end + 240);
+    this.station(end + 340, 'HOT DOG + SODA\n$1.50 since forever');
+    this.addPickup('hotDog', end + 340, F - 48);
+    this.exitDoor(end + 440);
   }
 
   // ---------- backdrop helpers ----------

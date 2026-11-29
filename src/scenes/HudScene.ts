@@ -115,7 +115,11 @@ export class HudScene extends Phaser.Scene {
     ev.on('boss-start', onBossStart);
     ev.on('boss-update', onBossUpdate);
     ev.on('boss-end', onBossEnd);
+    // a plain screen-top banner (the chicken chase uses it until it gets a real cutscene)
+    const onBanner = (msg: string, blue?: boolean) => this.flashStatus(msg, blue ? CSS.blue : CSS.coral);
+    ev.on('banner', onBanner);
     this.events.once('shutdown', () => {
+      ev.off('banner', onBanner);
       ev.off('corner-turn', onTurn);
       ev.off('round-start', onRound);
       ev.off('cast-intro', onCast);
@@ -243,7 +247,8 @@ export class HudScene extends Phaser.Scene {
     g.fillStyle(PALETTE.ink, 0.6).fillRect(x - 3, y - 3, w + 6, 20);
     g.fillStyle(PALETTE.blue).fillRect(x, y, w * this.level.tugProgress, 14);
     g.lineStyle(2, PALETTE.paper).strokeRect(x, y, w, 14);
-    // backup clock: a thin coral line that runs out
+    // backup clock: a thin coral line that runs out (the chicken chase has the crowd instead)
+    if (tug.noBackup) return;
     const left = this.level.tugMsLeft / TUG.backupAtMs;
     g.fillStyle(PALETTE.coral).fillRect(x, y + 20, w * left, 4);
   }
@@ -315,7 +320,7 @@ export class HudScene extends Phaser.Scene {
     if (now < this.flashUntil) {
       // showing a one-off message
     } else if (level.tug) {
-      this.status.setText('They grabbed the Ducci!').setBackgroundColor(CSS.coral).setVisible(true);
+      this.status.setText(this.level.tug?.noBackup ? 'They grabbed the chicken!' : 'They grabbed the Ducci!').setBackgroundColor(CSS.coral).setVisible(true);
     } else if (this.chaseEndsAt > now && level.staff && !level.staff.done) {
       const staff = level.staff;
       if (staff && level.playerHidden()) {

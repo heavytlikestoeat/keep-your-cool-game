@@ -317,6 +317,37 @@ export class BootScene extends Phaser.Scene {
       g.fillStyle(0xf2c230).fillTriangle(6, 2, 2, 15, 10, 15);
       g.fillStyle(ink).fillRect(5, 7, 2, 4).fillRect(5, 12, 2, 1);
     });
+    // mystery box: a "Manager's Special" carton with a big question mark; land on it to open
+    tex('mystery-box', 22, 22, (g) => {
+      g.fillStyle(ink).fillRect(0, 0, 22, 22);
+      g.fillStyle(0xd9a45b).fillRect(1, 1, 20, 20);
+      g.fillStyle(0xc28a40).fillRect(1, 1, 20, 3); // flap
+      g.fillStyle(0xf2f0ea).fillRect(1, 1, 2, 2).fillRect(19, 1, 2, 2);
+      // the "?"
+      g.fillStyle(PALETTE.coral).fillRect(7, 6, 8, 2).fillRect(13, 8, 2, 4).fillRect(10, 11, 4, 2).fillRect(10, 13, 2, 2).fillRect(10, 16, 2, 2);
+    });
+    tex('box-used', 22, 8, (g) => {
+      g.fillStyle(ink).fillRect(0, 0, 22, 8);
+      g.fillStyle(0xb98b52).fillRect(1, 1, 20, 6);
+      g.fillStyle(0x9c7440).fillRect(1, 3, 20, 1);
+    });
+    // a rotisserie chicken in its plastic dome
+    tex('chicken', 18, 14, (g) => {
+      g.fillStyle(ink).fillRect(0, 11, 18, 3);
+      g.fillStyle(0x2a2a2e).fillRect(1, 11, 16, 2);
+      g.fillStyle(ink).fillEllipse(9, 8, 14, 10);
+      g.fillStyle(0xc9792f).fillEllipse(9, 8, 12, 8);
+      g.fillStyle(0xe8a45a).fillEllipse(7, 6, 5, 3);
+      g.fillStyle(0xc9792f).fillRect(14, 8, 3, 2).fillRect(1, 8, 3, 2); // drumsticks
+      g.lineStyle(1, 0xffffff, 0.6).strokeEllipse(9, 7, 17, 13); // the dome
+    });
+    // the Chill Pill: a cartoon capsule that runs away from you
+    tex('chill', 16, 10, (g) => {
+      g.fillStyle(ink).fillRoundedRect(0, 0, 16, 10, 5);
+      g.fillStyle(0x9fe8ff).fillRoundedRect(1, 1, 7, 8, { tl: 4, bl: 4, tr: 0, br: 0 });
+      g.fillStyle(0xf2f0ea).fillRoundedRect(8, 1, 7, 8, { tl: 0, bl: 0, tr: 4, br: 4 });
+      g.fillStyle(0xffffff).fillRect(3, 2, 3, 2);
+    });
     // self-checkout kiosk
     tex('kiosk', 26, 44, (g) => {
       g.fillStyle(ink).fillRect(4, 0, 18, 44);

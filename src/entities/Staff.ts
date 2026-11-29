@@ -20,11 +20,16 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
   /** The store they work in: they don't follow you out into the parking lot. */
   bounds: [number, number] = [-Infinity, Infinity];
   private outsideMs = 0;
-  private bubble?: Phaser.GameObjects.Text;
-  private nextShout = 0;
+  protected bubble?: Phaser.GameObjects.Text;
+  protected nextShout = 0;
+  /** What they say when they grab, and when you yank free. Chicken chasers have their own. */
+  lines = {
+    grab: ['Sir, I need the bag.', "We've talked about this.", 'Let. Go. Of. The. Ducci.'],
+    stumble: ['WHOA—', 'okay okay OKAY', 'not paid enough for this'],
+  };
 
-  constructor(scene: Phaser.Scene, x: number, floorY: number, opening = 'SIR! SIR!!') {
-    super(scene, x, floorY, 'staff');
+  constructor(scene: Phaser.Scene, x: number, floorY: number, opening = 'SIR! SIR!!', texture = 'staff') {
+    super(scene, x, floorY, texture);
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setOrigin(0.5, 1).setDepth(9);
@@ -83,13 +88,13 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
     this.x = atX;
     this.setFlipX(dir < 0);
     this.setAngle(dir * 12); // leaning back, pulling
-    this.say(Phaser.Utils.Array.GetRandom(["Sir, I need the bag.", "We've talked about this.", 'Let. Go. Of. The. Ducci.']), 1600);
+    this.say(Phaser.Utils.Array.GetRandom(this.lines.grab), 1600);
   }
 
   /** Heavy T yanked free: they stumble back and sit down hard, seeing stars. No one gets hurt. */
   stumble(dir: number): void {
     this.tugging = false;
-    this.say(Phaser.Utils.Array.GetRandom(['WHOA—', 'okay okay OKAY', 'not paid enough for this']), 1400);
+    this.say(Phaser.Utils.Array.GetRandom(this.lines.stumble), 1400);
     this.scene.tweens.add({ targets: this, x: this.x + dir * 26, angle: dir * 80, duration: 380, ease: 'Quad.easeOut' });
     for (let i = 0; i < 3; i++) {
       const star = this.scene.add.star(this.x, this.y - 30, 5, 2, 4, 0xf2c230).setDepth(30).setStrokeStyle(1, 0x1f2340);
@@ -113,7 +118,7 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
     this.done = true;
   }
 
-  private finish(result: ChaseResult): void {
+  protected finish(result: ChaseResult): void {
     this.done = true;
     const line = { lost: 'Ugh. Not paid enough.', timeout: 'Shift\'s over.', caught: '', escaped: '', outside: 'And STAY out.' }[result];
     if (line) this.say(line, 1400);
@@ -133,11 +138,11 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
     });
   }
 
-  private time(): number {
+  protected time(): number {
     return this.scene.time.now;
   }
 
-  private say(text: string, ms: number): void {
+  say(text: string, ms: number): void {
     this.bubble?.destroy();
     const b = this.scene.add
       .text(this.x, this.y - 50, text, { fontFamily: FONT, fontSize: '9px', fontStyle: 'bold', color: CSS.ink, backgroundColor: '#5FD3A8', padding: { x: 2, y: 1 }, resolution: 4 })

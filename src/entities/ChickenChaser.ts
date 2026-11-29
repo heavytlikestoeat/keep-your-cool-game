@@ -1,0 +1,64 @@
+import Phaser from 'phaser';
+import { CHASE, PLAYER } from '../config/tuning';
+import { Staff } from './Staff';
+
+/**
+ * A shopper who wants your rotisserie chicken. Runs at Heavy T (faster than the crowd behind him),
+ * jumps over carts and pallets and up after him, and grabs the chicken on contact: the level runs
+ * the tug-of-war, with the crowd closing in instead of store backup. Yank free and they sit down
+ * hard, seeing stars, like the staff do.
+ */
+export class ChickenChaser extends Staff {
+  speed: number;
+
+  constructor(scene: Phaser.Scene, x: number, floorY: number, speed: number, tint: number) {
+    super(scene, x, floorY, Phaser.Utils.Array.GetRandom(['MY CHICKEN', 'THAT ONE IS MINE', 'CHICKEN!!', 'Sir. SIR. The bird.']), 'npc');
+    this.setTint(tint);
+    this.speed = speed;
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setAllowGravity(true).setGravityY(PLAYER.gravity);
+    this.lines = {
+      grab: ['I SAW IT FIRST', 'It\'s $4.99, let GO', 'Give me the BIRD', 'Ma\'am— Sir— CHICKEN'],
+      stumble: ['my CHICKEN...', 'okay you can have it', 'I\'ll get a ham'],
+    };
+  }
+
+  /** Call every frame. Runs at the target, jumping whatever's in the way. */
+  chase(target: Phaser.GameObjects.Sprite): void {
+    if (this.done || this.tugging) {
+      this.bubble?.setPosition(this.x, this.y - 50);
+      return;
+    }
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    const dx = target.x - this.x;
+    const dir = Math.sign(dx) || 1;
+    body.setVelocityX(dir * this.speed);
+    this.setFlipX(dir < 0);
+    const onGround = body.blocked.down;
+    // something in the way, or Heavy T is up on something just ahead: jump
+    const blocked = (dir > 0 && body.blocked.right) || (dir < 0 && body.blocked.left);
+    const above = target.y < this.y - 30 && Math.abs(dx) < 70;
+    if (onGround && (blocked || above)) body.setVelocityY(CHASE.chaserJump);
+    if (this.time() > this.nextShout) {
+      this.say(Phaser.Utils.Array.GetRandom(['CHICKEN', 'that\'s MY bird', 'excuse me EXCUSE ME', '$4.99!!', 'is that the LAST one']), 900);
+      this.nextShout = this.time() + Phaser.Math.Between(1800, 3200);
+    }
+    this.bubble?.setPosition(this.x, this.y - 50);
+  }
+
+  /** Swallowed by the crowd: they rejoin it. */
+  absorb(): void {
+    if (this.done) return;
+    this.done = true;
+    (this.body as Phaser.Physics.Arcade.Body).setVelocityX(0);
+    this.scene.tweens.add({
+      targets: this,
+      alpha: 0,
+      duration: 400,
+      onComplete: () => {
+        this.bubble?.destroy();
+        this.destroy();
+      },
+    });
+  }
+}

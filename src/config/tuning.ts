@@ -56,6 +56,18 @@ export const ACTION = {
 };
 
 /** Swinging the Ducci tote: big Cool cost, big reward, and the staff come for you. */
+/** Mystery box: land on it (or bump it from below) and a Chill Pill pops out and runs. Full Cool. */
+export const CHILL = {
+  speed: 72,
+  popVelocity: -200,
+  /** it can't be caught for this long after it pops out */
+  headStartMs: 500,
+  /** how long it runs before it's gone */
+  lifeMs: 9000,
+  /** it blinks for this long before it disappears */
+  blinkMs: 2500,
+};
+
 /** The Red Hat Lady (self-checkout mini-boss). */
 export const LADY = {
   /** the stomp-and-point before she charges you (a dash elsewhere gets a shorter tell) */
@@ -65,6 +77,28 @@ export const LADY = {
   blindMinMs: 1500,
   /** after that she holds onto it; stomps just bounce you off */
   guardMs: 4500,
+};
+
+/** The rotisserie chicken chase (end of Level 1): an auto-scroller with the crowd as the edge. */
+export const CHASE = {
+  /** how fast the crowd (the left edge of the screen) moves, from the start of the run to the end */
+  speedStart: 72,
+  speedEnd: 118,
+  /** how far ahead of the crowd Heavy T starts, and how long the crowd takes to get up to speed */
+  startLead: 160,
+  rampInMs: 1500,
+  /** the crowd catches you this close to the left edge */
+  catchMargin: 26,
+  /** chasers run this much faster than the crowd */
+  chaserBoost: 58,
+  chaserJump: -330,
+  /** mashes to yank the chicken back (fewer than the bag: the crowd is already closing in) */
+  escapeMashes: 8,
+  /** a new chaser every this many ms, from the start of the run to the end */
+  spawnEveryStart: 4200,
+  spawnEveryEnd: 1900,
+  /** share of chasers who come at you from up ahead instead of from behind */
+  fromAheadShare: 0.25,
 };
 
 export const BAG = {

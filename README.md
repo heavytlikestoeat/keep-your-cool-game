@@ -19,7 +19,7 @@ npm run build        # static build → dist/
 npm run build:single # one self-contained HTML file → dist-single/index.html
 ```
 
-Dev URL shortcuts: `?x=2400` starts Heavy T further into the level, `?cool=25` starts with that much Cool, `?debug` shows physics boxes, `?notut` skips the tutorial cards.
+Dev URL shortcuts: `?x=2400` starts Heavy T further into the level, `?cool=25` starts with that much Cool, `?debug` shows physics boxes, `?notut` skips the tutorial cards, `?chase=0.9` (with `?x=17200`) skips that far into the chicken chase.
 
 Sprite sheet: PixelLab frames live in `art/heavy-t/frames/`; `python3 tools/build_heavy_t_sheet.py` packs them into `assets/sprites/heavy-t.png` + `.json`.
 

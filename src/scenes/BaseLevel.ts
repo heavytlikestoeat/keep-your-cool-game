@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ACTION, BAG, CHECKPOINT, COOL, LADY, LINES, MOOD, PLAYER, SCORE, TUG, VIEW } from '../config/tuning';
+import { ACTION, BAG, CHASE, CHECKPOINT, CHILL, COOL, LADY, LINES, MOOD, PLAYER, SCORE, TUG, VIEW } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
 import type { TutorialCard } from './OverlayScenes';
@@ -7,6 +7,7 @@ import { InputState } from '../systems/InputState';
 import { Player, type PlayerAction } from '../entities/Player';
 import { AppShopper, FreezerOpener, Npc, NpcGroup, Popper, Shuffler, SpaceHolder } from '../entities/Npc';
 import { Staff, type ChaseResult } from '../entities/Staff';
+import { ChickenChaser } from '../entities/ChickenChaser';
 import { saveBest, tierFor } from '../systems/Progress';
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -1217,6 +1218,217 @@ export abstract class BaseLevel extends Phaser.Scene {
     });
   }
 
+  // ---------- the rotisserie chicken chase ----------
+
+  /** A solid block standing on the floor: a pallet, a cart, a freezer chest. You jump onto or over it. */
+  protected block(x: number, w: number, h: number, color: number, label?: string): void {
+    const F = this.floorY;
+    const r = this.add.rectangle(x, F - h / 2, w, h, color).setDepth(4).setStrokeStyle(1, PALETTE.ink);
+    this.solids.add(r);
+    if (label) this.sign(x, F - h - 2, label, 6, CSS.ink).setDepth(4.5);
+  }
+
+  /**
+   * The rotisserie chicken chase, the end of Level 1. Grab the last chicken at the warmer (x1); the
+   * screen locks and starts scrolling right, with the crowd as the left edge. If the crowd catches
+   * you, you lose your Cool (back to the checkpoint at the warmer). Chasers run out of the crowd,
+   * and later from up ahead, jumping whatever's in the way; a grab is a tug-of-war over the chicken
+   * (mash C) while the crowd closes in. The bag knocks a chaser down. The crowd speeds up and the
+   * chasers come faster the further you get. Reach the registers (x2) and it's over.
+   * The level lays out the obstacles between x1 and x2.
+   */
+  protected chickenChase(x1: number, x2: number): void {
+    const F = this.floorY;
+    const viewW = VIEW.width / VIEW.zoom;
+    // the warmer: a long heated case, one chicken left
+    this.add.rectangle(x1, F - 22, 90, 44, 0xb8452c).setDepth(2).setStrokeStyle(1, PALETTE.ink);
+    this.add.rectangle(x1, F - 30, 82, 20, 0xffd27a).setDepth(2.1).setAlpha(0.8);
+    this.sign(x1, F - 50, 'ROTISSERIE CHICKEN · $4.99', 8, CSS.paper, '#B8452Cdd').setDepth(2.2);
+    const bird = this.add.image(x1 + 20, F - 30, 'chicken').setDepth(2.3);
+    this.sign(x2, F - 112, 'REGISTERS', 12, CSS.ink);
+
+    let phase: 'waiting' | 'intro' | 'run' | 'done' = 'waiting';
+    let edgeX = 0;
+    let nextSpawn = 0;
+    let runStart = 0;
+    const chasers: ChickenChaser[] = [];
+    // the crowd: shoppers and carts packed at the left edge of the screen
+    const crowd = Array.from({ length: 12 }, (_, i) => {
+      const key = i % 3 === 2 ? 'parent-cart' : i % 2 ? 'family' : 'npc';
+      return this.add
+        .image(0, F, key)
+        .setOrigin(0.5, 1)
+        .setDepth(12)
+        .setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS))
+        .setVisible(false);
+    });
+    const crowdShade = this.add.rectangle(0, F - 80, 60, 160, 0x1a2238, 0.18).setOrigin(1, 0.5).setDepth(11.9).setVisible(false);
+    const placeCrowd = (time: number) => {
+      crowdShade.setPosition(edgeX + CHASE.catchMargin, F - 80).setVisible(true);
+      // a packed wall of shoppers and carts, its front at the catch line
+      crowd.forEach((c, i) => {
+        const bob = Math.abs(Math.sin(time / 110 + i * 1.7)) * 3;
+        const x = edgeX + CHASE.catchMargin - 6 - (i % 4) * 11 - Math.floor(i / 4) * 4;
+        c.setVisible(true).setPosition(x, F - bob).setFlipX(false).setDepth(12 - (i % 4) * 0.01);
+      });
+    };
+
+    const progress = () => Phaser.Math.Clamp((edgeX + viewW / 2 - x1) / (x2 - x1), 0, 1);
+    const speed = () => Phaser.Math.Linear(CHASE.speedStart, CHASE.speedEnd, progress());
+
+    const spawn = () => {
+      const ahead = progress() > 0.2 && Math.random() < CHASE.fromAheadShare;
+      const x = ahead ? edgeX + viewW + 24 : edgeX - 10;
+      const c = new ChickenChaser(this, x, F, ahead ? 70 : speed() + CHASE.chaserBoost, Phaser.Utils.Array.GetRandom(CROWD_TINTS));
+      c.setData('ahead', ahead).setData('born', this.time.now);
+      chasers.push(c);
+      this.physics.add.collider(c, this.solids);
+      this.physics.add.overlap(this.player, c, () => {
+        if (phase !== 'run' || c.done || c.tugging || this.tug || this.finished) return;
+        if (this.player.invulnerable) return;
+        this.startTug(c, true);
+      });
+    };
+
+    const caught = () => {
+      phase = 'done';
+      this.bossReact = undefined;
+      this.playerSays('NOT THE CHICKEN', PALETTE.coral);
+      if (this.tug) this.tug = undefined;
+      this.cool.apply(-this.cool.value, 'crowd');
+    };
+
+    const finishRun = () => {
+      phase = 'done';
+      this.bossReact = undefined;
+      held.destroy();
+      crowd.forEach((c) => this.tweens.add({ targets: c, alpha: 0, duration: 600 }));
+      this.tweens.add({ targets: crowdShade, alpha: 0, duration: 600 });
+      chasers.forEach((c) => {
+        if (!c.done) {
+          c.say(Phaser.Utils.Array.GetRandom(['...fine.', 'there\'s more in the BACK, right?', 'I\'ll get a ham']), 1400);
+          c.absorb();
+        }
+      });
+      this.events.emit('banner', 'Made it. One (1) chicken.', true);
+      this.playerSays('Receipt: one (1) chicken. $4.99.', PALETTE.blue);
+      this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
+    };
+
+    // the chicken in Heavy T's arms (placeholder until the sprint sprite holds it)
+    const held = this.add.image(0, 0, 'chicken').setDepth(11).setScale(0.8).setVisible(false);
+
+    // cutscene: walk up, grab the last one, the crowd arrives
+    this.once(() => this.player.x >= x1 - 20 && this.player.x < x1 + 140, () => {
+      phase = 'intro';
+      const p = this.player;
+      p.frozen = true;
+      p.setVelocity(0, 0);
+      const cam = this.cameras.main;
+      cam.stopFollow();
+      // Heavy T starts well ahead of the crowd
+      const center = p.x + viewW / 2 - CHASE.startLead;
+      cam.pan(center, cam.midPoint.y, 500, 'Sine.easeInOut');
+      edgeX = center - viewW / 2;
+      this.tweens.add({ targets: bird, x: p.x + 8, y: p.y - 34, duration: 450, ease: 'Quad.easeOut', onComplete: () => {
+        bird.setVisible(false);
+        held.setVisible(true);
+      } });
+      this.playerSays('The LAST one.', PALETTE.blue);
+      this.time.delayedCall(900, () => {
+        this.events.emit('banner', 'THE CHICKENS ARE OUT. RUN.');
+        this.cameras.main.shake(300, 0.004);
+        placeCrowd(this.time.now);
+        crowd.forEach((c) => {
+          const tx = c.x;
+          c.x -= 80;
+          this.tweens.add({ targets: c, x: tx, duration: 500, ease: 'Quad.easeOut' });
+        });
+        this.floatText(edgeX + 30, F - 70, 'CHIIICKEN', CSS.coral);
+      });
+      this.time.delayedCall(2000, () => {
+        p.frozen = false;
+        phase = 'run';
+        runStart = this.time.now;
+        // dev shortcut: ?chase=0.9 skips ahead to that far into the run
+        const skip = Number(new URLSearchParams(location.search).get('chase'));
+        if (skip > 0) {
+          edgeX = x1 + (x2 - x1) * skip - viewW / 2;
+          p.setPosition(edgeX + CHASE.startLead, F - 40);
+        }
+        nextSpawn = this.time.now + 1500;
+        this.bossReact = (a) => {
+          if (a !== 'bag') return false;
+          // the bag clears a chaser out of your way (the usual cost, no staff: they're busy)
+          const hit = chasers.find((c) => !c.done && !c.tugging && Math.abs(c.x - p.x) < BAG.reach && Math.sign(c.x - p.x) === p.facing);
+          if (!hit) {
+            this.playerSays('(swings at nothing)', PALETTE.npcDark);
+            return true;
+          }
+          this.cool.apply(COOL.bag, 'bag');
+          this.playerSays(Phaser.Utils.Array.GetRandom(LINES.bag), PALETTE.coral);
+          this.cameras.main.shake(140, 0.006);
+          hit.stumble(Math.sign(hit.x - p.x) || 1);
+          return true;
+        };
+      });
+    });
+
+    this.tickers.push((time, delta) => {
+      const p = this.player;
+      if (held.visible) held.setPosition(p.x + p.facing * 9, p.y - 30).setFlipX(p.facing < 0);
+      if (phase !== 'run' || this.finished) return;
+      // the crowd gets going over the first second or so
+      const warm = Math.min(1, (time - runStart) / CHASE.rampInMs);
+      edgeX += (speed() * warm * delta) / 1000;
+      const cam = this.cameras.main;
+      cam.centerOn(edgeX + viewW / 2, cam.midPoint.y);
+      placeCrowd(time);
+      // you can't outrun the screen
+      const right = edgeX + viewW - 14;
+      if (p.x > right) {
+        p.x = right;
+        if ((p.body as Phaser.Physics.Arcade.Body).velocity.x > 0) p.setVelocityX(0);
+      }
+      // the chasers: keep pace, get swallowed by the crowd if they fall behind
+      for (const c of chasers) {
+        if (!c.active) continue;
+        if (!c.getData('ahead')) c.speed = speed() + CHASE.chaserBoost;
+        c.chase(p);
+        // fell back into the crowd (after they've had a moment to break out of it)
+        if (!c.done && !c.tugging && c.x < edgeX - 20 && time - (c.getData('born') as number) > 800) c.absorb();
+      }
+      if (time >= nextSpawn) {
+        spawn();
+        nextSpawn = time + Phaser.Math.Linear(CHASE.spawnEveryStart, CHASE.spawnEveryEnd, progress()) * Phaser.Math.FloatBetween(0.8, 1.2);
+      }
+      if (p.x < edgeX + CHASE.catchMargin) return caught();
+      if (p.x >= x2) finishRun();
+    });
+  }
+
+  /** The receipt check at the Costmore door: hold it up, she draws a line on it, out you go. */
+  protected receiptCheck(x: number): void {
+    const F = this.floorY;
+    const checker = this.add.image(x, F, 'greeter').setOrigin(0.5, 1).setDepth(5).setFlipX(true);
+    this.sign(x, F - 60, 'RECEIPT CHECK', 7, CSS.coral, '#F2F0EAdd');
+    this.once(() => this.player.x >= x - 40 && this.player.x < x + 40, () => {
+      const p = this.player;
+      p.frozen = true;
+      p.setVelocity(0, 0);
+      this.floatText(x, F - 70, 'Receipt?', CSS.ink);
+      this.time.delayedCall(800, () => this.playerSays('(holds it up like a trophy)', PALETTE.blue));
+      this.time.delayedCall(1700, () => {
+        this.tweens.add({ targets: checker, angle: -8, duration: 120, yoyo: true });
+        this.floatText(x, F - 70, '*squeak*', CSS.coral);
+      });
+      this.time.delayedCall(2500, () => {
+        this.floatText(x, F - 70, 'Have a GREAT day.', CSS.ink);
+        p.frozen = false;
+      });
+    });
+  }
+
   // ---------- Costmore ----------
 
   /**
@@ -1657,6 +1869,80 @@ export abstract class BaseLevel extends Phaser.Scene {
     return img;
   }
 
+  /**
+   * A mystery box (the Mario "?" block). Land on it, or bump it from below if it's floating, and a
+   * Chill Pill pops out and runs off along the floor. Catch it for a full Cool refill; it blinks and
+   * disappears if you don't. This is also how the game shows that landing on things does something.
+   */
+  protected mysteryBox(x: number, bottomY = this.floorY): void {
+    const id = this.pickupSeq++;
+    const box = this.physics.add.staticImage(x, bottomY - 11, 'mystery-box').setDepth(4);
+    if (this.collected.has(id)) {
+      box.destroy();
+      this.add.image(x, bottomY, 'box-used').setOrigin(0.5, 1).setDepth(4);
+      return;
+    }
+    this.tweens.add({ targets: box, scaleY: 1.06, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    let opened = false;
+    this.once(() => !!this.player, () => {
+      this.physics.add.collider(this.player, box, () => {
+        if (opened) return;
+        const pb = this.player.body as Phaser.Physics.Arcade.Body;
+        const landed = pb.touching.down && !pb.wasTouching.down;
+        const bumped = pb.touching.up;
+        if (!landed && !bumped) return;
+        opened = true;
+        if (landed) this.player.bounce(-160);
+        this.tweens.killTweensOf(box);
+        box.setScale(1);
+        this.tweens.add({ targets: box, y: box.y - 5, duration: 70, yoyo: true, onComplete: () => {
+          box.destroy();
+          this.add.image(x, bottomY, 'box-used').setOrigin(0.5, 1).setDepth(4);
+        } });
+        this.releaseChill(x, bottomY - 24, id);
+      });
+    });
+  }
+
+  /** The Chill Pill: hops out of the box, then runs away from you, bouncing off walls. */
+  private releaseChill(x: number, y: number, id: number): void {
+    const pill = this.physics.add.image(x, y, 'chill').setDepth(9);
+    const body = pill.body as Phaser.Physics.Arcade.Body;
+    body.setGravityY(PLAYER.gravity).setBounce(0, 0.2).setCollideWorldBounds(true);
+    let dir = this.player.x <= x ? 1 : -1;
+    body.setVelocity(dir * CHILL.speed, CHILL.popVelocity);
+    this.floatText(x, y - 10, 'CHILL PILL', '#3A4C7E');
+    this.physics.add.collider(pill, this.solids, () => {
+      if (body.blocked.left) dir = 1;
+      else if (body.blocked.right) dir = -1;
+    });
+    const tick = this.time.addEvent({ delay: 50, loop: true, callback: () => {
+      if (!pill.active) return tick.remove(false);
+      if (body.blocked.left) dir = 1;
+      if (body.blocked.right) dir = -1;
+      body.setVelocityX(dir * CHILL.speed);
+      pill.setAngle(pill.angle + dir * 18);
+    } });
+    this.time.delayedCall(CHILL.lifeMs - CHILL.blinkMs, () => {
+      if (pill.active) this.tweens.add({ targets: pill, alpha: 0.2, duration: 120, yoyo: true, repeat: Math.floor(CHILL.blinkMs / 240) });
+    });
+    this.time.delayedCall(CHILL.lifeMs, () => {
+      if (!pill.active) return;
+      this.floatText(pill.x, pill.y - 10, 'it got away', CSS.ink);
+      pill.destroy();
+    });
+    const catchableAt = this.time.now + CHILL.headStartMs;
+    this.physics.add.overlap(this.player, pill, () => {
+      // it gets a head start: you have to chase it
+      if (!pill.active || this.finished || this.time.now < catchableAt) return;
+      pill.destroy();
+      this.collected.add(id);
+      this.cool.apply(COOL.max - this.cool.value, 'chill');
+      this.cameras.main.flash(160, 159, 232, 255);
+      this.floatText(this.player.x, this.player.y - 70, 'Fully chilled.', '#3A4C7E');
+    });
+  }
+
   /** The tell for a gross sample. */
   private addFlies(target: Phaser.GameObjects.Image): void {
     for (let i = 0; i < 3; i++) {
@@ -1929,7 +2215,7 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   // ---------- caught: tug-of-war over the Ducci tote ----------
 
-  tug?: { staff: Staff; startedAt: number; mashes: number; presses: number[]; nextDrainAt: number; ending: boolean };
+  tug?: { staff: Staff; startedAt: number; mashes: number; presses: number[]; nextDrainAt: number; ending: boolean; noBackup?: boolean; need: number };
   private nextVogueAt = 0;
   private resumeFrom?: Checkpoint;
   /** the checkpoint a snap sends you back to (none yet = the start of the level) */
@@ -1941,20 +2227,20 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   /** 0..1 toward breaking free. */
   get tugProgress(): number {
-    return this.tug ? Math.min(1, this.tug.mashes / TUG.escapeMashes) : 0;
+    return this.tug ? Math.min(1, this.tug.mashes / this.tug.need) : 0;
   }
   /** ms until the second employee shows up. */
   get tugMsLeft(): number {
     return this.tug ? Math.max(0, TUG.backupAtMs - (this.time.now - this.tug.startedAt)) : 0;
   }
 
-  private startTug(staff: Staff): void {
+  private startTug(staff: Staff, noBackup = false): void {
     const p = this.player;
     const dir = Math.sign(staff.x - p.x) || p.facing;
     p.startTug(dir);
     staff.grab(p.x + dir * 34, dir);
     this.input_.resetPresses(); // only presses from here on count as mashes
-    this.tug = { staff, startedAt: this.time.now, mashes: 0, presses: [], nextDrainAt: this.time.now + TUG.drainEveryMs, ending: false };
+    this.tug = { staff, startedAt: this.time.now, mashes: 0, presses: [], nextDrainAt: this.time.now + TUG.drainEveryMs, ending: false, noBackup, need: noBackup ? CHASE.escapeMashes : TUG.escapeMashes };
     this.cleanSince = 0;
     this.cameras.main.shake(160, 0.005);
     this.events.emit('tug-start');
@@ -1970,7 +2256,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.player.tugJerk();
       const s = t.staff;
       this.tweens.add({ targets: s, x: s.x - Math.sign(s.x - this.player.x) * 2, duration: 50, yoyo: true });
-      if (t.mashes >= TUG.escapeMashes) return this.escapeTug();
+      if (t.mashes >= t.need) return this.escapeTug();
     }
     if (time >= t.nextDrainAt) {
       t.nextDrainAt += TUG.drainEveryMs;
@@ -1979,7 +2265,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.cool.apply(drain, 'staff');
       if (this.finished) return; // that was the last of his Cool
     }
-    if (time - t.startedAt >= TUG.backupAtMs) this.backupArrives();
+    if (!t.noBackup && time - t.startedAt >= TUG.backupAtMs) this.backupArrives();
   }
 
   private escapeTug(): void {
@@ -2054,7 +2340,7 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   private floatCoolChange(delta: number, reason: CoolReason): void {
     if (delta === 0) return;
-    const label = { bump: '', pitfall: '', slip: 'slipped ', yell: '', bag: 'swing ', staff: 'tug ', coffee: 'coffee ', goodSample: '', grossSample: 'gross ', hotDog: '$1.50 ', cleanSection: 'calm ' }[reason];
+    const label = { bump: '', pitfall: '', slip: 'slipped ', yell: '', bag: 'swing ', staff: 'tug ', coffee: 'coffee ', goodSample: '', grossSample: 'gross ', hotDog: '$1.50 ', chill: 'chill pill ', crowd: 'the crowd ', cleanSection: 'calm ' }[reason];
     const text = `${label}${delta > 0 ? '+' : ''}${delta} cool`;
     this.floatText(this.player.x, this.player.y - 84, text, delta > 0 ? '#2E7D32' : CSS.coral);
   }

@@ -12,6 +12,8 @@ export type CoolReason =
   | 'goodSample'
   | 'grossSample'
   | 'hotDog'
+  | 'chill'
+  | 'crowd'
   | 'cleanSection';
 
 /**
