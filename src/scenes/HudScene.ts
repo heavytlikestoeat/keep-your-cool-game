@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { VIEW, COOL, MOOD, BAG } from '../config/tuning';
+import { VIEW, COOL, MOOD, BAG, TUG } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import type { BaseLevel } from './BaseLevel';
 
 interface TouchButton {
-  key: 'left' | 'right' | 'jump' | 'action' | 'bag';
+  key: 'left' | 'right' | 'jump' | 'down' | 'action' | 'bag';
   zone: Phaser.Geom.Circle;
   gfx: Phaser.GameObjects.Graphics;
   label: Phaser.GameObjects.Text;
@@ -28,6 +28,8 @@ export class HudScene extends Phaser.Scene {
   private status!: Phaser.GameObjects.Text;
   private chaseEndsAt = 0;
   private respectEndsAt = 0;
+  private mashPrompt!: Phaser.GameObjects.Text;
+  private mashBar!: Phaser.GameObjects.Graphics;
 
   constructor() {
     super('Hud');
@@ -68,7 +70,8 @@ export class HudScene extends Phaser.Scene {
     const onChase = () => (this.chaseEndsAt = this.time.now + BAG.staffChaseMs);
     const onChaseEnd = (r: string) => {
       this.chaseEndsAt = 0;
-      this.flashStatus(r === 'lost' ? 'Lost them.' : r === 'caught' ? 'Caught. Ugh.' : 'They gave up.', r === 'caught' ? CSS.coral : CSS.blue);
+      const msg = { lost: 'Lost them.', caught: 'Caught. Ugh.', escaped: 'Broke free. Bag secured.', timeout: 'They gave up.' }[r] ?? 'They gave up.';
+      this.flashStatus(msg, r === 'caught' ? CSS.coral : CSS.blue);
     };
     const onRespect = (ms: number) => (this.respectEndsAt = this.time.now + ms);
     ev.on('chase-start', onChase);
@@ -80,9 +83,17 @@ export class HudScene extends Phaser.Scene {
       ev.off('respect', onRespect);
     });
 
-    if (this.sys.game.device.input.touch) this.makeTouchControls();
+    // tug-of-war: mash prompt + how close you are to breaking free
+    const touch = this.sys.game.device.input.touch;
+    this.mashPrompt = text(VIEW.width / 2, 150, touch ? 'MASH EXCUSE ME!' : 'MASH  C !', 34, CSS.paper)
+      .setOrigin(0.5)
+      .setStroke(CSS.coral, 8)
+      .setVisible(false);
+    this.mashBar = this.add.graphics();
+
+    if (touch) this.makeTouchControls();
     else {
-      const hint = text(VIEW.width / 2, VIEW.height - 22, '←/→ move · Space jump · X: tap excuse me, hold yell · Z: swing the bag', 12, CSS.ink)
+      const hint = text(VIEW.width / 2, VIEW.height - 22, '←/→ move · ↑/Space jump · ↓ duckwalk · C: tap excuse me, hold yell · X: swing the bag', 12, CSS.ink)
         .setOrigin(0.5)
         .setBackgroundColor('#F2F0EAcc')
         .setPadding(6, 3, 6, 3);
@@ -111,12 +122,35 @@ export class HudScene extends Phaser.Scene {
     }
   }
 
+  /** The tug-of-war prompt: pulsing MASH text, a bar toward breaking free, and the backup clock. */
+  private drawMash(): void {
+    const tug = this.level.tug;
+    const g = this.mashBar;
+    g.clear();
+    if (!tug || tug.ending || this.level.finished) {
+      this.mashPrompt.setVisible(false);
+      return;
+    }
+    const pulse = 1 + 0.08 * Math.sin(this.time.now / 60);
+    this.mashPrompt.setVisible(true).setScale(pulse);
+    const w = 260;
+    const x = VIEW.width / 2 - w / 2;
+    const y = 180;
+    g.fillStyle(PALETTE.ink, 0.6).fillRect(x - 3, y - 3, w + 6, 20);
+    g.fillStyle(PALETTE.blue).fillRect(x, y, w * this.level.tugProgress, 14);
+    g.lineStyle(2, PALETTE.paper).strokeRect(x, y, w, 14);
+    // backup clock: a thin coral line that runs out
+    const left = this.level.tugMsLeft / TUG.backupAtMs;
+    g.fillStyle(PALETTE.coral).fillRect(x, y + 20, w * left, 4);
+  }
+
   private makeTouchControls(): void {
     this.input.addPointer(3);
     const H = VIEW.height;
     const W = VIEW.width;
-    this.addButton('left', 70, H - 70, 46, '◀');
-    this.addButton('right', 180, H - 70, 46, '▶');
+    this.addButton('left', 55, H - 92, 44, '◀');
+    this.addButton('right', 195, H - 92, 44, '▶');
+    this.addButton('down', 125, H - 38, 32, '▼');
     this.addButton('jump', W - 74, H - 84, 56, 'JUMP');
     this.addButton('action', W - 196, H - 58, 44, 'EXCUSE\nME');
     this.addButton('bag', W - 178, H - 160, 36, 'BAG');
@@ -142,7 +176,7 @@ export class HudScene extends Phaser.Scene {
 
     // --- touch polling ---
     if (this.buttons.length) {
-      const pressed = { left: false, right: false, jump: false, action: false, bag: false };
+      const pressed = { left: false, right: false, jump: false, down: false, action: false, bag: false };
       for (const p of this.input.manager.pointers) {
         if (!p.isDown) continue;
         for (const b of this.buttons) if (b.zone.contains(p.x, p.y)) pressed[b.key] = true;
@@ -169,11 +203,14 @@ export class HudScene extends Phaser.Scene {
     this.coolText.setText(`${Math.round(target)}`).setColor(target <= 30 ? CSS.coral : CSS.ink);
 
     this.drawGlow(target);
+    this.drawMash();
 
     // --- status: chase / hiding / respect ---
     const now = this.time.now;
     if (now < this.flashUntil) {
       // showing a one-off message
+    } else if (level.tug) {
+      this.status.setText('They grabbed the Ducci!').setBackgroundColor(CSS.coral).setVisible(true);
     } else if (this.chaseEndsAt > now) {
       const staff = level.staff;
       if (staff && level.playerHidden()) {

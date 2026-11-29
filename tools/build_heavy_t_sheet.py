@@ -26,6 +26,8 @@ ORDER = [
     ('snap', 'snap', range(1, 9)),
     ('f-idle', 'f-idle', range(1, 5)),
     ('f-run', 'f-run', range(1, 9)),
+    ('crouch', 'duck', [0]),  # the input pose doubles as the still crouch
+    ('duck', 'duck', range(1, 9)),
 ]
 
 frames, tags = [], {}

@@ -7,6 +7,7 @@ export type PlayerAction = 'excuse' | 'yell' | 'bag';
 
 /**
  * Heavy T. Mario-style feel: acceleration, coyote time, jump buffering, variable jump height.
+ * Down = crouch: the ballroom duckwalk (slow, short hitbox, no jumping).
  * Action button: tap = excuse me, hold = yell. Bag button: swing the Ducci tote.
  * Emits 'action' (PlayerAction) for the level to resolve against nearby people.
  */
@@ -28,6 +29,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private bagReadyAt = 0;
   /** Set by the level from the Cool meter: swaps in the frazzled sprite set. */
   frazzled = false;
+  /** Duckwalking: hold down on the ground. */
+  crouching = false;
+  /** In a tug-of-war with the staff over the bag. */
+  tugging = false;
+  /** After a tug, a still-held action button shouldn't turn into an "excuse me". */
+  private ignoreActionUntilUp = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'heavyt');
@@ -57,12 +64,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.frozen) {
       body.setAccelerationX(0);
       this.charge.clear();
-      if (!this.snapping && this.anims.currentAnim?.key !== 'heavyt-idle') this.play('heavyt-idle', true);
+      if (!this.snapping && !this.tugging && this.anims.currentAnim?.key !== 'heavyt-idle') this.play('heavyt-idle', true);
       return;
     }
 
-    // --- run ---
+    // --- crouch: hold down on the ground ---
     const grounded = body.blocked.down || body.touching.down;
+    this.setCrouch(input.down && grounded);
+
+    // --- run ---
     const accel = grounded ? PLAYER.accelGround : PLAYER.accelAir;
     if (input.left && !input.right) {
       body.setAccelerationX(-accel);
@@ -80,7 +90,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.lastGroundedAt = time;
       this.jumping = false;
     }
-    const jumpDown = input.jump;
+    const jumpDown = input.jump && !this.crouching; // no jumping out of a duckwalk
     if (jumpDown && !this.jumpWasDown) this.jumpPressedAt = time;
     const buffered = time - this.jumpPressedAt <= PLAYER.jumpBufferMs;
     const coyote = time - this.lastGroundedAt <= PLAYER.coyoteMs;
@@ -106,7 +116,52 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- action button: tap / hold / long hold ---
     this.updateAction(input, time);
-    if (input.yellShortcutPressed) this.act('yell');
+  }
+
+  /** Swap between the standing and crouched hitbox (same feet, shorter body) and speed. */
+  private setCrouch(on: boolean): void {
+    if (on === this.crouching) return;
+    this.crouching = on;
+    const h = on ? PLAYER.crouchHeight : PLAYER.height;
+    this.body_.setSize(PLAYER.width, h).setOffset((48 - PLAYER.width) / 2, 64 - h);
+    this.body_.setMaxVelocityX(on ? PLAYER.crouchSpeed : PLAYER.runSpeed);
+  }
+
+  /** Caught: brace and pull back on the Ducci tote. `dir` points at the employee pulling it. */
+  startTug(dir: number): void {
+    this.tugging = true;
+    this.frozen = true;
+    this.charge.clear();
+    this.actionDownAt = null;
+    this.setCrouch(false);
+    this.body_.setVelocity(0, 0).setAccelerationX(0);
+    this.facing = dir;
+    if (this.scene.anims.exists('heavyt-tug')) {
+      // tug frames are 64 wide with the bag reaching the right edge: plant his feet where he stood
+      const ox = 28 / 64;
+      this.setTexture('heavyt-tug', 0);
+      this.setFlipX(dir < 0);
+      this.setOrigin(dir < 0 ? 1 - ox : ox, 1);
+      this.play('heavyt-tug', true);
+    } else {
+      this.setFlipX(dir < 0);
+      this.play('heavyt-hurt', true);
+    }
+  }
+
+  /** A yank on the bag, every time you mash. */
+  tugJerk(): void {
+    this.scene.tweens.add({ targets: this, x: this.x - this.facing * 2, duration: 50, yoyo: true });
+  }
+
+  /** Broke free: back to normal, keep the bag. */
+  endTug(): void {
+    this.tugging = false;
+    this.frozen = false;
+    this.ignoreActionUntilUp = true;
+    this.setTexture('heavyt', 0);
+    this.setOrigin(0.5, 1);
+    this.play('heavyt-idle', true);
   }
 
   /** Play an action animation over the run/idle cycle for `ms`. */
@@ -131,6 +186,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
    */
   snapOut(onDone?: () => void): void {
     this.snapping = true;
+    this.tugging = false;
     this.frozen = true;
     this.charge.clear();
     this.clearTint();
@@ -178,6 +234,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.snapping || this.scene.time.now < this.oneShotUntil) return;
     const body = this.body_;
     let key: string;
+    if (this.crouching) {
+      const moving = Math.abs(body.velocity.x) > 10;
+      key = moving ? 'heavyt-duck' : 'heavyt-crouch';
+      if (!this.scene.anims.exists(key)) key = 'heavyt-land';
+      if (this.anims.currentAnim?.key !== key) this.play(key, true);
+      return;
+    }
     if (!grounded) key = body.velocity.y < 0 ? 'heavyt-jump' : 'heavyt-fall';
     else if (this.scene.time.now < this.landingUntil) key = 'heavyt-land';
     else if (Math.abs(body.velocity.x) > 20) key = 'heavyt-run';
@@ -198,6 +261,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // action button: tap = excuse me, hold = yell (fires as soon as the hold is long enough)
     const down = input.action;
+    if (this.ignoreActionUntilUp) {
+      if (!down) this.ignoreActionUntilUp = false;
+      return;
+    }
     if (down && this.actionDownAt === null) {
       this.actionDownAt = time;
       this.actionFired = false;

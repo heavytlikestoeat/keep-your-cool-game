@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ACTION, BAG, COOL, LINES, MOOD, SCORE, VIEW } from '../config/tuning';
+import { ACTION, BAG, COOL, LINES, MOOD, PLAYER, SCORE, TUG, VIEW } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
 import { InputState } from '../systems/InputState';
@@ -7,6 +7,8 @@ import { Player, type PlayerAction } from '../entities/Player';
 import { Npc, NpcGroup } from '../entities/Npc';
 import { Staff, type ChaseResult } from '../entities/Staff';
 import { saveBest, tierFor } from '../systems/Progress';
+
+const DEBUG = new URLSearchParams(location.search).has('debug');
 
 export interface LevelStartData {
   startCool?: number;
@@ -73,6 +75,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.finished = false;
     this.respectUntil = 0;
     this.staff = undefined;
+    this.tug = undefined;
+    this.nextVogueAt = 0;
   }
 
   protected abstract buildLevel(): void;
@@ -107,7 +111,10 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
     this.cameras.main.setDeadzone(40, 60);
 
-    this.cool.on('change', (_v: number, delta: number, reason: CoolReason) => this.floatCoolChange(delta, reason));
+    this.cool.on('change', (v: number, delta: number, reason: CoolReason) => {
+      this.floatCoolChange(delta, reason);
+      if (DEBUG) console.log(`[cool] ${reason} ${delta} -> ${v} @${Math.round(this.player?.x ?? 0)}`);
+    });
     this.cool.once('snap', () => this.snap());
 
     this.scene.launch('Hud', { level: this });
@@ -119,6 +126,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.player.frazzled = this.cool.value < MOOD.frazzledBelow;
     this.player.update(this.input_, time);
     if (this.staff && !this.staff.done) this.staff.tick(delta, this.player, this.playerHidden());
+    this.updateTug(time);
+    this.vogueWatch(time);
     // respect: people jump out of your way
     if (time < this.respectUntil) {
       const p = this.player;
@@ -164,6 +173,27 @@ export abstract class BaseLevel extends Phaser.Scene {
     body.checkCollision.down = false;
     body.checkCollision.left = false;
     body.checkCollision.right = false;
+  }
+
+  /**
+   * A display sign hanging from the ceiling down to just above Heavy T's crouched head.
+   * Walk into it standing up and you bonk it; duckwalk under it. Too tall to jump over.
+   */
+  protected hangingSign(x: number, text: string, w = 64): void {
+    const bottom = this.floorY - PLAYER.crouchHeight - 10; // clears the duckwalking head
+    const top = 30;
+    // strings up to the ceiling
+    this.add.rectangle(x - w / 2 + 6, (top + bottom) / 2, 1, bottom - top, PALETTE.ink).setDepth(5).setAlpha(0.6);
+    this.add.rectangle(x + w / 2 - 6, (top + bottom) / 2, 1, bottom - top, PALETTE.ink).setDepth(5).setAlpha(0.6);
+    this.add.rectangle(x, bottom - 9, w, 18, PALETTE.coral).setDepth(6).setStrokeStyle(1, PALETTE.ink);
+    this.add
+      .text(x, bottom - 9, text, { fontFamily: FONT, fontSize: '7px', fontStyle: 'bold', color: CSS.paper, resolution: 4, align: 'center' })
+      .setOrigin(0.5)
+      .setDepth(7);
+    // the whole hang is the hazard, so there's no hopping over it
+    const zone = this.add.rectangle(x, (top + bottom) / 2, w - 8, bottom - top, 0x000000, 0);
+    zone.setData('cost', COOL.bump); // a bonk, not a fall
+    this.hazards.add(zone);
   }
 
   /** A demo counter: solid top you can hop onto, with a sign above it. */
@@ -259,10 +289,13 @@ export abstract class BaseLevel extends Phaser.Scene {
     }
   }
 
-  private hitHazard(_obj: Phaser.GameObjects.GameObject): void {
+  private hitHazard(obj: Phaser.GameObjects.GameObject): void {
     if (this.finished) return;
-    if (this.player.hurt(this.player.x + this.player.facing * 10)) {
-      this.cool.apply(COOL.pitfall, 'pitfall');
+    const zone = obj as Phaser.GameObjects.Rectangle;
+    // knock Heavy T back out the side he came in, so a wide hazard can't juggle him
+    const fromX = this.player.x < zone.x ? this.player.x + 10 : this.player.x - 10;
+    if (this.player.hurt(fromX)) {
+      this.cool.apply((zone.getData('cost') as number | undefined) ?? COOL.pitfall, 'pitfall');
       this.cleanSince = 0;
     }
   }
@@ -390,12 +423,104 @@ export abstract class BaseLevel extends Phaser.Scene {
     const staff = new Staff(this, Phaser.Math.Clamp(x, 10, this.worldWidth - 10), this.floorY);
     this.staff = staff;
     this.physics.add.overlap(this.player, staff, () => {
-      if (staff.done || this.finished || this.playerHidden()) return;
-      if (this.player.hurt(staff.x)) this.cool.apply(BAG.staffCatchCool, 'staff');
-      staff.caught();
+      if (staff.done || staff.tugging || this.tug || this.finished || this.playerHidden()) return;
+      this.startTug(staff);
     });
     staff.once('end', (result: ChaseResult) => this.events.emit('chase-end', result));
     this.events.emit('chase-start', BAG.staffChaseMs);
+  }
+
+  // ---------- caught: tug-of-war over the Ducci tote ----------
+
+  tug?: { staff: Staff; startedAt: number; mashes: number; presses: number[]; nextDrainAt: number; ending: boolean };
+  private nextVogueAt = 0;
+
+  /** 0..1 toward breaking free. */
+  get tugProgress(): number {
+    return this.tug ? Math.min(1, this.tug.mashes / TUG.escapeMashes) : 0;
+  }
+  /** ms until the second employee shows up. */
+  get tugMsLeft(): number {
+    return this.tug ? Math.max(0, TUG.backupAtMs - (this.time.now - this.tug.startedAt)) : 0;
+  }
+
+  private startTug(staff: Staff): void {
+    const p = this.player;
+    const dir = Math.sign(staff.x - p.x) || p.facing;
+    p.startTug(dir);
+    staff.grab(p.x + dir * 34, dir);
+    this.input_.resetPresses(); // only presses from here on count as mashes
+    this.tug = { staff, startedAt: this.time.now, mashes: 0, presses: [], nextDrainAt: this.time.now + TUG.drainEveryMs, ending: false };
+    this.cleanSince = 0;
+    this.cameras.main.shake(160, 0.005);
+    this.events.emit('tug-start');
+  }
+
+  /** Mash to break free. Cool drains every second, less the faster you mash. Too long and backup arrives. */
+  private updateTug(time: number): void {
+    const t = this.tug;
+    if (!t || t.ending || this.finished) return;
+    if (this.input_.actionPressed) {
+      t.mashes++;
+      t.presses.push(time);
+      this.player.tugJerk();
+      const s = t.staff;
+      this.tweens.add({ targets: s, x: s.x - Math.sign(s.x - this.player.x) * 2, duration: 50, yoyo: true });
+      if (t.mashes >= TUG.escapeMashes) return this.escapeTug();
+    }
+    if (time >= t.nextDrainAt) {
+      t.nextDrainAt += TUG.drainEveryMs;
+      const rate = t.presses.filter((x) => x > time - TUG.drainEveryMs).length;
+      const drain = rate >= TUG.fastRate ? TUG.drainFast : rate >= TUG.steadyRate ? TUG.drainSteady : TUG.drainSlow;
+      this.cool.apply(drain, 'staff');
+      if (this.finished) return; // that was the last of his Cool
+    }
+    if (time - t.startedAt >= TUG.backupAtMs) this.backupArrives();
+  }
+
+  private escapeTug(): void {
+    const t = this.tug!;
+    this.tug = undefined;
+    const dir = Math.sign(t.staff.x - this.player.x) || 1;
+    t.staff.stumble(dir);
+    this.player.endTug();
+    this.player.setVelocityX(-dir * 120); // stumbles back, bag hugged to his chest
+    this.playerSays(Phaser.Utils.Array.GetRandom(LINES.tugWin), PALETTE.coral);
+    this.cameras.main.shake(120, 0.004);
+    this.events.emit('tug-end', 'escaped');
+  }
+
+  /** Still held: a second employee grabs the other strap. Two against one is a meltdown. */
+  private backupArrives(): void {
+    const t = this.tug!;
+    t.ending = true;
+    const dir = Math.sign(t.staff.x - this.player.x) || 1;
+    const backup = new Staff(this, this.player.x - dir * 200, this.floorY, "I'll get the other strap!");
+    backup.tugging = true; // walks in on a tween, not chasing
+    backup.setFlipX(dir < 0 ? false : true);
+    this.tweens.add({
+      targets: backup,
+      x: this.player.x - dir * 28,
+      duration: 650,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        backup.setAngle(-dir * 12);
+        t.staff.win();
+        this.tug = undefined;
+        this.events.emit('tug-end', 'backup');
+        this.cool.apply(-this.cool.value, 'staff'); // that's it, that's the meltdown
+      },
+    });
+  }
+
+  /** People can't help reacting to the duckwalk. */
+  private vogueWatch(time: number): void {
+    const p = this.player;
+    if (!p.crouching || time < this.nextVogueAt || Math.abs(p.body!.velocity.x) < 10) return;
+    const near = this.npcs.find((n) => n.active && Math.abs(n.x - p.x) < 90 && Math.abs(n.y - p.y) < 40);
+    if (!near) return;
+    near.say(Phaser.Utils.Array.GetRandom(LINES.vogue), 1200);
+    this.nextVogueAt = time + 3500;
   }
 
   /** Up on a shelf, where the staff can't reach. */
@@ -425,7 +550,7 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   private floatCoolChange(delta: number, reason: CoolReason): void {
     if (delta === 0) return;
-    const label = { bump: '', pitfall: '', yell: '', bag: 'swing ', staff: 'caught ', coffee: 'coffee ', goodSample: 'tasty ', grossSample: 'gross ', hotDog: '$1.50 ', cleanSection: 'calm ' }[reason];
+    const label = { bump: '', pitfall: '', yell: '', bag: 'swing ', staff: 'tug ', coffee: 'coffee ', goodSample: 'tasty ', grossSample: 'gross ', hotDog: '$1.50 ', cleanSection: 'calm ' }[reason];
     const text = `${label}${delta > 0 ? '+' : ''}${delta} cool`;
     this.floatText(this.player.x, this.player.y - 84, text, delta > 0 ? '#2E7D32' : CSS.coral);
   }

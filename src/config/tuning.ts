@@ -38,6 +38,8 @@ export const PLAYER = {
   knockbackY: -180,
   width: 20, // physics body, smaller than the 48×64 sprite so near-misses feel fair
   height: 50,
+  crouchSpeed: 60, // the duckwalk: about 40% of run speed
+  crouchHeight: 36, // hitbox while crouched: ducks under trays and hanging signs
 };
 
 export const ACTION = {
@@ -60,7 +62,19 @@ export const BAG = {
   staffChaseMs: 15000, // the staff chase you this long unless you hide
   staffSpeed: 132, // a bit slower than Heavy T's 150, so you can outrun them on open floor
   staffHideMs: 2500, // stay up on a shelf this long and they give up
-  staffCatchCool: -15,
+};
+
+/** Caught by the staff: they grab the Ducci tote and it's a tug-of-war. Mash the action button. */
+export const TUG = {
+  escapeMashes: 14, // presses to break free (about 3 s at a steady mash)
+  drainEveryMs: 1000, // Cool drains once a second while you're held
+  // drain per second by how fast you mashed in that second: fast -2, steady -3, slow -4
+  fastRate: 5,
+  steadyRate: 3,
+  drainFast: -2,
+  drainSteady: -3,
+  drainSlow: -4,
+  backupAtMs: 5000, // still held after this long: a second employee grabs the other strap → meltdown
 };
 
 /** Heavy T's mood follows his Cool. */
@@ -84,6 +98,10 @@ export const LINES = {
     frazzled: ['GTFO!', 'OMG. MOVE.', 'Outta my way, pimply face!'],
   },
   bag: ['DUCCI COMING THROUGH!', 'Watch the bag!', 'Hold my latte!'],
+  /** Heavy T when he yanks the bag back from the staff. */
+  tugWin: ['MINE.', "It's DUCCI.", 'Unhand the tote.'],
+  /** People watching the duckwalk. */
+  vogue: ['...ok, work', 'is he voguing?', 'serve!', 'the duckwalk??', 'ten, ten, ten'],
 };
 
 export const SCORE = {

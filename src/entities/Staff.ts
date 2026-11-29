@@ -2,22 +2,25 @@ import Phaser from 'phaser';
 import { BAG } from '../config/tuning';
 import { CSS, FONT } from '../config/palette';
 
-export type ChaseResult = 'caught' | 'lost' | 'timeout';
+export type ChaseResult = 'caught' | 'escaped' | 'lost' | 'timeout';
 
 /**
  * Store staff, sent after you when you swing the bag.
  * Runs along the floor toward Heavy T. Can't climb, so getting up on a shelf and staying
- * there long enough makes them give up. Catching you costs Cool.
+ * there long enough makes them give up. Catching you starts a tug-of-war over the bag
+ * (the level runs it): mash free and they stumble over, cartoon style.
  * Emits 'end' (ChaseResult) when the chase is over.
  */
 export class Staff extends Phaser.Physics.Arcade.Sprite {
   hiddenMs = 0;
   elapsedMs = 0;
   done = false;
+  /** Holding the other end of the Ducci tote. */
+  tugging = false;
   private bubble?: Phaser.GameObjects.Text;
   private nextShout = 0;
 
-  constructor(scene: Phaser.Scene, x: number, floorY: number) {
+  constructor(scene: Phaser.Scene, x: number, floorY: number, opening = 'SIR! SIR!!') {
     super(scene, x, floorY, 'staff');
     scene.add.existing(this);
     scene.physics.add.existing(this);
@@ -25,12 +28,15 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
     body.setSize(18, 40).setOffset(3, 6);
-    this.say('SIR! SIR!!', 1200);
+    this.say(opening, 1200);
   }
 
   /** Call every frame. `hidden` = Heavy T is up on a shelf, out of reach. */
   tick(delta: number, target: Phaser.GameObjects.Sprite, hidden: boolean): void {
-    if (this.done) return;
+    if (this.done || this.tugging) {
+      if (this.bubble) this.bubble.setPosition(this.x, this.y - 50);
+      return;
+    }
     const body = this.body as Phaser.Physics.Arcade.Body;
     this.elapsedMs += delta;
 
@@ -58,15 +64,47 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
     if (this.bubble) this.bubble.setPosition(this.x, this.y - 50);
   }
 
-  caught(): void {
-    if (this.done) return;
-    this.say("We've talked about this.", 1400);
-    this.finish('caught');
+  /** Grab the bag. `atX` is where to stand, `dir` the way to lean (away from Heavy T). */
+  grab(atX: number, dir: number): void {
+    this.tugging = true;
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setVelocity(0, 0);
+    this.x = atX;
+    this.setFlipX(dir < 0);
+    this.setAngle(dir * 12); // leaning back, pulling
+    this.say(Phaser.Utils.Array.GetRandom(["Sir, I need the bag.", "We've talked about this.", 'Let. Go. Of. The. Ducci.']), 1600);
+  }
+
+  /** Heavy T yanked free: they stumble back and sit down hard, seeing stars. No one gets hurt. */
+  stumble(dir: number): void {
+    this.tugging = false;
+    this.say(Phaser.Utils.Array.GetRandom(['WHOA—', 'okay okay OKAY', 'not paid enough for this']), 1400);
+    this.scene.tweens.add({ targets: this, x: this.x + dir * 26, angle: dir * 80, duration: 380, ease: 'Quad.easeOut' });
+    for (let i = 0; i < 3; i++) {
+      const star = this.scene.add.star(this.x, this.y - 30, 5, 2, 4, 0xf2c230).setDepth(30).setStrokeStyle(1, 0x1f2340);
+      this.scene.tweens.addCounter({
+        from: 0,
+        to: Math.PI * 4,
+        duration: 1400,
+        onUpdate: (tw) => {
+          const a = (tw.getValue() ?? 0) + (i * Math.PI * 2) / 3;
+          star.setPosition(this.x + Math.cos(a) * 10, this.y - 26 + Math.sin(a) * 3);
+        },
+        onComplete: () => star.destroy(),
+      });
+    }
+    this.finish('escaped');
+  }
+
+  /** The tug ended in a meltdown: they just stand there holding the bag. */
+  win(): void {
+    this.tugging = false;
+    this.done = true;
   }
 
   private finish(result: ChaseResult): void {
     this.done = true;
-    const line = { lost: 'Ugh. Not paid enough.', timeout: 'Shift\'s over.', caught: '' }[result];
+    const line = { lost: 'Ugh. Not paid enough.', timeout: 'Shift\'s over.', caught: '', escaped: '' }[result];
     if (line) this.say(line, 1400);
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setVelocityX(0);
@@ -75,7 +113,7 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
       targets: this,
       alpha: 0,
       x: this.x - 60,
-      delay: 900,
+      delay: result === 'escaped' ? 1600 : 900,
       duration: 700,
       onComplete: () => {
         this.bubble?.destroy();

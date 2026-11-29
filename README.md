@@ -6,7 +6,7 @@ Design doc: *Heavy T Holiday Game — Design Doc* (Claude Docs).
 
 ## Status
 
-Greybox build. Level 1 (Bulk Run) is playable with placeholder art: Cool meter, excuse me / yell / bag swing, staff chase, frazzled Heavy T at low Cool, App Shopper, Wide Family, Cart Swervers, samples (good and gross), coffee, the $1.50 hot dog, ingredients, results with Heavy T tiers, snap and retry, touch controls.
+Greybox build. Level 1 (Bulk Run) is playable with placeholder art: Cool meter, excuse me / yell / bag swing, duckwalk, staff chase and tug-of-war, frazzled Heavy T at low Cool, App Shopper, Wide Family, Cart Swervers, samples (good and gross), coffee, the $1.50 hot dog, ingredients, results with Heavy T tiers, snap and retry, touch controls.
 
 Not built yet: Level 1 mini-boss and boss, puzzles, Levels 2–5, leaderboard, real sprites, audio.
 
@@ -25,13 +25,17 @@ Sprite sheet: PixelLab frames live in `art/heavy-t/frames/`; `python3 tools/buil
 
 ## Controls
 
+Two buttons and a d-pad, like an NES controller.
+
 | Action | Phone | Keyboard |
 | --- | --- | --- |
 | Move | ◀ ▶ | Arrows or A/D |
-| Jump (hold for higher) | JUMP | Space, W or Up |
-| Excuse me (free, slow, close range, up to 2 people) | Tap EXCUSE ME | Tap X |
-| Yell (−10 Cool, wide range, whole groups) | Hold EXCUSE ME | Hold X, or C |
-| Swing the bag (−20 Cool on a hit; knocks people over, everyone dodges you for 6 s, staff chase you until you hide on a shelf) | BAG | Z |
+| Jump (hold for higher) | JUMP | Up, W or Space |
+| Duckwalk (hold: slow, ducks under trays and hanging signs, no jumping) | ▼ | Down or S |
+| Excuse me (free, slow, close range, up to 2 people) | Tap EXCUSE ME | Tap C |
+| Yell (−10 Cool, wide range, whole groups) | Hold EXCUSE ME | Hold C |
+| Swing the bag (−20 Cool on a hit; knocks people over, everyone dodges you for 6 s, staff chase you until you hide on a shelf) | BAG | X |
+| Caught by staff: tug-of-war over the bag (−2 to −4 Cool a second, less the faster you mash; 14 presses breaks free; still held after 5 s, a second employee grabs the other strap and you lose your cool) | Mash EXCUSE ME | Mash C |
 
 ## Where things live
 

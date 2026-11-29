@@ -49,6 +49,9 @@ export class Level1Scene extends BaseLevel {
     this.addHazard(240, F, 14, 14, 0x7fb3d5, 'dibs');
     this.addHazard(410, F, 14, 14, 0xe07a5f, 'DIBS.');
 
+    // ---------- store entrance: a low hanging display, duckwalk under it or bonk it ----------
+    this.hangingSign(615, 'HOLIDAY\nSAVINGS');
+
     // ---------- Aisle A: the App Shopper ----------
     this.sign(760, F - 108, 'AISLE A: SNACKS (x 48)', 8, CSS.ink);
     this.addNpc(new AppShopper(this, 900, F, 680, 1120));
@@ -66,7 +69,8 @@ export class Level1Scene extends BaseLevel {
     this.addNpc(new Npc(this, 1238, F, { texture: 'npc', minX: 1238, maxX: 1238, speed: 0 }));
     this.addNpc(new Npc(this, 1264, F, { texture: 'family', minX: 1264, maxX: 1264, speed: 0 }));
     // gross station (tells: flies, and the sign)
-    this.station(1440, 'sugar-free eggnog\n(sorry)');
+    // the tray sits right at chest height: no jumping past it, duckwalk under it
+    this.station(1440, 'sugar-free eggnog\n(sorry)  ↓ duck');
     this.addPickup('grossSample', 1440, F - 50);
     this.platform(1470, 140, 60);
     this.addPickup('ingredient', 1500, 128);
@@ -86,6 +90,7 @@ export class Level1Scene extends BaseLevel {
     this.addPickup('coffee', 2225, 98);
 
     // ---------- Carts: the Cart Swervers ----------
+
     this.addHazard(2470, F, 26, 3, 0x9fd3f0, 'wet floor');
     this.addNpc(new CartSwerver(this, 2620, F, 2500, 2780));
     this.addNpc(new CartSwerver(this, 2900, F, 2810, 3060));
@@ -96,6 +101,7 @@ export class Level1Scene extends BaseLevel {
     this.addPickup('ingredient', 2950, 128);
 
     // ---------- Registers + exit ----------
+    this.hangingSign(3112, 'YOU SAVED\n$0.40!');
     this.sign(3170, F - 100, 'REGISTERS', 12, CSS.ink);
     this.sign(3170, F - 74, '(a lady in a red hat\nwill be here soon)', 7, CSS.coral);
     this.exitDoor(3330);
