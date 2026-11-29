@@ -76,6 +76,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.respectUntil = 0;
     this.staff = undefined;
     this.tug = undefined;
+    this.slipZone = undefined;
     this.nextVogueAt = 0;
   }
 
@@ -127,6 +128,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.player.update(this.input_, time);
     if (this.staff && !this.staff.done) this.staff.tick(delta, this.player, this.playerHidden());
     this.updateTug(time);
+    if (this.slipZone && !this.player.slipping && !this.physics.overlap(this.player, this.slipZone)) this.slipZone = undefined;
     this.vogueWatch(time);
     // respect: people jump out of your way
     if (time < this.respectUntil) {
@@ -248,10 +250,11 @@ export abstract class BaseLevel extends Phaser.Scene {
     }
   }
 
-  protected addHazard(x: number, y: number, w: number, h: number, color: number, label?: string): void {
+  protected addHazard(x: number, y: number, w: number, h: number, color: number, label?: string): Phaser.GameObjects.Rectangle {
     const r = this.add.rectangle(x, y - h / 2, w, h, color).setDepth(6).setStrokeStyle(1, PALETTE.ink);
     this.hazards.add(r);
     if (label) this.sign(x, y - h - 4, label, 7);
+    return r;
   }
 
   protected sign(x: number, y: number, text: string, size = 10, color: string = CSS.ink, bg?: string): Phaser.GameObjects.Text {
@@ -292,6 +295,17 @@ export abstract class BaseLevel extends Phaser.Scene {
   private hitHazard(obj: Phaser.GameObjects.GameObject): void {
     if (this.finished) return;
     const zone = obj as Phaser.GameObjects.Rectangle;
+    if (zone.getData('slip')) {
+      // one slip per puddle: you have to step off it before it can get you again
+      if (this.slipZone === zone) return;
+      if (this.player.slip()) {
+        this.slipZone = zone;
+        this.cool.apply(COOL.slip, 'slip');
+        this.cleanSince = 0;
+        this.time.delayedCall(700, () => this.playerSays(Phaser.Utils.Array.GetRandom(LINES.slip), PALETTE.blue));
+      }
+      return;
+    }
     // knock Heavy T back out the side he came in, so a wide hazard can't juggle him
     const fromX = this.player.x < zone.x ? this.player.x + 10 : this.player.x - 10;
     if (this.player.hurt(fromX)) {
@@ -434,6 +448,7 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   tug?: { staff: Staff; startedAt: number; mashes: number; presses: number[]; nextDrainAt: number; ending: boolean };
   private nextVogueAt = 0;
+  private slipZone?: Phaser.GameObjects.GameObject;
 
   /** 0..1 toward breaking free. */
   get tugProgress(): number {
@@ -550,7 +565,7 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   private floatCoolChange(delta: number, reason: CoolReason): void {
     if (delta === 0) return;
-    const label = { bump: '', pitfall: '', yell: '', bag: 'swing ', staff: 'tug ', coffee: 'coffee ', goodSample: 'tasty ', grossSample: 'gross ', hotDog: '$1.50 ', cleanSection: 'calm ' }[reason];
+    const label = { bump: '', pitfall: '', slip: 'slipped ', yell: '', bag: 'swing ', staff: 'tug ', coffee: 'coffee ', goodSample: 'tasty ', grossSample: 'gross ', hotDog: '$1.50 ', cleanSection: 'calm ' }[reason];
     const text = `${label}${delta > 0 ? '+' : ''}${delta} cool`;
     this.floatText(this.player.x, this.player.y - 84, text, delta > 0 ? '#2E7D32' : CSS.coral);
   }

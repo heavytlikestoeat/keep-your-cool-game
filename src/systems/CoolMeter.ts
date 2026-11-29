@@ -4,6 +4,7 @@ import { COOL } from '../config/tuning';
 export type CoolReason =
   | 'bump'
   | 'pitfall'
+  | 'slip'
   | 'yell'
   | 'bag'
   | 'staff'

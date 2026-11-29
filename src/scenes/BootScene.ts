@@ -4,8 +4,9 @@ import heavyTSheet from '../../assets/sprites/heavy-t.png';
 import heavyTMeta from '../../assets/sprites/heavy-t.json';
 
 // optional art: the big meltdown (96x64 frames), the overhead cutaway, the tug-of-war (64x64 frames)
-const extraArt = import.meta.glob('../../assets/sprites/heavy-t-{melt,overhead,tug}.png', { eager: true, import: 'default' }) as Record<string, string>;
+const extraArt = import.meta.glob('../../assets/sprites/heavy-t-{melt,overhead,tug,slip}.png', { eager: true, import: 'default' }) as Record<string, string>;
 const tugUrl = extraArt['../../assets/sprites/heavy-t-tug.png'];
+const slipUrl = extraArt['../../assets/sprites/heavy-t-slip.png'];
 const meltUrl = extraArt['../../assets/sprites/heavy-t-melt.png'];
 const overheadUrl = extraArt['../../assets/sprites/heavy-t-overhead.png'];
 
@@ -23,6 +24,7 @@ export class BootScene extends Phaser.Scene {
     if (meltUrl) this.load.spritesheet('heavyt-melt', meltUrl, { frameWidth: 96, frameHeight: 64 });
     if (overheadUrl) this.load.image('heavyt-overhead', overheadUrl);
     if (tugUrl) this.load.spritesheet('heavyt-tug', tugUrl, { frameWidth: 64, frameHeight: 64 });
+    if (slipUrl) this.load.spritesheet('heavyt-slip', slipUrl, { frameWidth: 64, frameHeight: 64 });
   }
 
   create(): void {
@@ -45,6 +47,9 @@ export class BootScene extends Phaser.Scene {
 
   /** Heavy T's animations, from the PixelLab sprite sheet (tags in heavy-t.json). */
   private makeHeavyTAnims(): void {
+    if (this.textures.exists('heavyt-slip')) {
+      this.anims.create({ key: 'heavyt-slip', frames: this.anims.generateFrameNumbers('heavyt-slip'), frameRate: 11, repeat: 0 });
+    }
     if (this.textures.exists('heavyt-tug')) {
       this.anims.create({ key: 'heavyt-tug', frames: this.anims.generateFrameNumbers('heavyt-tug'), frameRate: 9, repeat: -1 });
     }

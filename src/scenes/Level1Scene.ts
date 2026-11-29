@@ -91,7 +91,8 @@ export class Level1Scene extends BaseLevel {
 
     // ---------- Carts: the Cart Swervers ----------
 
-    this.addHazard(2470, F, 26, 3, 0x9fd3f0, 'wet floor');
+    // wet floor: you don't get knocked back, you slip into a ballroom spin and dip
+    this.addHazard(2470, F, 26, 3, 0x9fd3f0, 'wet floor').setData('slip', true);
     this.addNpc(new CartSwerver(this, 2620, F, 2500, 2780));
     this.addNpc(new CartSwerver(this, 2900, F, 2810, 3060));
     this.platform(2600, 140, 80);

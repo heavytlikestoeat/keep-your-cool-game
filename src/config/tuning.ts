@@ -22,6 +22,7 @@ export const COOL = {
   cleanSection: 3,
   cleanSectionSeconds: 15,
   hitInvulnMs: 900, // after a bump you can't be bumped again for this long
+  slip: -10, // wet floor: same as a pitfall, but he does a ballroom spin and dip instead of a knockback
 };
 
 export const PLAYER = {
@@ -100,6 +101,8 @@ export const LINES = {
   bag: ['DUCCI COMING THROUGH!', 'Watch the bag!', 'Hold my latte!'],
   /** Heavy T when he yanks the bag back from the staff. */
   tugWin: ['MINE.', "It's DUCCI.", 'Unhand the tote.'],
+  /** Heavy T after slipping into a ballroom dip. */
+  slip: ['...and DIP.', 'I meant to do that.', '*twirl*', 'Dancing With the Stores.'],
   /** People watching the duckwalk. */
   vogue: ['...ok, work', 'is he voguing?', 'serve!', 'the duckwalk??', 'ten, ten, ten'],
 };

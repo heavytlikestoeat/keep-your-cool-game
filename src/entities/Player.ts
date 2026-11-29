@@ -33,6 +33,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   crouching = false;
   /** In a tug-of-war with the staff over the bag. */
   tugging = false;
+  /** Mid wet-floor spin and dip. */
+  slipping = false;
   /** After a tug, a still-held action button shouldn't turn into an "excuse me". */
   private ignoreActionUntilUp = false;
 
@@ -64,7 +66,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.frozen) {
       body.setAccelerationX(0);
       this.charge.clear();
-      if (!this.snapping && !this.tugging && this.anims.currentAnim?.key !== 'heavyt-idle') this.play('heavyt-idle', true);
+      if (!this.snapping && !this.tugging && !this.slipping && this.anims.currentAnim?.key !== 'heavyt-idle') this.play('heavyt-idle', true);
       return;
     }
 
@@ -149,6 +151,42 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
+  /**
+   * Wet floor: no knockback. He skids on in the direction he was going while doing a ballroom
+   * spin into a dip, then gets back up. Returns false if he can't slip right now.
+   */
+  slip(): boolean {
+    if (this.invulnerable || this.frozen) return false;
+    const big = this.scene.anims.exists('heavyt-slip');
+    const ms = big ? this.scene.anims.get('heavyt-slip').duration + 400 : 700; // + hold the dip a beat
+    this.invulnUntil = this.scene.time.now + ms + 300;
+    this.slipping = true;
+    this.frozen = true;
+    this.charge.clear();
+    this.actionDownAt = null;
+    this.setCrouch(false);
+    const body = this.body_;
+    body.setAccelerationX(0).setDragX(160).setVelocityX(this.facing * Math.max(130, Math.abs(body.velocity.x))); // skids on past the puddle
+    if (big) {
+      // 64-wide frames, the standing sprite padded 8 px each side: feet stay centered
+      this.setTexture('heavyt-slip', 0);
+      this.setOrigin(0.5, 1);
+      this.play('heavyt-slip', true);
+    } else {
+      this.play('heavyt-hurt', true);
+    }
+    this.scene.time.delayedCall(ms, () => {
+      if (!this.slipping || this.snapping) return;
+      this.slipping = false;
+      this.frozen = false;
+      body.setDragX(PLAYER.drag);
+      this.setTexture('heavyt', 0);
+      this.setOrigin(0.5, 1);
+      this.play('heavyt-idle', true);
+    });
+    return true;
+  }
+
   /** A yank on the bag, every time you mash. */
   tugJerk(): void {
     this.scene.tweens.add({ targets: this, x: this.x - this.facing * 2, duration: 50, yoyo: true });
@@ -187,6 +225,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   snapOut(onDone?: () => void): void {
     this.snapping = true;
     this.tugging = false;
+    this.slipping = false;
     this.frozen = true;
     this.charge.clear();
     this.clearTint();
