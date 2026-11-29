@@ -40,7 +40,8 @@ export const PLAYER = {
   width: 20, // physics body, smaller than the 48×64 sprite so near-misses feel fair
   height: 50,
   crouchSpeed: 60, // the duckwalk: about 40% of run speed
-  crouchHeight: 36, // hitbox while crouched: ducks under trays and hanging signs
+  crouchHeight: 36,
+  slipHoldMs: 700, // wet floor: how long he lies flat on his back, seeing stars, before popping up // hitbox while crouched: ducks under trays and hanging signs
 };
 
 export const ACTION = {

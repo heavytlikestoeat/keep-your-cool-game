@@ -153,12 +153,13 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   /**
    * Wet floor: no knockback. He skids on in the direction he was going while doing a ballroom
-   * spin into a dip, then gets back up. Returns false if he can't slip right now.
+   * spin into a dip, keeps going all the way down flat on his back, sees stars, then pops back up.
+   * Returns false if he can't slip right now.
    */
   slip(): boolean {
     if (this.invulnerable || this.frozen) return false;
     const big = this.scene.anims.exists('heavyt-slip');
-    const ms = big ? this.scene.anims.get('heavyt-slip').duration + 400 : 700; // + hold the dip a beat
+    const ms = big ? this.scene.anims.get('heavyt-slip').duration + PLAYER.slipHoldMs : 700;
     this.invulnUntil = this.scene.time.now + ms + 300;
     this.slipping = true;
     this.frozen = true;
@@ -172,6 +173,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.setTexture('heavyt-slip', 0);
       this.setOrigin(0.5, 1);
       this.play('heavyt-slip', true);
+      this.once('animationcomplete', () => this.seeStars(PLAYER.slipHoldMs));
     } else {
       this.play('heavyt-hurt', true);
     }
@@ -183,8 +185,31 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.setTexture('heavyt', 0);
       this.setOrigin(0.5, 1);
       this.play('heavyt-idle', true);
+      // cartoon pop back up onto his feet
+      body.setVelocityY(-140);
+      this.squash(0.9, 1.1);
     });
     return true;
+  }
+
+  /** Little stars circling his head while he lies on the floor. */
+  private seeStars(ms: number): void {
+    if (!this.slipping) return;
+    const hx = this.x - this.facing * 22; // flat on his back, head behind him
+    const hy = this.y - 14;
+    for (let i = 0; i < 3; i++) {
+      const star = this.scene.add.star(hx, hy, 5, 2, 4, 0xf2c230).setDepth(30).setStrokeStyle(1, 0x1f2340);
+      this.scene.tweens.addCounter({
+        from: 0,
+        to: Math.PI * 4,
+        duration: ms,
+        onUpdate: (tw) => {
+          const a = (tw.getValue() ?? 0) + (i * Math.PI * 2) / 3;
+          star.setPosition(hx + Math.cos(a) * 9, hy - 6 + Math.sin(a) * 3);
+        },
+        onComplete: () => star.destroy(),
+      });
+    }
   }
 
   /** A yank on the bag, every time you mash. */

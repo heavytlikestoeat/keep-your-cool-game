@@ -48,7 +48,7 @@ export class BootScene extends Phaser.Scene {
   /** Heavy T's animations, from the PixelLab sprite sheet (tags in heavy-t.json). */
   private makeHeavyTAnims(): void {
     if (this.textures.exists('heavyt-slip')) {
-      this.anims.create({ key: 'heavyt-slip', frames: this.anims.generateFrameNumbers('heavyt-slip'), frameRate: 11, repeat: 0 });
+      this.anims.create({ key: 'heavyt-slip', frames: this.anims.generateFrameNumbers('heavyt-slip'), frameRate: 12, repeat: 0 });
     }
     if (this.textures.exists('heavyt-tug')) {
       this.anims.create({ key: 'heavyt-tug', frames: this.anims.generateFrameNumbers('heavyt-tug'), frameRate: 9, repeat: -1 });
