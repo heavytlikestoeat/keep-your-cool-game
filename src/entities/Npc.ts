@@ -254,9 +254,20 @@ export class SpaceHolder extends Npc {
     this.scene.tweens.add({ targets: this, x: this.home, duration: 300 });
   }
 
+  /** The bag doesn't knock them over. It makes them madder, and faster. */
+  private anger = 1;
+
+  getBagged(_fromX: number): void {
+    this.anger = Math.min(2.2, this.anger + 0.6);
+    this.say(Phaser.Utils.Array.GetRandom(["OH, IT'S ON.", 'DO YOU KNOW WHO MY BROTHER IS', 'MORE DIBS.']), 1200, PALETTE.coral);
+    this.scene.tweens.add({ targets: this, y: this.y - 6, duration: 100, yoyo: true, repeat: 1 });
+    if (this.seated) this.stand();
+    this.speed = 75 * this.anger;
+  }
+
   private stand(): void {
     this.seated = false;
-    this.speed = 75;
+    this.speed = 75 * this.anger;
     this.setTexture('npc');
     this.setTint(0xe0a080);
     (this.body as Phaser.Physics.Arcade.Body).setSize(19, 42).setOffset(2, 4);
@@ -429,7 +440,11 @@ export class NpcGroup {
       this.members.push(npc);
       onCreate(npc);
     }
+    // the anchor in the middle pushes the cart
+    this.cart = scene.add.image(x, floorY, 'cart').setOrigin(0.5, 1).setDepth(5);
   }
+
+  private cart: Phaser.GameObjects.Image;
 
   get blocking(): boolean {
     return this.members.some((m) => m.blocking);
@@ -456,6 +471,11 @@ export class NpcGroup {
       (m.body as Phaser.Physics.Arcade.Body).setVelocityX(moving ? this.speed * this.dir + correct : 0);
       m.setFlipX(this.dir < 0);
     });
+    const anchor = this.members[2];
+    this.cart.setPosition(anchor.x + this.dir * 24, anchor.y).setFlipX(this.dir < 0);
+    this.cart.setAlpha(anchor.alpha).setScale(anchor.scale).setDepth(anchor.depth);
+    // the cart is part of the anchor: wider body on the side the cart is on
+    (anchor.body as Phaser.Physics.Arcade.Body).setSize(52, 40).setOffset(this.dir > 0 ? 2 : -30, 4);
   }
 
   hearYell(): void {

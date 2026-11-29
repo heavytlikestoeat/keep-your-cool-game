@@ -4,9 +4,10 @@ import heavyTSheet from '../../assets/sprites/heavy-t.png';
 import heavyTMeta from '../../assets/sprites/heavy-t.json';
 
 // optional art: the big meltdown (96x64 frames), the overhead cutaway, the tug-of-war (64x64 frames)
-const extraArt = import.meta.glob('../../assets/sprites/heavy-t-{melt,overhead,tug,slip}.png', { eager: true, import: 'default' }) as Record<string, string>;
+const extraArt = import.meta.glob('../../assets/sprites/heavy-t-{melt,overhead,tug,slip,shiver}.png', { eager: true, import: 'default' }) as Record<string, string>;
 const tugUrl = extraArt['../../assets/sprites/heavy-t-tug.png'];
 const slipUrl = extraArt['../../assets/sprites/heavy-t-slip.png'];
+const shiverUrl = extraArt['../../assets/sprites/heavy-t-shiver.png'];
 // props
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
 const directoryUrl = propArt['../../assets/sprites/directory.png'];
@@ -28,6 +29,7 @@ export class BootScene extends Phaser.Scene {
     if (overheadUrl) this.load.image('heavyt-overhead', overheadUrl);
     if (tugUrl) this.load.spritesheet('heavyt-tug', tugUrl, { frameWidth: 64, frameHeight: 64 });
     if (slipUrl) this.load.spritesheet('heavyt-slip', slipUrl, { frameWidth: 64, frameHeight: 64 });
+    if (shiverUrl) this.load.spritesheet('heavyt-shiver', shiverUrl, { frameWidth: 48, frameHeight: 64 });
     if (directoryUrl) this.load.image('directory', directoryUrl);
   }
 
@@ -52,6 +54,9 @@ export class BootScene extends Phaser.Scene {
 
   /** Heavy T's animations, from the PixelLab sprite sheet (tags in heavy-t.json). */
   private makeHeavyTAnims(): void {
+    if (this.textures.exists('heavyt-shiver')) {
+      this.anims.create({ key: 'heavyt-shiver', frames: this.anims.generateFrameNumbers('heavyt-shiver'), frameRate: 14, repeat: -1 });
+    }
     if (this.textures.exists('heavyt-slip')) {
       this.anims.create({ key: 'heavyt-slip', frames: this.anims.generateFrameNumbers('heavyt-slip'), frameRate: 12, repeat: 0 });
     }

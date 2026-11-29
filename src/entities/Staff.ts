@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BAG } from '../config/tuning';
 import { CSS, FONT } from '../config/palette';
 
-export type ChaseResult = 'caught' | 'escaped' | 'lost' | 'timeout';
+export type ChaseResult = 'caught' | 'escaped' | 'lost' | 'timeout' | 'outside';
 
 /**
  * Store staff, sent after you when you swing the bag.
@@ -17,6 +17,9 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
   done = false;
   /** Holding the other end of the Ducci tote. */
   tugging = false;
+  /** The store they work in: they don't follow you out into the parking lot. */
+  bounds: [number, number] = [-Infinity, Infinity];
+  private outsideMs = 0;
   private bubble?: Phaser.GameObjects.Text;
   private nextShout = 0;
 
@@ -50,8 +53,16 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
         this.nextShout = this.time() + 1600;
       }
       if (this.hiddenMs >= BAG.staffHideMs) return this.finish('lost');
+    } else if (target.x < this.bounds[0] || target.x > this.bounds[1]) {
+      // you're out in the lot: they stop at the door, yell, and go back to work
+      this.hiddenMs = 0;
+      const edge = target.x < this.bounds[0] ? this.bounds[0] + 10 : this.bounds[1] - 10;
+      body.setVelocityX(Math.abs(edge - this.x) > 6 ? Math.sign(edge - this.x) * BAG.staffSpeed : 0);
+      this.outsideMs += delta;
+      if (this.outsideMs > 1500) return this.finish('outside');
     } else {
       this.hiddenMs = 0;
+      this.outsideMs = 0;
       const dir = Math.sign(target.x - this.x) || 1;
       body.setVelocityX(dir * BAG.staffSpeed);
       if (this.time() > this.nextShout) {
@@ -104,7 +115,7 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
 
   private finish(result: ChaseResult): void {
     this.done = true;
-    const line = { lost: 'Ugh. Not paid enough.', timeout: 'Shift\'s over.', caught: '', escaped: '' }[result];
+    const line = { lost: 'Ugh. Not paid enough.', timeout: 'Shift\'s over.', caught: '', escaped: '', outside: 'And STAY out.' }[result];
     if (line) this.say(line, 1400);
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setVelocityX(0);

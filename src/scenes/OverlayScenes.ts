@@ -4,6 +4,8 @@ import { CSS, FONT, PALETTE } from '../config/palette';
 import { button, label } from './MenuScenes';
 import type { BaseLevel } from './BaseLevel';
 
+/** how long a tutorial card stays up before a button can close it */
+const TUTORIAL_LOCK_MS = 3000;
 const W = VIEW.width;
 const H = VIEW.height;
 
@@ -68,19 +70,22 @@ export class TutorialScene extends Phaser.Scene {
           .setOrigin(0, 0.5),
       );
     });
-    const hint = label(this, 0, h / 2 - 22, touch ? 'tap to keep going' : 'press Space to keep going', 13, CSS.coral, 'italic');
+    const hint = label(this, 0, h / 2 - 22, touch ? 'tap to keep going' : 'press any button to keep going', 13, CSS.coral, 'italic').setAlpha(0);
     panel.add(hint);
     panel.setScale(0.85).setAlpha(0);
     this.tweens.add({ targets: panel, scale: 1, alpha: 1, duration: 180, ease: 'Back.easeOut' });
 
-    // a short beat before it can be closed, so a held button doesn't skip it
-    this.time.delayedCall(450, () => {
+    // a few seconds before it can be closed, so nobody mashes past it by accident; then any button
+    this.time.delayedCall(TUTORIAL_LOCK_MS, () => {
+      this.tweens.add({ targets: hint, alpha: 1, duration: 250 });
+      let closed = false;
       const close = () => {
+        if (closed) return;
+        closed = true;
         this.scene.stop();
         level.resumeFromPause();
       };
-      this.input.keyboard?.once('keydown-SPACE', close);
-      this.input.keyboard?.once('keydown-C', close);
+      this.input.keyboard?.once('keydown', close);
       this.input.once('pointerdown', close);
     });
   }

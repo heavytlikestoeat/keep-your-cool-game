@@ -34,6 +34,9 @@ export class Level1Scene extends BaseLevel {
   }
 
   protected buildLevel(): void {
+    // the parking lots: no store staff out here, and cars stay in the lot
+    this.outdoor(0, 900);
+    this.outdoor(6260, 10200);
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
@@ -54,7 +57,7 @@ export class Level1Scene extends BaseLevel {
     for (let x = 30; x < 880; x += 60) if (x < 610 || x > 800) this.add.rectangle(x, F + 8, 24, 2, 0xf2c230).setDepth(3);
 
     // a car pulls into a spot ahead (background), the driver gets out and comes at you: the excuse me / yell tutorial
-    this.spotStealer(60, 300, () =>
+    this.spotStealer(120, 350, () =>
       this.showTutorial('excuse', {
         title: "\"Hey, that's MY spot!\"",
         tips: [
@@ -297,7 +300,7 @@ export class Level1Scene extends BaseLevel {
     this.shelves(C + 2640, C + 3100, 0x8fbf9a);
     this.sign(C + 2860, F - 112, 'AISLE 14: PAPER TOWELS (A YEAR OF THEM)', 8, CSS.ink);
     this.badSampleServer(C + 2760);
-    this.shopper(C + 2920, C + 2880, C + 2980, 16);
+    this.addGroup((onCreate) => new NpcGroup(this, C + 2900, F, C + 2840, C + 3090, onCreate));
     this.addPickup('coffee', C + 3020, F - 56);
     this.endCap(C + 3140, 'ROTISSERIE CHICKEN\nTHIS WAY →', 'stack', 'it is always this way');
     this.shelves(C + 3200, C + 3660, 0xbf8fb5);

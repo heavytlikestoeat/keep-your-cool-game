@@ -75,7 +75,7 @@ export class HudScene extends Phaser.Scene {
     const onChase = () => (this.chaseEndsAt = this.time.now + BAG.staffChaseMs);
     const onChaseEnd = (r: string) => {
       this.chaseEndsAt = 0;
-      const msg = { lost: 'Lost them.', caught: 'Caught. Ugh.', escaped: 'Broke free. Bag secured.', timeout: 'They gave up.' }[r] ?? 'They gave up.';
+      const msg = { lost: 'Lost them.', caught: 'Caught. Ugh.', escaped: 'Broke free. Bag secured.', timeout: 'They gave up.', outside: "They don't do parking lots." }[r] ?? 'They gave up.';
       this.flashStatus(msg, r === 'caught' ? CSS.coral : CSS.blue);
     };
     const onRespect = (ms: number) => (this.respectEndsAt = this.time.now + ms);

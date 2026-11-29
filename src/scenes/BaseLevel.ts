@@ -94,6 +94,7 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   init(data: LevelStartData): void {
     this.tickers = [];
+    this.outdoors = [];
     // dev shortcut: ?cool=25 starts the level at that Cool
     const devCool = Number(new URLSearchParams(location.search).get('cool'));
     this.startCool = data.startCool ?? (devCool > 0 ? devCool : COOL.start);
@@ -638,6 +639,10 @@ export abstract class BaseLevel extends Phaser.Scene {
     const F = this.floorY;
     const car = this.add.image(parkX + 300, F - 14, 'car').setOrigin(0.5, 1).setDepth(0.6).setScale(0.9).setFlipX(true).setVisible(false);
     this.once(() => this.player.x >= triggerX && this.player.x < parkX - 60, () => {
+      // stop and watch: he pulls in, gets out, and comes at you, with room to spare
+      const p = this.player;
+      p.frozen = true;
+      p.setVelocity(0, 0);
       car.setVisible(true);
       this.tweens.add({
         targets: car,
@@ -660,6 +665,9 @@ export abstract class BaseLevel extends Phaser.Scene {
             onComplete: () => {
               door.destroy();
               driver.say("Hey, that's MY spot!", 2200, PALETTE.coral);
+              this.time.delayedCall(900, () => {
+                if (!this.finished) p.frozen = false;
+              });
               driver.speed = 22; // pacing, fuming
               this.time.delayedCall(2600, () => driver.state === 'walk' && driver.say('I was CIRCLING.', 1400));
               this.once(() => Math.abs(this.player.x - driver.x) < 90, () => onMeet?.());
@@ -698,6 +706,37 @@ export abstract class BaseLevel extends Phaser.Scene {
   /** Backs out once, when you're coming up on it. */
   private backingCar(parked: Phaser.GameObjects.Image, tint: number): void {
     this.pullOut(parked, 'rear', tint);
+  }
+
+  /**
+   * A car in your lane turns and drives off one way, then turns again and heads away into the
+   * distance (taillights getting smaller) before it would leave the parking lot. Never into a store.
+   */
+  private driveOff(car: Phaser.Physics.Arcade.Image, dir: number): void {
+    const body = car.body as Phaser.Physics.Arcade.Body;
+    const lot = this.outdoors.find(([a, b]) => car.x >= a && car.x <= b) ?? [car.x - 500, car.x + 500];
+    const room = dir > 0 ? lot[1] - 90 - car.x : car.x - (lot[0] + 90);
+    const dist = Phaser.Math.Clamp(room, 60, 300);
+    car.setTexture('car').setFlipX(dir < 0).setData('moving', true);
+    body.setSize(70, 22).setOffset(1, 6);
+    this.tweens.chain({
+      targets: car,
+      tweens: [
+        { x: car.x + dir * dist, duration: (dist / 120) * 1000, ease: 'Quad.easeIn', onUpdate: () => body.reset(car.x, car.y) },
+        {
+          // turns away from you and drives off into the distance
+          y: this.floorY - 26,
+          scale: 0.4,
+          alpha: 0,
+          duration: 1100,
+          onStart: () => {
+            body.enable = false;
+            car.setTexture('car-rear').setFlipX(false);
+          },
+        },
+      ],
+      onComplete: () => car.destroy(),
+    });
   }
 
   /** Blink a turn signal on one side of a car facing you (or away from you): the tell for which way it'll go. */
@@ -741,19 +780,8 @@ export abstract class BaseLevel extends Phaser.Scene {
             { y: F, scale: 1, duration: 1000, ease: 'Sine.easeOut', onUpdate: () => body.reset(car.x, car.y), onComplete: () => car.setData('moving', false) },
             // sits there, signaling which way it's about to turn
             { y: F, duration: 1500, onStart: () => this.turnSignal(car, dir, 1500) },
-            // turns and drives off that way
-            {
-              x: x + dir * 480,
-              duration: 2700,
-              ease: 'Quad.easeIn',
-              onStart: () => {
-                car.setTexture('car').setFlipX(dir < 0).setData('moving', true);
-                body.setSize(70, 22).setOffset(1, 6);
-              },
-              onUpdate: () => body.reset(car.x, car.y),
-            },
           ],
-          onComplete: () => car.destroy(),
+          onComplete: () => this.driveOff(car, dir),
         });
       });
     });
@@ -973,11 +1001,23 @@ export abstract class BaseLevel extends Phaser.Scene {
    */
   protected crowdTrain(x1: number, x2: number, coolerX: number, coolerName: string): void {
     const F = this.floorY;
-    // the walk-in cooler door, with its prompt
-    this.add.rectangle(coolerX, F - 34, 40, 68, 0xd0d4da).setDepth(0.6).setStrokeStyle(2, PALETTE.ink);
-    this.add.rectangle(coolerX + 14, F - 34, 3, 14, PALETTE.ink).setDepth(0.61);
-    this.sign(coolerX, F - 72, `WALK-IN: ${coolerName}`, 7, CSS.paper, '#3A7CA5');
-    const prompt = this.sign(coolerX, F - 84, '↓ step in', 8, CSS.coral, '#F2F0EAdd').setVisible(false);
+    // the walk-in cooler: a big open bay like a garage, darker and colder inside
+    const bayW = 120;
+    this.add.rectangle(coolerX, F - 50, bayW + 12, 100, PALETTE.ink).setDepth(0.55);
+    this.add.rectangle(coolerX, F - 46, bayW, 92, 0x3e5a6b).setDepth(0.56);
+    for (let r = 0; r < 3; r++) {
+      this.add.rectangle(coolerX, F - 76 + r * 26, bayW - 16, 3, 0x6c8a9b).setDepth(0.57);
+      for (let i = 0; i < 7; i++) {
+        this.add.rectangle(coolerX - bayW / 2 + 16 + i * 15, F - 82 + r * 26, 10, 8, coolerName === 'DAIRY' ? 0xe8edf2 : Phaser.Utils.Array.GetRandom([0x6fb86f, 0xf29330, 0xd94f4f])).setDepth(0.57).setAlpha(0.7);
+      }
+    }
+    // the strip curtain across the opening
+    for (let i = 0; i < 9; i++) this.add.rectangle(coolerX - bayW / 2 + 6 + i * 14, F - 50, 10, 92, 0xdff2fb, 0.18).setDepth(0.58);
+    this.sign(coolerX, F - 104, `WALK-IN: ${coolerName}`, 8, CSS.paper, '#3A7CA5');
+    const prompt = this.sign(coolerX, F - 116, '↓ step in', 8, CSS.coral, '#F2F0EAdd').setVisible(false);
+    // Heavy T inside, facing front, shivering (shown while he's in there)
+    const inside3 = this.add.sprite(coolerX, F - 8, this.textures.exists('heavyt-shiver') ? 'heavyt-shiver' : 'heavyt').setOrigin(0.5, 1).setDepth(0.59).setVisible(false);
+    let breathAt = 0;
     this.tutorialAt(coolerX - 60, `cooler`, {
       title: 'Incoming crowd.',
       tips: [
@@ -1012,41 +1052,110 @@ export abstract class BaseLevel extends Phaser.Scene {
           (npc.body as Phaser.Physics.Arcade.Body).enable = false;
         }
       }
-      const atDoor = Math.abs(p.x - coolerX) < 18 && !inside;
+      const atDoor = Math.abs(p.x - coolerX) < bayW / 2 - 10 && !inside;
       prompt.setVisible(atDoor);
       if (atDoor && this.input_.down && (p.body as Phaser.Physics.Arcade.Body).blocked.down && !p.frozen) {
         inside = true;
         insideSince = this.time.now;
         p.frozen = true;
         p.setVelocity(0, 0).setVisible(false);
-        this.floatText(coolerX, F - 90, 'brrr', '#3A7CA5');
+        // he steps back into the bay and turns to face you
+        inside3.setVisible(true).setPosition(p.x, F - 8).setTint(0xffffff);
+        if (this.anims.exists('heavyt-shiver')) inside3.play('heavyt-shiver');
+        this.floatText(p.x, F - 80, 'brrr', '#3A7CA5');
+      }
+      if (inside) {
+        // colder and bluer the longer he's in there, with his breath showing
+        const t = Phaser.Math.Clamp((this.time.now - insideSince) / 4000, 0, 1);
+        const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+          Phaser.Display.Color.ValueToColor(0xffffff),
+          Phaser.Display.Color.ValueToColor(0x6f9fe8),
+          100,
+          t * 100,
+        );
+        inside3.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b));
+        if (this.time.now > breathAt) {
+          breathAt = this.time.now + 700;
+          this.breath(inside3.x + 2, inside3.y - 40, 0.9);
+        }
       }
       // out once the whole crowd is past the door
       const passed = train.every((n) => !n.active || n.x < coolerX - 70);
       if (inside && passed && this.time.now > insideSince + 1200) {
         inside = false;
+        inside3.setVisible(false).stop();
         p.setVisible(true);
         p.frozen = false;
-        this.frostbite();
+        this.frostbite(Phaser.Math.Clamp((this.time.now - insideSince) / 4000, 0.4, 1));
       }
     });
   }
 
-  /** Coming out of a walk-in: blue, with icicles, for a few seconds. */
-  private frostbite(): void {
+  /** A puff of breath in the cold. */
+  private breath(x: number, y: number, size = 1): void {
+    const puff = this.add.circle(x, y, 2.5 * size, 0xffffff, 0.8).setDepth(13);
+    this.tweens.add({ targets: puff, x: x + 6, y: y - 10, scale: 2.2, alpha: 0, duration: 800, onComplete: () => puff.destroy() });
+  }
+
+  /**
+   * Coming out of a walk-in: blue (bluer the longer he was in), snow on him and falling off him,
+   * teeth chattering, breath showing. Wears off over a few seconds.
+   */
+  private frostbite(cold: number): void {
     const p = this.player;
-    p.setTint(0x9fd3f0);
-    this.playerSays(Phaser.Utils.Array.GetRandom(['b-b-b-brrr', 'worth it', 'I can feel my teeth']), PALETTE.blue);
-    const icicles = [-8, -2, 5].map((dx) => this.add.triangle(0, 0, 0, 0, 4, 0, 2, 7, 0xe6f6ff).setStrokeStyle(1, 0x6fa8c4).setDepth(12).setData('dx', dx));
+    const blue = Phaser.Display.Color.Interpolate.ColorWithColor(
+      Phaser.Display.Color.ValueToColor(0xffffff),
+      Phaser.Display.Color.ValueToColor(0x6f9fe8),
+      100,
+      cold * 100,
+    );
+    p.setTint(Phaser.Display.Color.GetColor(blue.r, blue.g, blue.b));
+    this.playerSays(Phaser.Utils.Array.GetRandom(['b-b-b-brrr', 'w-w-worth it', 'I c-can feel my t-teeth']), PALETTE.blue);
+    // snow sitting on his hair and shoulders
+    const flakes = Array.from({ length: 9 }, () =>
+      this.add.rectangle(0, 0, 2, 2, 0xffffff).setDepth(12).setData('dx', Phaser.Math.Between(-12, 12)).setData('dy', Phaser.Math.Between(-62, -40)),
+    );
+    let nextBreath = 0;
     const follow = this.time.addEvent({
       delay: 16,
       loop: true,
-      callback: () => icicles.forEach((ic) => ic.setPosition(p.x + (ic.getData('dx') as number), p.y - 58)),
+      callback: () => {
+        // teeth chattering: a little shiver
+        const jitter = Math.sin(this.time.now / 22) * 0.8;
+        flakes.forEach((f) => f.active && f.setPosition(p.x + (f.getData('dx') as number) + jitter, p.y + (f.getData('dy') as number)));
+        if (this.time.now > nextBreath) {
+          nextBreath = this.time.now + 650;
+          this.breath(p.x + p.facing * 8, p.y - 44, 0.8);
+        }
+      },
     });
-    this.time.delayedCall(4000, () => {
-      follow.remove(false);
-      icicles.forEach((ic) => ic.destroy());
-      p.clearTint();
+    // the snow falls off a flake at a time
+    flakes.forEach((f, i) =>
+      this.time.delayedCall(900 + i * 350, () => {
+        if (!f.active) return;
+        const fx = f.x;
+        f.setData('dx', 0).setData('dy', 0).setActive(false);
+        this.tweens.add({ targets: f, x: fx + Phaser.Math.Between(-6, 6), y: this.floorY, alpha: 0, duration: 700, onComplete: () => f.destroy() });
+      }),
+    );
+    this.tweens.addCounter({
+      from: cold,
+      to: 0,
+      delay: 1500,
+      duration: 3000,
+      onUpdate: (tw) => {
+        const c = Phaser.Display.Color.Interpolate.ColorWithColor(
+          Phaser.Display.Color.ValueToColor(0xffffff),
+          Phaser.Display.Color.ValueToColor(0x6f9fe8),
+          100,
+          (tw.getValue() ?? 0) * 100,
+        );
+        p.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b));
+      },
+      onComplete: () => {
+        follow.remove(false);
+        p.clearTint();
+      },
     });
   }
 
@@ -1450,12 +1559,37 @@ export abstract class BaseLevel extends Phaser.Scene {
   respectUntil = 0;
   staff?: Staff;
 
+  /** Parking lots and other outdoor stretches: no store staff out here. */
+  protected outdoors: [number, number][] = [];
+
+  protected outdoor(x1: number, x2: number): void {
+    this.outdoors.push([x1, x2]);
+  }
+
+  private isOutdoors(x: number): boolean {
+    return this.outdoors.some(([a, b]) => x >= a && x <= b);
+  }
+
+  /** The indoor stretch (store) that contains x: between the parking lots on either side. */
+  private storeBounds(x: number): [number, number] {
+    let lo = 0;
+    let hi = this.worldWidth;
+    for (const [a, b] of this.outdoors) {
+      if (b <= x) lo = Math.max(lo, b);
+      if (a >= x) hi = Math.min(hi, a);
+    }
+    return [lo, hi];
+  }
+
   private startChase(): void {
     if (this.staff && !this.staff.done) return; // already after you
+    if (this.isOutdoors(this.player.x)) return; // no staff out in the lot
     const cam = this.cameras.main;
     const fromLeft = this.player.facing > 0; // they come from behind you
     const x = fromLeft ? cam.worldView.left - 140 : cam.worldView.right + 140; // a head start: you hear them before they reach you
-    const staff = new Staff(this, Phaser.Math.Clamp(x, 10, this.worldWidth - 10), this.floorY);
+    const bounds = this.storeBounds(this.player.x);
+    const staff = new Staff(this, Phaser.Math.Clamp(x, bounds[0] + 10, bounds[1] - 10), this.floorY);
+    staff.bounds = bounds;
     this.staff = staff;
     this.physics.add.overlap(this.player, staff, () => {
       if (staff.done || staff.tugging || this.tug || this.finished || this.playerHidden()) return;
