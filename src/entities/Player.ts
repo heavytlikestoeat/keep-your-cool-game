@@ -23,6 +23,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private invulnUntil = 0;
   private charge: Phaser.GameObjects.Graphics;
   private landingUntil = 0;
+  private oneShotUntil = 0;
+  private snapping = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'heavyt');
@@ -52,7 +54,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.frozen) {
       body.setAccelerationX(0);
       this.charge.clear();
-      if (this.anims.currentAnim?.key !== 'heavyt-idle') this.play('heavyt-idle', true);
+      if (!this.snapping && this.anims.currentAnim?.key !== 'heavyt-idle') this.play('heavyt-idle', true);
       return;
     }
 
@@ -101,11 +103,59 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // --- action button: tap / hold / long hold ---
     this.updateAction(input, time);
-    if (input.yellShortcutPressed) this.emit('action', 'yell' as PlayerAction);
+    if (input.yellShortcutPressed) this.act('yell');
+  }
+
+  /** Play an action animation over the run/idle cycle for `ms`. */
+  playOneShot(key: string, ms: number): void {
+    if (this.snapping) return;
+    this.oneShotUntil = this.scene.time.now + ms;
+    this.play(key, true);
+  }
+
+  private act(action: PlayerAction): void {
+    const ms = { excuse: 520, yell: 450, shove: 380 }[action];
+    this.playOneShot(`heavyt-${action}`, ms);
+    if (action === 'shove') this.body_.setVelocityX(this.facing * 170); // a little lunge sells the push
+    this.emit('action', action);
+  }
+
+  /** The meltdown: animation, red flush, steam. */
+  snapOut(): void {
+    this.snapping = true;
+    this.frozen = true;
+    this.charge.clear();
+    this.play('heavyt-snap', true);
+    this.scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: 1100,
+      onUpdate: (tw) => {
+        const v = tw.getValue() ?? 0;
+        const flick = Math.sin(v * 40) > 0;
+        if (flick) this.setTint(0xff8a7a);
+        else this.clearTint();
+      },
+      onComplete: () => this.setTint(0xffb3a8),
+    });
+    for (let i = 0; i < 6; i++) {
+      const puff = this.scene.add.circle(this.x + Phaser.Math.Between(-8, 8), this.y - 60, Phaser.Math.Between(3, 5), 0xffffff, 0.85).setDepth(30);
+      this.scene.tweens.add({
+        targets: puff,
+        y: puff.y - Phaser.Math.Between(18, 30),
+        x: puff.x + Phaser.Math.Between(-10, 10),
+        alpha: 0,
+        scale: 1.8,
+        delay: i * 140,
+        duration: 600,
+        onComplete: () => puff.destroy(),
+      });
+    }
   }
 
   /** Pick the animation for what Heavy T is doing right now. */
   private updateAnimation(grounded: boolean): void {
+    if (this.snapping || this.scene.time.now < this.oneShotUntil) return;
     const body = this.body_;
     let key: string;
     if (!grounded) key = body.velocity.y < 0 ? 'heavyt-jump' : 'heavyt-fall';
@@ -125,14 +175,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       const held = time - this.actionDownAt;
       if (!this.actionFired && held >= ACTION.shoveHoldMs) {
         this.actionFired = true;
-        this.emit('action', 'shove' as PlayerAction);
+        this.act('shove');
       }
       this.drawCharge(held);
     }
     if (!down && this.actionDownAt !== null) {
       const held = time - this.actionDownAt;
       if (!this.actionFired) {
-        this.emit('action', (held >= ACTION.yellHoldMs ? 'yell' : 'excuse') as PlayerAction);
+        this.act(held >= ACTION.yellHoldMs ? 'yell' : 'excuse');
       }
       this.actionDownAt = null;
       this.charge.clear();
@@ -161,6 +211,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.invulnUntil = this.scene.time.now + COOL.hitInvulnMs;
     const dir = this.x < fromX ? -1 : 1;
     this.body_.setVelocity(PLAYER.knockbackX * dir, PLAYER.knockbackY);
+    this.playOneShot('heavyt-hurt', 420);
     this.scene.tweens.add({ targets: this, alpha: 0.3, duration: 90, yoyo: true, repeat: 4, onComplete: () => this.setAlpha(1) });
     this.scene.cameras.main.shake(120, 0.004);
     return true;

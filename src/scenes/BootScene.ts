@@ -42,6 +42,11 @@ export class BootScene extends Phaser.Scene {
       jump: { fps: 8, repeat: 0 },
       fall: { fps: 8, repeat: -1 },
       land: { fps: 14, repeat: 0 },
+      excuse: { fps: 8, repeat: 0 },
+      yell: { fps: 10, repeat: 0 },
+      shove: { fps: 12, repeat: 0 },
+      hurt: { fps: 10, repeat: 0 },
+      snap: { fps: 7, repeat: 0 },
     };
     for (const [name, [from, to]] of Object.entries(t)) {
       const r = rates[name] ?? { fps: 8, repeat: -1 };

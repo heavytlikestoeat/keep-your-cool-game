@@ -304,6 +304,8 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.playerSays('MOVE!', PALETTE.coral);
       this.cool.apply(COOL.shove, 'shove');
       target.getShoved(p.x);
+      const poof = this.add.circle(target.x - p.facing * 6, target.y - 30, 6, 0xffffff, 0.9).setDepth(30).setStrokeStyle(1, PALETTE.ink);
+      this.tweens.add({ targets: poof, scale: 2.2, alpha: 0, duration: 260, onComplete: () => poof.destroy() });
     }
   }
 
@@ -363,12 +365,10 @@ export abstract class BaseLevel extends Phaser.Scene {
   private snap(): void {
     if (this.finished) return;
     this.finished = true;
-    this.player.frozen = true;
     this.player.setVelocity(0, 0);
-    this.player.setTint(PALETTE.coral);
-    this.cameras.main.shake(500, 0.012);
-    this.tweens.add({ targets: this.player, angle: { from: -12, to: 12 }, duration: 60, yoyo: true, repeat: 8 });
-    this.time.delayedCall(900, () => {
+    this.player.snapOut();
+    this.cameras.main.shake(500, 0.01);
+    this.time.delayedCall(1400, () => {
       this.scene.stop('Hud');
       this.scene.pause();
       this.scene.launch('Snap', { levelKey: this.scene.key, startCool: this.startCool, attempt: this.attempt });

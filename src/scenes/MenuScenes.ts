@@ -41,7 +41,7 @@ export class TitleScene extends Phaser.Scene {
     label(this, W / 2, 196, 'Get ready for the holidays without losing it.', 18, CSS.paper, 'normal');
     this.add.sprite(W / 2, 264, 'heavyt').setScale(1.6).play('heavyt-idle');
     button(this, W / 2, 340, 'Level 1: Bulk Run', () => this.start());
-    label(this, W / 2, 400, 'greybox build · Heavy T sprite v1 · tuning in progress', 12, '#C9D1E8', 'normal');
+    label(this, W / 2, 400, 'greybox build · Heavy T sprite v2 · tuning in progress', 12, '#C9D1E8', 'normal');
     this.input.keyboard?.once('keydown-SPACE', () => this.start());
     this.input.keyboard?.once('keydown-ENTER', () => this.start());
   }
