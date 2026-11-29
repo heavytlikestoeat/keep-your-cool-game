@@ -37,6 +37,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   slipping = false;
   /** After a tug, a still-held action button shouldn't turn into an "excuse me". */
   private ignoreActionUntilUp = false;
+  /** when he last did anything; standing still long enough triggers the bag-digging fidget */
+  private stillSince = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'heavyt');
@@ -231,6 +233,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   playOneShot(key: string, ms: number): void {
     if (this.snapping) return;
     this.oneShotUntil = this.scene.time.now + ms;
+    this.stillSince = this.oneShotUntil;
     this.play(key, true);
   }
 
@@ -309,6 +312,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     else if (this.scene.time.now < this.landingUntil) key = 'heavyt-land';
     else if (Math.abs(body.velocity.x) > 20) key = 'heavyt-run';
     else key = 'heavyt-idle';
+    // standing around: dig in the bag
+    const now = this.scene.time.now;
+    if (key !== 'heavyt-idle') this.stillSince = now;
+    else if (!this.frazzled && now - this.stillSince > PLAYER.fidgetAfterMs && this.scene.anims.exists('heavyt-fidget')) {
+      const ms = this.scene.anims.get('heavyt-fidget').duration;
+      this.stillSince = now + ms;
+      this.playOneShot('heavyt-fidget', ms);
+      return;
+    }
     if (this.frazzled && (key === 'heavyt-run' || key === 'heavyt-idle')) {
       const f = key.replace('heavyt-', 'heavyt-f-');
       if (this.scene.anims.exists(f)) key = f;

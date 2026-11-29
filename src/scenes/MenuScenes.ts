@@ -7,13 +7,13 @@ import type { LevelResult } from './BaseLevel';
 const W = VIEW.width;
 const H = VIEW.height;
 
-function label(scene: Phaser.Scene, x: number, y: number, s: string, size: number, color: string = CSS.ink, style = 'bold') {
+export function label(scene: Phaser.Scene, x: number, y: number, s: string, size: number, color: string = CSS.ink, style = 'bold') {
   return scene.add
     .text(x, y, s, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: style, color, align: 'center', resolution: 2 })
     .setOrigin(0.5);
 }
 
-function button(scene: Phaser.Scene, x: number, y: number, text: string, onClick: () => void, fill: number = PALETTE.coral) {
+export function button(scene: Phaser.Scene, x: number, y: number, text: string, onClick: () => void, fill: number = PALETTE.coral) {
   const w = Math.max(180, text.length * 13 + 40);
   const bg = scene.add.rectangle(x, y, w, 48, fill).setStrokeStyle(3, PALETTE.ink).setInteractive({ useHandCursor: true });
   label(scene, x, y, text, 18, CSS.paper);

@@ -193,6 +193,28 @@ export class Popper extends Npc {
   }
 }
 
+/**
+ * In a counter crowd: steps forward out of the crowd into your lane, shuffles left or right, then
+ * steps back into the crowd somewhere else. You navigate around them while things get thrown.
+ */
+export class Shuffler extends Npc {
+  constructor(scene: Phaser.Scene, x: number, floorY: number, minX: number, maxX: number, texture = 'npc') {
+    super(scene, x, floorY, { texture, minX, maxX, speed: 0 });
+    this.scene.time.delayedCall(Phaser.Math.Between(10, 1200), () => this.stepAside());
+  }
+
+  returnToLane(): void {
+    super.returnToLane();
+    // out in the lane: shuffle a bit to one side, then back into the crowd
+    const to = Phaser.Math.Clamp(this.x + Phaser.Math.Between(30, 70) * (Math.random() < 0.5 ? -1 : 1), this.minX, this.maxX);
+    this.setFlipX(to < this.x);
+    this.scene.tweens.add({ targets: this, x: to, duration: 900, ease: 'Sine.inOut' });
+    this.later(Phaser.Math.Between(1500, 2300), () => {
+      if (this.state === 'walk') this.stepAside();
+    });
+  }
+}
+
 /** App Shopper: fast, eyes on the phone, changes direction without looking, earbuds in (ignores yelling). */
 export class AppShopper extends Npc {
   private nextTurn = 0;

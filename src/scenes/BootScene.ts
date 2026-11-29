@@ -77,6 +77,7 @@ export class BootScene extends Phaser.Scene {
       snap: { fps: 7, repeat: 0 },
       crouch: { fps: 1, repeat: -1 },
       duck: { fps: 10, repeat: -1 },
+      fidget: { fps: 7, repeat: 0 },
     };
     for (const [name, [from, to]] of Object.entries(t)) {
       const r = rates[name] ?? { fps: 8, repeat: -1 };

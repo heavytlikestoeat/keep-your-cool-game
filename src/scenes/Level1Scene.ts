@@ -1,3 +1,4 @@
+import Phaser from 'phaser';
 import { BaseLevel } from './BaseLevel';
 import { AppShopper, CartSwerver, Npc, NpcGroup } from '../entities/Npc';
 import { CSS, PALETTE } from '../config/palette';
@@ -9,11 +10,11 @@ const SP_GREEN_CSS = '#2F7D4A';
 /**
  * Level 1: Bulk Run. Grocery shopping at Stole Paycheck, then across the lot to Costmore.
  *
- *   1. Stole Paycheck lot (0–760): the spot stealer, potholes
- *   2. Stole Paycheck (760–3720): produce, aisles with end-cap turns, the butcher counter,
- *      more aisles, self-checkout (the Red Hat Lady mini-boss lands here next)
- *   3. Costmore lot (3720–4500): the gas line, potholes, dibs chairs (space holders next)
- *   4. Costmore (4500–7340): the original greybox, shifted right
+ *   1. Stole Paycheck lot (0–900): the spot stealer (excuse me / yell tutorial), potholes (jump tutorial)
+ *   2. Stole Paycheck (900–6260): produce, four aisles with end caps, the butcher counter round,
+ *      self-checkout (the Red Hat Lady mini-boss lands here next)
+ *   3. Costmore lot (6260–7040): the gas line, potholes, dibs chairs (space holders next)
+ *   4. Costmore (7040–9820): the original greybox, shifted right
  *   5. The rotisserie chicken chase comes in a later build.
  *
  * Every section has a checkpoint at its start and midpoint.
@@ -22,7 +23,7 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Bulk Run';
-  readonly worldWidth = 7340;
+  readonly worldWidth = 9880;
 
   constructor() {
     super('Level1');
@@ -32,124 +33,184 @@ export class Level1Scene extends BaseLevel {
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
-    this.buildCostmore(3940);
+    this.buildCostmore(6480);
   }
 
-  // ---------- 1. Stole Paycheck parking lot ----------
+  // ---------- 1. Stole Paycheck parking lot (0–900) ----------
   private buildStolePaycheckLot(): void {
     const F = this.floorY;
-    this.lotBackdrop(0, 760);
-    this.sign(110, F - 74, 'STOLE PAYCHECK PARKING\n(compact cars only. so, none)', 8, CSS.ink);
+    this.lotBackdrop(0, 900);
+    this.sign(120, F - 74, 'STOLE PAYCHECK PARKING\n(compact cars only. so, none)', 8, CSS.ink);
 
-    this.ground(0, 470, 0x5d6168);
-    this.pothole(470);
-    this.ground(500, 590, 0x5d6168);
-    this.pothole(590);
-    this.ground(620, 760, 0x5d6168);
-    for (let x = 30; x < 740; x += 60) if (x < 460 || x > 640) this.add.rectangle(x, F + 8, 24, 2, 0xf2c230).setDepth(3);
+    this.ground(0, 620, 0x5d6168);
+    this.pothole(620);
+    this.ground(650, 760, 0x5d6168);
+    this.pothole(760);
+    this.ground(790, 900, 0x5d6168);
+    for (let x = 30; x < 880; x += 60) if (x < 610 || x > 800) this.add.rectangle(x, F + 8, 24, 2, 0xf2c230).setDepth(3);
 
-    // a car swoops into the spot ahead of you; the driver says it was theirs
-    this.spotStealer(70, 360);
-    this.checkpoint(432);
+    // a car swoops into the spot ahead of you, the driver says it was theirs: the excuse me / yell tutorial
+    this.spotStealer(60, 420, () =>
+      this.showTutorial('excuse', {
+        title: "\"Hey, that's MY spot!\"",
+        tips: [
+          ['Tap C', 'Excuse me. Free, but slow. Up to 2 people close to you step aside.'],
+          ['Hold C', 'Yell. Costs 10 Cool, but everyone nearby moves, whole groups at once.'],
+          ['↑ / Space', 'Or skip the conversation and climb over the car.'],
+        ],
+      }),
+    );
+    // the first pothole: the jump tutorial
+    this.tutorialAt(560, 'jump', {
+      title: 'Potholes',
+      tips: [
+        ['↑ / Space', 'Jump. Hold it longer to jump higher.'],
+        ['Fall in', 'Costs 10 Cool. You climb back out a few steps back.'],
+      ],
+    });
 
-    this.addPickup('coupon', 360, F - 42); // on the car roof
-    this.addPickup('coupon', 485, F - 56); // over the first pothole
-    this.addPickup('coupon', 605, F - 56);
+    this.addPickup('coupon', 420, F - 42); // on the car roof
+    this.addPickup('coupon', 635, F - 56); // over the potholes
+    this.addPickup('coupon', 775, F - 56);
 
     // the store front
-    this.add.rectangle(730, F - 90, 60, 180, SP_GREEN).setDepth(0);
-    this.sign(730, F - 150, 'STOLE\nPAYCHECK', 11, CSS.paper, SP_GREEN_CSS);
-    this.sign(730, F - 112, 'organic-ish', 8, CSS.paper);
+    this.add.rectangle(875, F - 90, 50, 180, SP_GREEN).setDepth(0);
+    this.sign(875, F - 150, 'STOLE\nPAYCHECK', 11, CSS.paper, SP_GREEN_CSS);
+    this.sign(875, F - 112, 'organic-ish', 8, CSS.paper);
   }
 
-  // ---------- 2. Stole Paycheck ----------
+  // ---------- 2. Stole Paycheck (900–6260) ----------
   private buildStolePaycheck(): void {
     const F = this.floorY;
-    // store interior
-    this.add.rectangle(2240, F - 80, 2960, 160, 0xeef0e6).setDepth(0);
-    this.ground(760, 3720, 0xa59f8f);
-    this.checkpoint(790);
+    this.add.rectangle(3580, F - 80, 5360, 160, 0xeef0e6).setDepth(0);
+    this.ground(900, 6260, 0xa59f8f);
 
-    // produce (the tutorial): stockers whose fruit rolls at you. Jump the fruit, then get past them.
-    for (let x = 830; x < 1360; x += 70) this.add.rectangle(x, F - 120, 60, 10, SP_GREEN).setDepth(0).setAlpha(0.8);
-    this.sign(1100, F - 128, 'PRODUCE', 12, SP_GREEN_CSS);
-    this.produceStocker(1010);
-    this.addNpc(new Npc(this, 1130, F, { texture: 'npc', minX: 1085, maxX: 1180, speed: 18 }));
-    this.produceStocker(1270);
-    this.platform(1150, 140, 50);
-    this.addPickup('coffee', 1175, 128);
-    this.addPickup('coupon', 1215, F - 14);
+    // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
+    this.checkpoint(950);
+    for (let x = 1000; x < 1960; x += 70) this.add.rectangle(x, F - 120, 60, 10, SP_GREEN).setDepth(0).setAlpha(0.8);
+    this.sign(1450, F - 128, 'PRODUCE', 12, SP_GREEN_CSS);
+    this.produceStocker(1160);
+    this.shopper(1300, 1250, 1360, 16);
+    this.produceStocker(1480);
+    this.platform(1540, 140, 50);
+    this.addPickup('coffee', 1565, 128);
+    this.shopper(1640, 1600, 1700, 22, 'family');
+    this.shopper(1665, 1620, 1720, 22, 'npc-kid');
+    this.produceStocker(1820);
+    this.addPickup('coupon', 1240, F - 14);
+    this.addPickup('coupon', 1745, F - 52);
 
-    // aisle 1: browsers and a Shamazon shopper
-    this.shelves(1400, 1900, 0x7b8fbf);
-    this.sign(1650, F - 112, 'AISLE 1: CEREAL · 40 KINDS OF THE SAME ONE', 8, CSS.ink);
-    this.addNpc(new Npc(this, 1520, F, { texture: 'npc', minX: 1470, maxX: 1600, speed: 16 }));
-    this.addNpc(new AppShopper(this, 1700, F, 1430, 1880));
-    this.platform(1440, 140, 90);
-    this.platform(1590, 110, 80);
-    this.platform(1730, 140, 90);
-    this.addPickup('ingredient', 1630, 98);
-    this.addPickup('coupon', 1485, 128);
-    this.addPickup('coupon', 1775, 128);
+    // aisle 1: browsers, a Shamazon shopper, a stocker up a ladder, a puddle
+    this.checkpoint(2010);
+    this.shelves(2040, 2880, 0x7b8fbf);
+    this.sign(2300, F - 112, 'AISLE 1: CEREAL · 40 KINDS OF THE SAME ONE', 8, CSS.ink);
+    this.shopper(2140, 2090, 2220, 16);
+    this.platform(2250, 140, 80);
+    this.addPickup('coupon', 2290, 128);
+    this.ladderStocker(2380);
+    this.wetFloor(2480);
+    this.addNpc(new AppShopper(this, 2620, F, 2540, 2760));
+    this.platform(2580, 110, 70);
+    this.platform(2680, 140, 70);
+    this.addPickup('ingredient', 2615, 98);
+    this.shopper(2800, 2770, 2850, 14, 'family');
+    this.endCap(2905, 'MOUNTAIN DOO\n24-PACKS', 'pyramid', 'for the kids. good luck.');
 
-    this.aisleTurn(1925, '40% OFF PUMPKIN SPICE EVERYTHING.\nIt is December.');
-    this.checkpoint(1965);
+    // aisle 2: the cart baby, another ladder, browsers
+    this.checkpoint(2990);
+    this.shelves(3010, 3860, 0xbf9a6b);
+    this.sign(3300, F - 112, 'AISLE 2: BAKING · PASTA · ONE (1) PACKET OF YEAST', 8, CSS.ink);
+    this.shopper(3120, 3070, 3190, 18);
+    this.cartBaby(3300);
+    this.platform(3380, 140, 70);
+    this.addPickup('coupon', 3415, 128);
+    this.ladderStocker(3520);
+    this.shopper(3640, 3600, 3700, 16, 'npc-kid');
+    this.shopper(3660, 3610, 3720, 16);
+    this.platform(3740, 140, 60);
+    this.addPickup('ingredient', 3770, 128);
+    this.endCap(3885, "HER-rero SASHAY'S\nshantay, you pay", 'cutout', 'chocolates, fierce');
 
-    // aisle 2: a stocker up a ladder (walk under, watch your head) and the cart baby
-    this.shelves(1990, 2460, 0xbf9a6b);
-    this.sign(2220, F - 112, 'AISLE 2: BAKING · PASTA · ONE (1) PACKET OF YEAST', 8, CSS.ink);
-    this.ladderStocker(2110);
-    this.platform(2190, 140, 70);
-    this.addPickup('coupon', 2225, 128);
-    this.cartBaby(2330);
-    this.platform(2390, 140, 60);
-    this.addPickup('ingredient', 2420, 128);
+    // the butcher counter: the screen locks, the crowd steps out, the butcher throws three cuts over them
+    this.checkpoint(3960);
+    this.counterRound(3990, {
+      title: 'BUTCHER COUNTER',
+      worker: 'butcher',
+      items: [
+        { kind: 'meat', key: 'meat-rib', call: 'PRIME RIB!' },
+        { kind: 'meat', key: 'meat-turkey', call: 'TURKEY!' },
+        { kind: 'meat', key: 'meat-fish', call: 'FISH!' },
+      ],
+    });
 
-    this.aisleTurn(2480, "3 FOR $10.\n1 FOR $4.\nDo the math. We didn't.");
+    // aisle 3 (longer, more chaos): a low ladder to duckwalk under, two Shamazon shoppers, puddles
+    this.checkpoint(4420);
+    this.shelves(4440, 5280, 0x8fbf9a);
+    this.sign(4700, F - 112, 'AISLE 3: SNACKS FOR THE CAR RIDE HOME', 8, CSS.ink);
+    this.ladderStocker(4540, true);
+    this.addNpc(new AppShopper(this, 4700, F, 4620, 4820));
+    this.wetFloor(4870);
+    this.cartBaby(4990);
+    this.addNpc(new AppShopper(this, 5150, F, 5060, 5240));
+    this.platform(4660, 140, 70);
+    this.addPickup('coupon', 4695, 128);
+    this.addPickup('coffee', 5100, F - 52);
+    this.endCap(5305, '3 FOR $10\n1 FOR $4', 'stack', 'do the math. we did not.');
 
-    // the butcher counter: weave through the crowd, catch the cuts he throws
-    this.sign(2740, F - 136, 'BUTCHER COUNTER', 12, '#B5473A');
-    this.butcherCounter(2530, 2905, 2965, [2640, 2745, 2850]);
+    // aisle 4: everything at once
+    this.checkpoint(5390);
+    this.shelves(5410, 6000, 0xbf8fb5);
+    this.sign(5650, F - 112, 'AISLE 4: HOLIDAY · ALSO HALLOWEEN, STILL', 8, CSS.ink);
+    this.ladderStocker(5500);
+    this.shopper(5600, 5560, 5660, 20, 'family');
+    this.shopper(5620, 5570, 5680, 20, 'npc-kid');
+    this.wetFloor(5720);
+    this.ladderStocker(5830, true);
+    this.addNpc(new AppShopper(this, 5930, F, 5880, 5990));
+    this.platform(5560, 140, 60);
+    this.addPickup('ingredient', 5590, 128);
+    this.addPickup('coupon', 5770, F - 52);
 
-    // aisle 3: a low ladder (duckwalk under it) and a wet floor
-    this.shelves(3020, 3460, 0x8fbf9a);
-    this.sign(3240, F - 112, 'AISLE 3: SNACKS FOR THE CAR RIDE HOME', 8, CSS.ink);
-    this.ladderStocker(3110, true);
-    this.wetFloor(3260);
-    this.addNpc(new AppShopper(this, 3400, F, 3330, 3455));
-    this.addPickup('coupon', 3190, F - 14);
-
-    // self-checkout: the Red Hat Lady mini-boss goes here (next build). A cutscene before it = a checkpoint.
-    this.checkpoint(3490);
-    this.sign(3620, F - 112, 'SELF-CHECKOUT', 12, CSS.coral);
-    this.sign(3620, F - 90, '(the lady in the red hat is coming)', 7, CSS.ink);
-    for (const x of [3560, 3620, 3680]) this.add.image(x, F, 'kiosk').setOrigin(0.5, 1).setDepth(2);
-    this.add.rectangle(3712, F - 30, 16, 60, SP_GREEN).setDepth(1);
+    // self-checkout: the Red Hat Lady mini-boss goes here (next pass). A cutscene before it = a checkpoint.
+    this.checkpoint(6030);
+    this.sign(6150, F - 112, 'SELF-CHECKOUT', 12, CSS.coral);
+    this.sign(6150, F - 90, '(the lady in the red hat is coming)', 7, CSS.ink);
+    for (const x of [6090, 6150, 6210]) this.add.image(x, F, 'kiosk').setOrigin(0.5, 1).setDepth(2);
+    this.add.rectangle(6252, F - 30, 16, 60, SP_GREEN).setDepth(1);
   }
 
-  // ---------- 3. Costmore parking lot ----------
+  // ---------- 3. Costmore parking lot (6260–7040) ----------
   private buildCostmoreLot(): void {
     const F = this.floorY;
-    this.lotBackdrop(3720, 4500);
-    this.ground(3720, 4040, 0x5d6168);
-    this.pothole(4040);
-    this.ground(4070, 4290, 0x5d6168);
-    this.pothole(4290);
-    this.ground(4320, 4500, 0x5d6168);
-    this.checkpoint(3790);
+    const L = 6260;
+    this.lotBackdrop(L, L + 780);
+    this.ground(L, L + 320, 0x5d6168);
+    this.pothole(L + 320);
+    this.ground(L + 350, L + 570, 0x5d6168);
+    this.pothole(L + 570);
+    this.ground(L + 600, L + 780, 0x5d6168);
+    this.checkpoint(L + 30);
 
     // the line for Costmore gas, under an absurd price
-    for (let x = 3860; x < 4260; x += 64) this.add.image(x, F - 30, 'car').setOrigin(0.5, 1).setDepth(0).setAlpha(0.5).setScale(0.8);
-    this.add.rectangle(4280, F - 100, 6, 90, PALETTE.ink).setDepth(0);
-    this.sign(4280, F - 128, 'COSTMORE GAS\n$8.99\n(members $8.98)', 9, CSS.paper, CSS.ink);
-    this.sign(4040, F - 60, 'line starts here →\n(it does not)', 7, CSS.ink);
+    for (let x = L + 100; x < L + 500; x += 64) this.add.image(x, F - 30, 'car').setOrigin(0.5, 1).setDepth(0).setAlpha(0.5).setScale(0.8);
+    this.add.rectangle(L + 520, F - 100, 6, 90, PALETTE.ink).setDepth(0);
+    this.sign(L + 520, F - 128, 'COSTMORE GAS\n$8.99\n(members $8.98)', 9, CSS.paper, CSS.ink);
+    this.sign(L + 280, F - 60, 'line starts here →\n(it does not)', 7, CSS.ink);
 
-    this.checkpoint(4160);
-    // dibs chairs: these become the space holders (someone in the chair who jumps up and blocks you)
-    this.addHazard(4210, F, 14, 14, 0x7fb3d5, 'dibs');
-    this.addHazard(4420, F, 14, 14, 0xe07a5f, 'DIBS.');
-    this.addPickup('coupon', 4055, F - 56);
-    this.addPickup('coupon', 4305, F - 56);
+    this.checkpoint(L + 410);
+    // placeholders: these become space holders, backing-out cars and traffic lanes in the next pass
+    this.addHazard(L + 450, F, 14, 14, 0x7fb3d5, 'dibs');
+    this.addHazard(L + 660, F, 14, 14, 0xe07a5f, 'DIBS.');
+    this.addPickup('coupon', L + 335, F - 56);
+    this.addPickup('coupon', L + 585, F - 56);
+  }
+
+  /** A shopper with a random look: different shirts, sizes, speeds. */
+  private shopper(x: number, minX: number, maxX: number, speed: number, texture = 'npc'): Npc {
+    const tints = [0xffffff, 0xf2c8c8, 0xc8d8f2, 0xd8f2c8, 0xf2e2b8, 0xe0c8f2];
+    const npc = this.addNpc(new Npc(this, x, this.floorY, { texture, minX, maxX, speed }));
+    npc.setTint(Phaser.Utils.Array.GetRandom(tints));
+    return npc;
   }
 
   // ---------- 4. Costmore (the original greybox, shifted right by S) ----------
@@ -218,7 +279,7 @@ export class Level1Scene extends BaseLevel {
     this.platform(X(2600), 140, 80);
     this.platform(X(2710), 90, 60);
     this.platform(X(2900), 140, 80);
-    this.addPickup('ingredient', X(2740), 78);
+    this.addPickup('coupon', X(2740), 78);
     this.addPickup('coupon', X(2645), 128);
     this.addPickup('coupon', X(3000), F - 52);
 

@@ -2,9 +2,10 @@ import Phaser from 'phaser';
 import { ACTION, BAG, CHECKPOINT, COOL, LINES, MOOD, PLAYER, SCORE, TUG, VIEW } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
+import type { TutorialCard } from './OverlayScenes';
 import { InputState } from '../systems/InputState';
 import { Player, type PlayerAction } from '../entities/Player';
-import { Npc, NpcGroup, Popper } from '../entities/Npc';
+import { Npc, NpcGroup, Popper, Shuffler } from '../entities/Npc';
 import { Staff, type ChaseResult } from '../entities/Staff';
 import { saveBest, tierFor } from '../systems/Progress';
 
@@ -50,6 +51,8 @@ interface CheckpointSign {
   star: Phaser.GameObjects.Star;
   lit: boolean;
 }
+/** Muted shirt colors for crowds. */
+const CROWD_TINTS = [0xc9c3d8, 0xd8cfc3, 0xbfd3cf, 0xd8c3c3, 0xe6d3a3, 0xb8c8e0, 0xe0b8c8];
 /** Where the "you are here" star sits on the directory sign, from its bottom center. */
 const DIRECTORY_STAR = { x: 4, y: 33 };
 
@@ -162,6 +165,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.cool.once('snap', () => this.snap());
 
     this.scene.launch('Hud', { level: this });
+    this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
+    this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.cleanSince = 0;
   }
 
@@ -393,43 +398,102 @@ export abstract class BaseLevel extends Phaser.Scene {
   }
 
   /**
-   * The butcher counter: a crowd you weave through (people step out of it and back in) while the
-   * swamped butcher tosses meat over their heads. Catch the cuts for points.
+   * A counter bonus round (the butcher, later the sample ladies): the camera locks on one screen.
+   * Back layer: the counter, with the worker pacing behind it. Middle: a crowd. Front: you.
+   * People step out of the crowd into your lane, shuffle left or right, and step back in, while the
+   * worker throws the goods over the crowd at random times and places. Catch them for points.
+   * When everything has been thrown, the screen unlocks.
    */
-  protected butcherCounter(x1: number, x2: number, counterX: number, poppers: number[]): void {
+  protected counterRound(
+    x1: number,
+    opts: {
+      title: string;
+      worker: string;
+      items: { kind: PickupKind; key: string; call: string }[];
+      shufflers?: number;
+      tint?: number;
+    },
+  ): void {
     const F = this.floorY;
-    this.crowd(x1, x2, poppers);
-    // the counter (stand on it if you like) with the butcher behind it and the ticket sign up high
-    this.add.image(counterX, F, 'station').setOrigin(0.5, 1).setDepth(4);
-    this.platform(counterX - 20, F - 32, 40, PALETTE.coral);
-    const butcher = this.add.image(counterX + 4, F - 22, 'butcher').setOrigin(0.5, 1).setDepth(3);
-    this.sign(counterX, F - 118, 'now serving: 12 · you are: 4,019', 7, CSS.ink, '#F2F0EAdd');
-    // the three cuts exist from the start (so a checkpoint remembers which you caught), hidden behind the counter
-    const cuts = ['meat-rib', 'meat-turkey', 'meat-fish'].map((key) => {
-      const m = this.addPickup('meat', counterX, F - 46, key);
+    const W = VIEW.width / VIEW.zoom; // one screen of world: 384 px
+    const x2 = x1 + W;
+    const mid = (x1 + x2) / 2;
+    // back layer: a long counter across the screen, the worker pacing behind it
+    this.add.rectangle(mid, F - 86, W - 24, 10, opts.tint ?? 0xb5473a).setDepth(0.2);
+    this.add.rectangle(mid, F - 70, W - 24, 24, 0xf2f0ea).setDepth(0.2).setStrokeStyle(1, PALETTE.ink);
+    this.sign(mid, F - 124, opts.title, 12, CSS.coral);
+    const worker = this.add.image(mid, F - 82, opts.worker).setOrigin(0.5, 1).setDepth(0.1).setScale(0.8);
+    this.tweens.add({ targets: worker, x: { from: x1 + 40, to: x2 - 40 }, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // middle layer: the crowd, with people who step out
+    const crowdKeys = ['npc', 'family', 'npc-kid'];
+    for (let x = x1 + 8; x < x2 - 8; x += Phaser.Math.Between(11, 17)) {
+      this.add.image(x, F - 24 - Phaser.Math.Between(0, 5), Phaser.Utils.Array.GetRandom(crowdKeys))
+        .setOrigin(0.5, 1).setScale(0.78).setAlpha(0.55).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setDepth(0.5);
+    }
+    const n = opts.shufflers ?? 4;
+    for (let i = 0; i < n; i++) {
+      const sx = x1 + 50 + ((W - 100) * i) / Math.max(1, n - 1);
+      this.addNpc(new Shuffler(this, sx, F, x1 + 24, x2 - 24, Phaser.Utils.Array.GetRandom(['npc', 'family'])))
+        .setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS));
+    }
+    // the goods exist from the start (so a checkpoint remembers what you caught), hidden behind the counter
+    const goods = opts.items.map((it) => {
+      const m = this.addPickup(it.kind, mid, F - 90, it.key);
+      m.setData('call', it.call);
       if (m.active) m.disableBody(true, true).setData('waiting', true);
       return m;
     });
-    const calls: Record<string, string> = { 'meat-rib': 'PRIME RIB!', 'meat-turkey': 'TURKEY!', 'meat-fish': 'FISH!' };
-    this.every(1800, 2600, () => this.near(counterX, 340) && cuts.some((c) => c.getData('waiting')), () => {
-      const m = cuts.find((c) => c.getData('waiting'))!;
+
+    // lock the screen when you walk in; unlock once everything's been thrown
+    const walls = [x1 - 4, x2 + 4].map((wx) => {
+      const r = this.add.rectangle(wx, F - 108, 8, 216, 0x000000, 0);
+      this.solids.add(r);
+      (r.body as Phaser.Physics.Arcade.StaticBody).enable = false;
+      return r;
+    });
+    let locked = false;
+    this.once(() => this.player.x >= x1 + 40, () => {
+      locked = true;
+      const cam = this.cameras.main;
+      cam.stopFollow();
+      cam.pan(mid, cam.midPoint.y, 500, 'Sine.easeInOut');
+      walls.forEach((r) => (r.body as Phaser.Physics.Arcade.StaticBody).enable = true);
+      this.events.emit('round-start', opts.title);
+    });
+    let thrown = 0;
+    this.every(1400, 3200, () => locked && goods.some((g) => g.getData('waiting')), () => {
+      const waiting = goods.filter((g) => g.getData('waiting'));
+      const m = Phaser.Utils.Array.GetRandom(waiting);
       m.setData('waiting', false);
-      const landX = Phaser.Math.Clamp(this.player.x + Phaser.Math.Between(-30, 50), x1 + 10, counterX - 30);
-      m.enableBody(true, counterX, F - 46, true, true);
-      this.floatText(counterX, F - 70, calls[m.texture.key] ?? 'ORDER UP!', CSS.coral);
-      this.tweens.add({ targets: butcher, angle: -12, duration: 120, yoyo: true });
-      // a high arc over the crowd, landing on the floor where you can still grab it
-      const sx = counterX, sy = F - 46, peak = F - 120, ey = F - 8;
+      const sx = worker.x;
+      const sy = F - 96;
+      const landX = Phaser.Math.Between(x1 + 30, x2 - 30);
+      this.floatText(sx, F - 116, m.getData('call') as string, CSS.coral);
+      m.enableBody(true, sx, sy, true, true).setScale(0.55).setDepth(0.6);
+      // over the crowd and down into the play area, growing as it comes forward
       this.tweens.addCounter({
-        from: 0, to: 1, duration: 1100,
+        from: 0,
+        to: 1,
+        duration: 1150,
         onUpdate: (tw) => {
           const t = tw.getValue() ?? 0;
-          const y = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * peak + t * t * ey;
-          m.setPosition(sx + (landX - sx) * t, y).setAngle(t * 360);
+          const y = (1 - t) * (1 - t) * sy + 2 * (1 - t) * t * (F - 150) + t * t * (F - 8);
+          m.setPosition(sx + (landX - sx) * t, y).setAngle(t * 360).setScale(0.55 + 0.45 * t);
+          if (t > 0.5) m.setDepth(8);
           (m.body as Phaser.Physics.Arcade.Body).reset(m.x, m.y);
         },
         onComplete: () => m.setAngle(0),
       });
+      thrown++;
+      if (thrown >= goods.length) {
+        // everything's out: a few seconds to grab what's on the floor, then the screen opens up again
+        this.time.delayedCall(3500, () => {
+          locked = false;
+          walls.forEach((r) => (r.body as Phaser.Physics.Arcade.StaticBody).enable = false);
+          this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
+          this.events.emit('round-end');
+        });
+      }
     });
   }
 
@@ -449,14 +513,14 @@ export abstract class BaseLevel extends Phaser.Scene {
    * The spot stealer: when you get close, a car swoops into the spot ahead of you, and the driver
    * gets out yelling that it was theirs. Climb over the car (or get the driver to move).
    */
-  protected spotStealer(triggerX: number, parkX: number): void {
+  protected spotStealer(triggerX: number, parkX: number, onParked?: () => void): void {
     const F = this.floorY;
     const car = this.movers.create(parkX + 260, F, 'car') as Phaser.Physics.Arcade.Image;
     car.setOrigin(0.5, 1).setDepth(6).setVisible(false);
     const body = car.body as Phaser.Physics.Arcade.Body;
     body.setSize(70, 22).setOffset(1, 6);
     body.enable = false;
-    this.once(() => this.player.x >= triggerX, () => {
+    this.once(() => this.player.x >= triggerX && this.player.x < parkX - 60, () => {
       car.setVisible(true).setData('moving', true);
       body.enable = true;
       this.tweens.add({
@@ -468,26 +532,103 @@ export abstract class BaseLevel extends Phaser.Scene {
         onComplete: () => {
           car.setData('moving', false);
           this.cameras.main.shake(80, 0.003);
-          const driver = this.addNpc(new Npc(this, parkX - 46, F, { texture: 'npc', minX: parkX - 46, maxX: parkX - 46, speed: 0 }));
+          // the driver gets out and paces in front of the car, fuming
+          const driver = this.addNpc(new Npc(this, parkX - 48, F, { texture: 'npc', minX: parkX - 78, maxX: parkX - 44, speed: 26 }));
           driver.setTint(0xe0a080).setFlipX(true);
-          driver.say('That was MY spot!', 1600, PALETTE.coral);
-          this.time.delayedCall(1800, () => driver.state === 'walk' && driver.say("I was CIRCLING.", 1400));
+          driver.say("Hey, that's MY spot!", 1800, PALETTE.coral);
+          this.time.delayedCall(2200, () => driver.state === 'walk' && driver.say('I was CIRCLING.', 1400));
+          this.time.delayedCall(700, () => onParked?.());
         },
       });
     });
   }
 
-  /** A store end-cap turn: Heavy T rounds the end of the aisle (a quick fake-3D swing) past a joke display. */
-  protected aisleTurn(x: number, joke: string): void {
-    this.once(() => this.player.x >= x, () => {
-      const p = this.player;
-      p.frozen = true;
-      p.setVelocity(0, 0);
-      this.events.emit('aisle-turn', joke);
-      this.time.delayedCall(1150, () => {
-        if (!this.finished && !p.tugging && !p.slipping) p.frozen = false;
-      });
-    });
+  // ---------- pause, tutorials, restarts ----------
+
+  pauseGame(): void {
+    if (this.finished || !this.scene.isActive()) return;
+    this.scene.pause();
+    this.scene.launch('Pause', { level: this });
+  }
+
+  resumeFromPause(): void {
+    this.input.keyboard?.resetKeys();
+    this.input_.resetPresses();
+    this.scene.resume();
+  }
+
+  restartFromCheckpoint(): void {
+    this.scene.stop('Hud');
+    this.scene.start(this.scene.key, { startCool: this.startCool, attempt: this.attempt + 1, checkpoint: this.lastCheckpoint });
+  }
+
+  quitToTitle(): void {
+    this.scene.stop('Hud');
+    this.scene.stop();
+    this.scene.start('Title');
+  }
+
+  /** Stop the action and teach something, once per session. */
+  protected showTutorial(id: string, card: TutorialCard): void {
+    const key = `tutorial-${id}`;
+    if (this.registry.get(key) || this.finished) return;
+    this.registry.set(key, true);
+    this.scene.pause();
+    this.scene.launch('Tutorial', { level: this, card });
+  }
+
+  /** Show a tutorial the first time Heavy T reaches x. */
+  protected tutorialAt(x: number, id: string, card: TutorialCard): void {
+    // only when you actually walk up to it (not when a checkpoint or dev shortcut drops you further on)
+    this.once(() => this.player.x >= x && this.player.x < x + 160 && (this.player.body as Phaser.Physics.Arcade.Body).blocked.down, () => this.showTutorial(id, card));
+  }
+
+  /**
+   * An end cap: the big display at the end of an aisle, with a joke on it. Walk past and the screen
+   * does a quick card-flip squash, like you just turned the corner into the next aisle. No pause.
+   */
+  protected endCap(x: number, title: string, art: 'pyramid' | 'cutout' | 'stack' = 'stack', tag = ''): void {
+    const F = this.floorY;
+    const g = this.add.graphics().setDepth(0.8);
+    // the display unit
+    g.fillStyle(PALETTE.ink).fillRect(x - 48, F - 118, 96, 118);
+    g.fillStyle(0xf2f0ea).fillRect(x - 46, F - 116, 92, 114);
+    g.fillStyle(PALETTE.coral).fillRect(x - 46, F - 116, 92, 22);
+    if (art === 'pyramid') {
+      // a pyramid of soda: the kids will be fine
+      for (let row = 0; row < 6; row++) {
+        for (let i = 0; i <= row; i++) {
+          const cx = x - row * 6 + i * 12;
+          g.fillStyle(PALETTE.ink).fillRect(cx - 5, F - 88 + row * 14, 10, 13);
+          g.fillStyle(i % 2 ? 0x4caf50 : 0xf2c230).fillRect(cx - 4, F - 87 + row * 14, 8, 11);
+        }
+      }
+    } else if (art === 'cutout') {
+      // a cardboard cutout of a queen in a gown, pointing at the boxes
+      g.fillStyle(PALETTE.ink).fillTriangle(x - 30, F - 4, x - 6, F - 4, x - 18, F - 60);
+      g.fillStyle(0xd94f8c).fillTriangle(x - 28, F - 6, x - 8, F - 6, x - 18, F - 56);
+      g.fillStyle(PALETTE.ink).fillCircle(x - 18, F - 66, 8);
+      g.fillStyle(0xc88a5e).fillCircle(x - 18, F - 66, 7);
+      g.fillStyle(0xf2c230).fillEllipse(x - 18, F - 76, 22, 12); // big hair
+      g.fillStyle(0xc88a5e).fillRect(x - 8, F - 52, 14, 3); // the point
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle(PALETTE.ink).fillRect(x + 6 + (i % 3) * 13, F - 16 - Math.floor(i / 3) * 12, 12, 11);
+        g.fillStyle(0xb8860b).fillRect(x + 7 + (i % 3) * 13, F - 15 - Math.floor(i / 3) * 12, 10, 9);
+      }
+    } else {
+      for (let row = 0; row < 4; row++) {
+        for (let i = 0; i < 6; i++) {
+          g.fillStyle(PALETTE.ink).fillRect(x - 42 + i * 14, F - 86 + row * 20, 13, 18);
+          g.fillStyle([0xf2c230, 0x3a4c7e, 0xf29330, 0x9fd3f0][(i + row) % 4]).fillRect(x - 41 + i * 14, F - 85 + row * 20, 11, 16);
+        }
+      }
+    }
+    this.add
+      .text(x, F - 105, title, { fontFamily: FONT, fontSize: '7px', fontStyle: 'bold', color: CSS.paper, align: 'center', resolution: 4, wordWrap: { width: 88 } })
+      .setOrigin(0.5)
+      .setDepth(0.9);
+    if (tag) this.sign(x, F - 120, tag, 7, CSS.ink, '#F2F0EAdd').setDepth(0.9);
+    this.once(() => this.player.x >= x + 30, () => this.events.emit('corner-turn'));
   }
 
   /** A wet floor: the puddle and its yellow A-frame sign, which goes over when you slip. */

@@ -53,6 +53,11 @@ export class HudScene extends Phaser.Scene {
 
     // clock + ingredients
     this.add.rectangle(VIEW.width - 12, 12, 150, 40, 0xf2f0ea, 0.9).setOrigin(1, 0).setStrokeStyle(2, PALETTE.ink);
+    // pause button, left of the clock
+    const pauseBtn = this.add.rectangle(VIEW.width - 196, 32, 40, 40, 0xf2f0ea, 0.9).setStrokeStyle(2, PALETTE.ink).setInteractive({ useHandCursor: true });
+    this.add.rectangle(VIEW.width - 202, 32, 5, 18, PALETTE.ink);
+    this.add.rectangle(VIEW.width - 190, 32, 5, 18, PALETTE.ink);
+    pauseBtn.on('pointerdown', () => this.level.pauseGame());
     this.clock = text(VIEW.width - 20, 16, '0:00', 16).setOrigin(1, 0);
     this.ingText = text(VIEW.width - 20, 34, '', 11, CSS.blue).setOrigin(1, 0);
 
@@ -77,10 +82,13 @@ export class HudScene extends Phaser.Scene {
     ev.on('chase-start', onChase);
     ev.on('chase-end', onChaseEnd);
     ev.on('respect', onRespect);
-    const onTurn = (joke: string) => this.endCapTurn(joke);
-    ev.on('aisle-turn', onTurn);
+    const onTurn = () => this.cornerTurn();
+    ev.on('corner-turn', onTurn);
+    const onRound = (title: string) => this.flashStatus(`${title}: catch what gets thrown!`, CSS.coral);
+    ev.on('round-start', onRound);
     this.events.once('shutdown', () => {
-      ev.off('aisle-turn', onTurn);
+      ev.off('corner-turn', onTurn);
+      ev.off('round-start', onRound);
       ev.off('chase-start', onChase);
       ev.off('chase-end', onChaseEnd);
       ev.off('respect', onRespect);
@@ -105,42 +113,21 @@ export class HudScene extends Phaser.Scene {
   }
 
   /**
-   * Rounding the end of an aisle: an end-cap display swings in from the right like you're turning
-   * the corner (a quick fake-3D squash), holds a beat for the joke, and swings out to the left.
+   * Turning the corner at an end cap: the old view swings away like a card flipping toward the left,
+   * a beat of shadow, then the new aisle. Gameplay keeps running underneath.
    */
-  private endCapTurn(joke: string): void {
+  private cornerTurn(): void {
     const W = VIEW.width;
     const H = VIEW.height;
-    const w = W * 0.84;
-    const h = H * 0.8;
-    const c = this.add.container(W * 1.4, H / 2).setDepth(100);
-    c.add(this.add.rectangle(0, 0, w, h, PALETTE.coral).setStrokeStyle(6, PALETTE.ink));
-    c.add(this.add.rectangle(0, -h / 2 + 34, w - 24, 44, PALETTE.paper).setStrokeStyle(3, PALETTE.ink));
-    c.add(this.add.text(0, -h / 2 + 34, 'END CAP', { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: CSS.coral, resolution: 2 }).setOrigin(0.5));
-    // stacked product on three shelves
-    const colors = [0xf2c230, 0x3a4c7e, 0x4caf50, 0xf29330, 0xa78bc9, 0x9fd3f0];
-    for (let row = 0; row < 3; row++) {
-      const y = -h / 2 + 96 + row * 74;
-      c.add(this.add.rectangle(0, y + 30, w - 24, 6, PALETTE.ink));
-      for (let i = 0; i < 9; i++) {
-        c.add(this.add.rectangle(-w / 2 + 50 + i * ((w - 80) / 8), y + 6, 44, 42, colors[(i + row * 2) % colors.length]).setStrokeStyle(2, PALETTE.ink));
-      }
-    }
-    c.add(
-      this.add
-        .text(0, h / 2 - 54, joke, { fontFamily: FONT, fontSize: '22px', fontStyle: 'bold', color: CSS.paper, align: 'center', wordWrap: { width: w - 60 }, resolution: 2 })
-        .setOrigin(0.5)
-        .setStroke(CSS.ink, 6),
-    );
-    c.setScale(0.12, 0.92);
-    this.tweens.chain({
-      targets: c,
-      tweens: [
-        { x: W / 2, scaleX: 1, scaleY: 1, duration: 320, ease: 'Cubic.easeOut' },
-        { x: W / 2, duration: 520 },
-        { x: -W * 0.4, scaleX: 0.12, scaleY: 0.92, duration: 300, ease: 'Cubic.easeIn' },
-      ],
-      onComplete: () => c.destroy(),
+    this.game.renderer.snapshot((img) => {
+      if (!(img instanceof HTMLImageElement) || !this.scene.isActive()) return;
+      const key = 'corner-snap';
+      if (this.textures.exists(key)) this.textures.remove(key);
+      this.textures.addImage(key, img);
+      const shade = this.add.rectangle(0, 0, W, H, PALETTE.ink, 0.65).setOrigin(0).setDepth(-3);
+      const card = this.add.image(0, 0, key).setOrigin(0, 0).setDisplaySize(W, H).setDepth(-2);
+      this.tweens.add({ targets: card, scaleX: 0, duration: 280, ease: 'Cubic.easeIn', onComplete: () => card.destroy() });
+      this.tweens.add({ targets: shade, alpha: 0, delay: 220, duration: 300, onComplete: () => shade.destroy() });
     });
   }
 

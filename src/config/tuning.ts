@@ -40,7 +40,8 @@ export const PLAYER = {
   height: 50,
   crouchSpeed: 60, // the duckwalk: about 40% of run speed
   crouchHeight: 36,
-  slipHoldMs: 700, // wet floor: how long he lies flat on his back, seeing stars, before popping up // hitbox while crouched: ducks under trays and hanging signs
+  slipHoldMs: 700,
+  fidgetAfterMs: 5000, // standing still this long: he digs around in the Ducci tote // wet floor: how long he lies flat on his back, seeing stars, before popping up // hitbox while crouched: ducks under trays and hanging signs
 };
 
 export const ACTION = {
