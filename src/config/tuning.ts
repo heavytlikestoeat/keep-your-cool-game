@@ -40,6 +40,7 @@ export const PLAYER = {
   height: 50,
   crouchSpeed: 60, // the duckwalk: about 40% of run speed
   crouchHeight: 36,
+  potholeWidth: 38, // wide enough that you can't just stroll across
   slipHoldMs: 700,
   fidgetAfterMs: 5000, // standing still this long: he digs around in the Ducci tote // wet floor: how long he lies flat on his back, seeing stars, before popping up // hitbox while crouched: ducks under trays and hanging signs
 };
@@ -61,9 +62,9 @@ export const BAG = {
   knockedDownMs: 3200, // people you hit stay down this long
   respectMs: 6000, // after a hit, everyone dodges out of your way for this long
   respectDodgeRange: 56,
-  staffChaseMs: 15000, // the staff chase you this long unless you hide
+  staffChaseMs: Number.POSITIVE_INFINITY, // the staff never give up on their own: you have to hide
   staffSpeed: 132, // a bit slower than Heavy T's 150, so you can outrun them on open floor
-  staffHideMs: 2500, // stay up on a shelf this long and they give up
+  staffHideMs: 5000, // stay up on a shelf this long and they give up
 };
 
 /** Checkpoints: the store-directory "You are here" signs, plus the end of every cutscene. */

@@ -323,9 +323,41 @@ export abstract class BaseLevel extends Phaser.Scene {
   }
 
   /** A gap in the floor: the ground stops at x and picks up again at x + w. Fall in and it's a pitfall. */
-  protected pothole(x: number, w = 30): void {
+  protected pothole(x: number, w = PLAYER.potholeWidth): void {
     this.add.rectangle(x + w / 2, this.floorY + 10, w, 20, 0x2a2d33).setDepth(3);
     this.add.rectangle(x + w / 2, this.floorY + 1, w + 6, 3, 0x3b3f46).setDepth(3);
+    // Heavy T's body is wider than the gap's middle, so he'd stay propped on the edges and stroll
+    // across. Instead: once his feet are over the middle of the hole and he isn't jumping, he's in.
+    this.tickers.push(() => {
+      const p = this.player;
+      if (!p || this.finished || p.frozen) return;
+      const b = p.body as Phaser.Physics.Arcade.Body;
+      if (Math.abs(p.x - (x + w / 2)) < w / 2 - 6 && b.velocity.y >= 0 && p.y >= this.floorY - 1) this.fallInPothole(x);
+    });
+  }
+
+  private fallInPothole(x: number): void {
+    const p = this.player;
+    this.cool.apply(COOL.pitfall, 'pitfall');
+    this.cleanSince = 0;
+    p.frozen = true;
+    p.setVelocity(0, 0);
+    (p.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+    // drop in, then climb back out a few steps back
+    this.tweens.add({
+      targets: p,
+      y: this.floorY + 26,
+      duration: 220,
+      ease: 'Quad.easeIn',
+      onComplete: () => {
+        this.time.delayedCall(250, () => {
+          p.setPosition(x - 40, this.floorY);
+          (p.body as Phaser.Physics.Arcade.Body).setAllowGravity(true);
+          (p.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y);
+          p.frozen = false;
+        });
+      },
+    });
   }
 
   /** Grocery stocker restocking a display: fruit rolls off toward you. Jump the fruit, then get past them. */
@@ -1262,7 +1294,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.showTutorial('staff', {
         title: '"SIR! SIR!!"',
         tips: [
-          ['↑ / Space', 'Get up on a shelf and stay there a few seconds. They lose interest.'],
+          ['↑ / Space', 'They won\'t give up. Get up on a shelf and stay there 5 seconds to lose them.'],
           ['Mash C', 'If they grab the bag, mash to pull it back before their backup shows up.'],
         ],
       }),

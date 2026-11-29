@@ -247,8 +247,7 @@ export class HudScene extends Phaser.Scene {
         const left = Math.max(0, (BAG.staffHideMs - staff.hiddenMs) / 1000);
         this.status.setText(`Hiding... ${left.toFixed(1)}s`).setBackgroundColor(CSS.blue).setVisible(true);
       } else {
-        const left = Math.ceil((this.chaseEndsAt - now) / 1000);
-        this.status.setText(`STAFF IS AFTER YOU · get up on a shelf · ${left}s`).setBackgroundColor(CSS.coral).setVisible(true);
+        this.status.setText('STAFF IS AFTER YOU · hide up on a shelf').setBackgroundColor(CSS.coral).setVisible(true);
       }
     } else if (this.respectEndsAt > now) {
       this.status.setText('Everyone is giving you room.').setBackgroundColor('#6F4A2E').setVisible(true);

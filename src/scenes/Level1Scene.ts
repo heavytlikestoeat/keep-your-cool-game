@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BaseLevel } from './BaseLevel';
 import { AppShopper, CartSwerver, Npc, NpcGroup } from '../entities/Npc';
 import { CSS, PALETTE } from '../config/palette';
+import { PLAYER } from '../config/tuning';
 
 /** Stole Paycheck green. */
 const SP_GREEN = 0x2f7d4a;
@@ -45,9 +46,9 @@ export class Level1Scene extends BaseLevel {
 
     this.ground(0, 620, 0x5d6168);
     this.pothole(620);
-    this.ground(650, 760, 0x5d6168);
+    this.ground(658, 760, 0x5d6168);
     this.pothole(760);
-    this.ground(790, 900, 0x5d6168);
+    this.ground(798, 900, 0x5d6168);
     for (let x = 30; x < 880; x += 60) if (x < 610 || x > 800) this.add.rectangle(x, F + 8, 24, 2, 0xf2c230).setDepth(3);
 
     // a car pulls into a spot ahead (background), the driver gets out and comes at you: the excuse me / yell tutorial
@@ -189,7 +190,7 @@ export class Level1Scene extends BaseLevel {
     for (const h of holes) {
       this.ground(gx, h, 0x5d6168);
       this.pothole(h);
-      gx = h + 30;
+      gx = h + PLAYER.potholeWidth;
     }
     this.ground(gx, E, 0x5d6168);
 
