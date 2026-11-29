@@ -274,6 +274,11 @@ export class SpaceHolder extends Npc {
     this.say(Phaser.Utils.Array.GetRandom(['SAVED!', "It's for my brother!", "He's 20 minutes out!", 'DIBS. DIBS.']), 1000);
   }
 
+  /** They don't respect the bag: no jumping out of your way for them. */
+  dodge(): void {}
+
+  private nextFlip = 0;
+
   update(time: number, delta: number): void {
     const p = this.watch();
     if (p && this.state === 'walk') {
@@ -282,6 +287,15 @@ export class SpaceHolder extends Npc {
       const close = Math.abs(dx) < 110;
       if (this.seated && close && facingMe) this.stand();
       else if (!this.seated && (!close || !facingMe)) this.sit();
+      if (!this.seated) {
+        // the closer you get (staring them down), the faster and twitchier they get
+        const k = 1 - Math.min(1, Math.abs(dx) / 110);
+        this.speed = 75 * this.anger * (1 + k * 1.6);
+        if (time > this.nextFlip) {
+          this.dir = -this.dir;
+          this.nextFlip = time + Phaser.Math.Between(260, 700) * (1.2 - k * 0.8);
+        }
+      }
     }
     super.update(time, delta); // seated: speed 0, so they stay put
   }

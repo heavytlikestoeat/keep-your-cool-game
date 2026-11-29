@@ -262,7 +262,7 @@ export class HudScene extends Phaser.Scene {
       // showing a one-off message
     } else if (level.tug) {
       this.status.setText('They grabbed the Ducci!').setBackgroundColor(CSS.coral).setVisible(true);
-    } else if (this.chaseEndsAt > now) {
+    } else if (this.chaseEndsAt > now && level.staff && !level.staff.done) {
       const staff = level.staff;
       if (staff && level.playerHidden()) {
         const left = Math.max(0, (BAG.staffHideMs - staff.hiddenMs) / 1000);

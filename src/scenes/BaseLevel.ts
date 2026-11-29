@@ -395,7 +395,9 @@ export abstract class BaseLevel extends Phaser.Scene {
     g.fillStyle(0x8a8f99).fillRect(x - 9, top - 2, 18, 3);
     this.add.image(x, top - 2, 'stocker').setOrigin(0.5, 1).setDepth(4);
     if (low) this.clearance(x, 30, top - 46, top + 1);
-    this.every(1000, 1600, () => this.near(x, 200), () => {
+    // a low ladder drops a little slower: you have to duckwalk under it, give people a chance
+    const [lo, hi] = low ? [1700, 2500] : [1000, 1600];
+    this.every(lo, hi, () => this.near(x, 200), () => {
       this.spawnThing(x + Phaser.Math.Between(-30, 30), top - 34, Math.random() < 0.5 ? 'box' : 'can', 0, 20, { spin: true });
     });
   }

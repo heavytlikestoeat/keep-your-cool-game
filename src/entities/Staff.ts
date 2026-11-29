@@ -49,7 +49,7 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
       const dx = target.x - this.x;
       body.setVelocityX(Math.abs(dx) > 30 ? Math.sign(dx) * BAG.staffSpeed * 0.5 : 0);
       if (this.time() > this.nextShout) {
-        this.say(Phaser.Utils.Array.GetRandom(["...where'd he go?", 'I know you\'re up there.', 'Sir, come down.']), 1200);
+        this.say(Phaser.Utils.Array.GetRandom(["...where'd he go?", "He was RIGHT here.", "Why can't I look up?", "My neck doesn't go that way.", 'I know you\'re up there.', 'Sir, come down.']), 1300);
         this.nextShout = this.time() + 1600;
       }
       if (this.hiddenMs >= BAG.staffHideMs) return this.finish('lost');

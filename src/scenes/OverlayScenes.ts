@@ -5,7 +5,7 @@ import { button, label } from './MenuScenes';
 import type { BaseLevel } from './BaseLevel';
 
 /** how long a tutorial card stays up before a button can close it */
-const TUTORIAL_LOCK_MS = 3000;
+const TUTORIAL_LOCK_MS = 1500;
 const W = VIEW.width;
 const H = VIEW.height;
 

@@ -190,7 +190,7 @@ export class Level1Scene extends BaseLevel {
     const E = 10200;
     this.lotBackdrop(L, E);
     // ground, with potholes, each with room around it
-    const holes = [L + 330, L + 1770, L + 3150];
+    const holes = [L + 380, L + 1770, L + 3150];
     let gx = L;
     for (const h of holes) {
       this.ground(gx, h, 0x5d6168);
@@ -200,8 +200,8 @@ export class Level1Scene extends BaseLevel {
     this.ground(gx, E, 0x5d6168);
 
     // walking out of Stole Paycheck: a car races straight at you (cutscene), then a checkpoint
-    this.lotIntro(L + 40);
-    this.checkpoint(L + 200);
+    this.lotIntro(L + 150);
+    this.checkpoint(L + 290);
 
     // row A: 14 spots. Backers at the start and two at the end, one space holder in the middle.
     const rowA = L + 460;
@@ -261,7 +261,9 @@ export class Level1Scene extends BaseLevel {
     }
     this.sign(C + 760, F - 150, 'TVs THE SIZE OF YOUR APARTMENT', 10, CSS.coral);
     this.castIntro(C + 460, 'The Wide Family', 'Here for one thing. Leaving with a kayak.');
-    this.addGroup((onCreate) => new NpcGroup(this, C + 700, F, C + 520, C + 1080, onCreate));
+    // two families by the TVs
+    this.addGroup((onCreate) => new NpcGroup(this, C + 600, F, C + 520, C + 800, onCreate));
+    this.addGroup((onCreate) => new NpcGroup(this, C + 940, F, C + 860, C + 1100, onCreate));
     this.platform(C + 600, 140, 60);
     this.platform(C + 900, 140, 60);
     this.addPickup('coupon', C + 630, 128);
