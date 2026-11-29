@@ -215,6 +215,55 @@ export class Shuffler extends Npc {
   }
 }
 
+/**
+ * A space holder: sits in a lawn chair saving a parking spot. Face them up close and they jump up
+ * and shuffle back and forth in front of you; turn away and they sit back down.
+ */
+export class SpaceHolder extends Npc {
+  private seated = true;
+  private readonly home: number;
+
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    floorY: number,
+    private readonly watch: () => { x: number; facing: number } | undefined,
+  ) {
+    super(scene, x, floorY, { texture: 'holder-sit', minX: x - 34, maxX: x + 34, speed: 0 });
+    this.home = x;
+    this.sit();
+  }
+
+  private sit(): void {
+    this.seated = true;
+    this.speed = 0;
+    this.setTexture('holder-sit');
+    (this.body as Phaser.Physics.Arcade.Body).setSize(22, 30).setOffset(2, 4);
+    this.scene.tweens.add({ targets: this, x: this.home, duration: 300 });
+  }
+
+  private stand(): void {
+    this.seated = false;
+    this.speed = 120;
+    this.setTexture('npc');
+    this.setTint(0xe0a080);
+    (this.body as Phaser.Physics.Arcade.Body).setSize(19, 42).setOffset(2, 4);
+    this.say(Phaser.Utils.Array.GetRandom(['SAVED!', "It's for my brother!", "He's 20 minutes out!", 'DIBS. DIBS.']), 1000);
+  }
+
+  update(time: number, delta: number): void {
+    const p = this.watch();
+    if (p && this.state === 'walk') {
+      const dx = this.x - p.x;
+      const facingMe = Math.sign(dx) === Math.sign(p.facing) || Math.abs(dx) < 8;
+      const close = Math.abs(dx) < 140;
+      if (this.seated && close && facingMe) this.stand();
+      else if (!this.seated && (!close || !facingMe)) this.sit();
+    }
+    super.update(time, delta); // seated: speed 0, so they stay put
+  }
+}
+
 /** App Shopper: fast, eyes on the phone, changes direction without looking, earbuds in (ignores yelling). */
 export class AppShopper extends Npc {
   private nextTurn = 0;

@@ -321,6 +321,45 @@ export class BootScene extends Phaser.Scene {
       g.fillStyle(ink).fillRect(0, 22, 26, 3);
       g.fillStyle(PALETTE.coral).fillRect(18, 0, 4, 3);
     });
+    // a parked car seen from behind: tail lights toward you (lights drawn at runtime)
+    tex('car-rear', 56, 34, (g) => {
+      g.fillStyle(ink).fillRoundedRect(0, 8, 56, 22, 5);
+      g.fillStyle(0xffffff).fillRoundedRect(1, 9, 54, 20, 5);
+      g.fillStyle(ink).fillRoundedRect(8, 0, 40, 12, 4);
+      g.fillStyle(0xffffff).fillRoundedRect(9, 1, 38, 11, 4);
+      g.fillStyle(0x9fb8c8).fillRect(12, 3, 32, 7);
+      g.fillStyle(0x7a2020).fillRect(3, 13, 9, 5).fillRect(44, 13, 9, 5);
+      g.fillStyle(0xe8e8e8).fillRect(20, 19, 16, 6);
+      g.fillStyle(ink).fillRect(4, 29, 9, 5).fillRect(43, 29, 9, 5);
+    });
+    // a car coming straight at you (the Costmore lot intro)
+    tex('car-front', 56, 36, (g) => {
+      g.fillStyle(ink).fillRoundedRect(0, 10, 56, 22, 5);
+      g.fillStyle(0xd94f4f).fillRoundedRect(1, 11, 54, 20, 5);
+      g.fillStyle(ink).fillRoundedRect(8, 0, 40, 14, 4);
+      g.fillStyle(0xd94f4f).fillRoundedRect(9, 1, 38, 13, 4);
+      g.fillStyle(0xbfe3f2).fillRect(12, 3, 32, 9);
+      g.fillStyle(0xfff2a8).fillCircle(9, 19, 4).fillCircle(47, 19, 4);
+      g.fillStyle(0x3b3f46).fillRect(18, 22, 20, 6);
+      g.fillStyle(ink).fillRect(4, 31, 9, 5).fillRect(43, 31, 9, 5);
+    });
+    // a space holder in a lawn chair
+    tex('holder-sit', 26, 34, (g) => {
+      g.fillStyle(ink).fillRect(2, 20, 22, 4).fillRect(3, 24, 2, 10).fillRect(21, 24, 2, 10);
+      g.fillStyle(0x5fb3d5).fillRect(3, 21, 20, 2);
+      g.fillStyle(ink).fillRoundedRect(5, 8, 16, 14, 3);
+      g.fillStyle(0xe07a5f).fillRoundedRect(6, 9, 14, 12, 3);
+      g.fillStyle(ink).fillCircle(13, 6, 6);
+      g.fillStyle(0xe8d2b8).fillCircle(13, 6, 5);
+      g.fillStyle(0xf2c230).fillRect(7, 0, 12, 3); // visor
+    });
+    // a gas pump
+    tex('pump', 16, 40, (g) => {
+      g.fillStyle(ink).fillRect(0, 0, 16, 40);
+      g.fillStyle(0xec5840).fillRect(1, 1, 14, 38);
+      g.fillStyle(0xf2f0ea).fillRect(3, 4, 10, 8);
+      g.fillStyle(ink).fillRect(15, 14, 1, 12);
+    });
     // a pothole (sits over a gap in the ground)
     tex('pothole', 34, 6, (g) => {
       g.fillStyle(0x3b3f46).fillEllipse(17, 3, 34, 6);
