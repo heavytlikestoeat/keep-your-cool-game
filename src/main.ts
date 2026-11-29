@@ -7,7 +7,7 @@ import { Level1Scene } from './scenes/Level1Scene';
 import { HudScene } from './scenes/HudScene';
 import { PauseScene, TutorialScene } from './scenes/OverlayScenes';
 
-new Phaser.Game({
+(window as unknown as { game: Phaser.Game }).game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
   width: VIEW.width,

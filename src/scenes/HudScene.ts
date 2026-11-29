@@ -38,10 +38,23 @@ export class HudScene extends Phaser.Scene {
   init(data: { level: BaseLevel }): void {
     this.level = data.level;
     this.buttons = [];
+    // Phaser reuses this scene object on a restart, so anything left from the last run (the boss
+    // meter, timers) points at destroyed objects. Start clean every time.
+    this.boss = undefined;
+    this.chaseEndsAt = 0;
+    this.respectEndsAt = 0;
+    this.flashUntil = 0;
   }
 
   create(): void {
+    // the snap hides the HUD; a retry brings it back
+    this.scene.setVisible(true);
     this.shownCool = this.level.cool.value;
+    this.bossGfx = this.add.graphics();
+    this.bossText = this.add
+      .text(VIEW.width / 2, VIEW.height - 64, '', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: CSS.ink, resolution: 2 })
+      .setOrigin(0.5)
+      .setVisible(false);
     const text = (x: number, y: number, s: string, size = 16, color: string = CSS.ink) =>
       this.add.text(x, y, s, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color, resolution: 2 });
 
@@ -175,10 +188,6 @@ export class HudScene extends Phaser.Scene {
 
   /** Self-checkout: items scanned, and the Viral meter. */
   private drawBoss(): void {
-    if (!this.bossGfx) {
-      this.bossGfx = this.add.graphics();
-      this.bossText = this.add.text(VIEW.width / 2, VIEW.height - 64, '', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: CSS.ink, resolution: 2 }).setOrigin(0.5).setVisible(false);
-    }
     const b = this.boss;
     const g = this.bossGfx;
     g.clear();
