@@ -60,8 +60,9 @@ export const ACTION = {
 export const LADY = {
   /** the stomp-and-point before she charges you (a dash elsewhere gets a shorter tell) */
   tellMs: 550,
-  /** land on her hat: it jams down over her eyes this long */
-  blindMs: 2200,
+  /** land on her hat: it jams down over her eyes this long, shrinking the more you've scanned */
+  blindMaxMs: 2600,
+  blindMinMs: 1500,
   /** after that she holds onto it; stomps just bounce you off */
   guardMs: 4500,
   stompViral: 0.12,

@@ -993,18 +993,20 @@ export abstract class BaseLevel extends Phaser.Scene {
         retort(['Not AGAIN.', 'I am HOLDING it, thank you.', 'Touch the hat. I DARE you.']);
         return;
       }
-      blindUntil = this.time.now + LADY.blindMs;
+      // she gets over it faster the closer you are to done
+      const blindMs = Phaser.Math.Linear(LADY.blindMaxMs, LADY.blindMinMs, scanned / Math.max(1, total - 1));
+      blindUntil = this.time.now + blindMs;
       guardUntil = blindUntil + LADY.guardMs;
       lb.setVelocityX(0);
       ladyDashing = false;
       windupUntil = 0;
       this.tweens.add({ targets: lady, scaleY: 0.86, duration: 90, yoyo: true });
-      this.tweens.add({ targets: lady, angle: { from: -7, to: 7 }, duration: 180, yoyo: true, repeat: Math.floor(LADY.blindMs / 360) - 1, onComplete: () => lady.setAngle(0) });
+      this.tweens.add({ targets: lady, angle: { from: -7, to: 7 }, duration: 180, yoyo: true, repeat: Math.max(0, Math.floor(blindMs / 360) - 1), onComplete: () => lady.setAngle(0) });
       this.floatText(lady.x, lady.y - 50, '?!', CSS.coral);
       retortAt = 0;
       retort(['WHO turned off the LIGHTS?', 'I CAN\'T SEE. I can\'t see!', 'Is this a ROBBERY?']);
       addViral(LADY.stompViral);
-      this.time.delayedCall(LADY.blindMs, () => {
+      this.time.delayedCall(blindMs, () => {
         if (phase !== 'fight') return;
         retortAt = 0;
         retort(['Oh, you are DONE.', 'Now I\'m ANGRY.', 'I saw that. I SAW that.']);
@@ -1108,18 +1110,6 @@ export abstract class BaseLevel extends Phaser.Scene {
         if (atYou) {
           retortAt = 0;
           retort(['YOU.', 'YOU. Yes, YOU.', 'HEY.']);
-          if (!this.registry.get('tutorial-hatstomp')) {
-            this.time.delayedCall(250, () =>
-              this.showTutorial('hatstomp', {
-                title: 'She stomps and points before she charges.',
-                tips: [
-                  ['Jump', 'Clear her when she comes at you.'],
-                  ['Land on the hat', 'It jams down over her eyes. She can\'t see you for a couple of seconds.'],
-                  ['Then', 'She holds onto it for a while, so pick your moment.'],
-                ],
-              }),
-            );
-          }
         }
       }
       // a clean dodge: jumping right over her
