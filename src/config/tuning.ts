@@ -82,21 +82,28 @@ export const LADY = {
 /** The rotisserie chicken chase (end of Level 1): an auto-scroller with the crowd as the edge. */
 export const CHASE = {
   /** how fast the crowd (the left edge of the screen) moves, from the start of the run to the end */
-  speedStart: 72,
-  speedEnd: 118,
+  speedStart: 95,
+  speedEnd: 125,
   /** how far ahead of the crowd Heavy T starts, and how long the crowd takes to get up to speed */
   startLead: 160,
   rampInMs: 1500,
   /** the crowd catches you this close to the left edge */
   catchMargin: 26,
-  /** chasers run this much faster than the crowd */
-  chaserBoost: 58,
+  /** chasers run a bit faster than the crowd, but never as fast as Heavy T: you can always pull away */
+  chaserBoost: 25,
+  chaserMaxSpeed: 132,
   chaserJump: -330,
   /** mashes to yank the chicken back (fewer than the bag: the crowd is already closing in) */
   escapeMashes: 8,
+  /** while you're held, the crowd moves at this share of its speed (it still closes in) */
+  tugCrowdSpeed: 0.6,
   /** a new chaser every this many ms, from the start of the run to the end */
-  spawnEveryStart: 4200,
-  spawnEveryEnd: 1900,
+  spawnEveryStart: 6500,
+  spawnEveryEnd: 3000,
+  /** most chasers on screen at once: one early, two once you're this far in */
+  maxChasersEarly: 1,
+  maxChasersLate: 2,
+  lateAt: 0.4,
   /** share of chasers who come at you from up ahead instead of from behind */
   fromAheadShare: 0.25,
 };
