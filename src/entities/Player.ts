@@ -124,12 +124,28 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.emit('action', action);
   }
 
-  /** The meltdown: animation, red flush, steam. */
-  snapOut(): void {
+  /**
+   * The meltdown: the big diva collapse (knees, head back, bag flies, flat on his back) on the wide
+   * 96x64 sheet when it exists, the short snap otherwise. Plus red flush and steam.
+   * Calls onDone when the collapse has finished playing.
+   */
+  snapOut(onDone?: () => void): void {
     this.snapping = true;
     this.frozen = true;
     this.charge.clear();
-    this.play('heavyt-snap', true);
+    this.clearTint();
+    const big = this.scene.anims.exists('heavyt-melt');
+    if (big) {
+      // the wide sheet puts Heavy T's feet at x 44..92 of 96: keep him standing exactly where he is
+      const ox = 68 / 96;
+      this.setTexture('heavyt-melt', 0);
+      this.setOrigin(this.flipX ? 1 - ox : ox, 1);
+      this.play('heavyt-melt', true);
+      this.once('animationcomplete', () => onDone?.());
+    } else {
+      this.play('heavyt-snap', true);
+      this.scene.time.delayedCall(1200, () => onDone?.());
+    }
     this.scene.tweens.addCounter({
       from: 0,
       to: 1,
@@ -140,7 +156,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         if (flick) this.setTint(0xff8a7a);
         else this.clearTint();
       },
-      onComplete: () => this.setTint(0xffb3a8),
+      onComplete: () => this.clearTint(),
     });
     for (let i = 0; i < 6; i++) {
       const puff = this.scene.add.circle(this.x + Phaser.Math.Between(-8, 8), this.y - 60, Phaser.Math.Between(3, 5), 0xffffff, 0.85).setDepth(30);

@@ -56,6 +56,8 @@ const SNAP_LINES = [
   'Heavy T has left the warehouse.',
   'That was not a "use your words" moment.',
   'Somebody is filming. It isn\'t her.',
+  'Costmore would like a word.',
+  'The hot dog was still $1.50. You did this.',
   'Deep breath. Diet starts Monday. So does patience.',
 ];
 
@@ -65,20 +67,52 @@ export class SnapScene extends Phaser.Scene {
   }
 
   create(data: { levelKey: string; startCool: number; attempt: number }): void {
-    this.add.rectangle(W / 2, H / 2, W, H, PALETTE.ink, 0.82);
-    label(this, W / 2, 130, 'YOU SNAPPED.', 52, CSS.coral);
-    label(this, W / 2, 190, Phaser.Utils.Array.GetRandom(SNAP_LINES), 18, CSS.paper, 'italic');
+    this.cameras.main.setBackgroundColor(0x2a2a2e);
+
+    // overhead cutaway: Heavy T sprawled on the Costmore floor
+    const world = this.add.container(W / 2, H / 2);
+    const floor = this.add.graphics();
+    const tile = 48;
+    for (let y = -10; y < 10; y++) {
+      for (let x = -14; x < 14; x++) {
+        floor.fillStyle((x + y) % 2 === 0 ? 0xe9e5da : 0xdcd7c9).fillRect(x * tile, y * tile, tile, tile);
+      }
+    }
+    floor.lineStyle(2, 0xc9c3b3, 1);
+    for (let y = -10; y <= 10; y++) floor.lineBetween(-14 * tile, y * tile, 14 * tile, y * tile);
+    for (let x = -14; x <= 14; x++) floor.lineBetween(x * tile, -10 * tile, x * tile, 10 * tile);
+    world.add(floor);
+    if (this.textures.exists('heavyt-overhead')) {
+      world.add(this.add.image(0, 0, 'heavyt-overhead').setScale(3));
+    } else {
+      world.add(this.add.sprite(0, 0, 'heavyt').setScale(3).setAngle(-90));
+    }
+
+    // start tight, then pull way back while slowly rotating
+    world.setScale(2.4).setRotation(0.15);
+    this.tweens.add({ targets: world, scale: 0.9, rotation: -0.55, duration: 3200, ease: 'Cubic.easeOut' });
+
+    // red screen + title
+    const red = this.add.rectangle(W / 2, H / 2, W, H, 0xd7263d, 0);
+    this.tweens.add({ targets: red, fillAlpha: 0.55, delay: 700, duration: 900 });
+    const title = label(this, W / 2, 118, 'YOU LOST YOUR COOL.', 54, CSS.paper).setStroke(CSS.ink, 10).setScale(0.2).setAlpha(0);
+    this.tweens.add({ targets: title, scale: 1, alpha: 1, delay: 900, duration: 380, ease: 'Back.easeOut' });
+    const sub = label(this, W / 2, 178, Phaser.Utils.Array.GetRandom(SNAP_LINES), 18, CSS.paper, 'italic').setAlpha(0);
+    this.tweens.add({ targets: sub, alpha: 1, delay: 1400, duration: 400 });
+
     const retry = () => {
       this.scene.stop();
       this.scene.stop(data.levelKey);
       this.scene.start(data.levelKey, { startCool: data.startCool, attempt: data.attempt + 1 });
     };
-    button(this, W / 2, 280, 'Try again', retry);
-    button(this, W / 2, 344, 'Title', () => {
-      this.scene.stop(data.levelKey);
-      this.scene.start('Title');
-    }, PALETTE.blue);
-    this.input.keyboard?.once('keydown-SPACE', retry);
+    this.time.delayedCall(1900, () => {
+      button(this, W / 2, 290, 'Try again', retry);
+      button(this, W / 2, 354, 'Title', () => {
+        this.scene.stop(data.levelKey);
+        this.scene.start('Title');
+      }, PALETTE.blue);
+      this.input.keyboard?.once('keydown-SPACE', retry);
+    });
   }
 }
 

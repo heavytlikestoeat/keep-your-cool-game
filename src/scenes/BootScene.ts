@@ -3,6 +3,11 @@ import { PALETTE } from '../config/palette';
 import heavyTSheet from '../../assets/sprites/heavy-t.png';
 import heavyTMeta from '../../assets/sprites/heavy-t.json';
 
+// optional art: the big meltdown (96x64 frames) and the overhead cutaway
+const extraArt = import.meta.glob('../../assets/sprites/heavy-t-{melt,overhead}.png', { eager: true, import: 'default' }) as Record<string, string>;
+const meltUrl = extraArt['../../assets/sprites/heavy-t-melt.png'];
+const overheadUrl = extraArt['../../assets/sprites/heavy-t-overhead.png'];
+
 /**
  * Draws every placeholder texture in code, so the game runs with zero art files.
  * When Thai's sprite sheets land in assets/sprites, they replace these by key.
@@ -14,6 +19,8 @@ export class BootScene extends Phaser.Scene {
 
   preload(): void {
     this.load.spritesheet('heavyt', heavyTSheet, { frameWidth: heavyTMeta.frameWidth, frameHeight: heavyTMeta.frameHeight });
+    if (meltUrl) this.load.spritesheet('heavyt-melt', meltUrl, { frameWidth: 96, frameHeight: 64 });
+    if (overheadUrl) this.load.image('heavyt-overhead', overheadUrl);
   }
 
   create(): void {
@@ -36,6 +43,9 @@ export class BootScene extends Phaser.Scene {
 
   /** Heavy T's animations, from the PixelLab sprite sheet (tags in heavy-t.json). */
   private makeHeavyTAnims(): void {
+    if (this.textures.exists('heavyt-melt')) {
+      this.anims.create({ key: 'heavyt-melt', frames: this.anims.generateFrameNumbers('heavyt-melt'), frameRate: 9, repeat: 0 });
+    }
     const t = heavyTMeta.tags as Record<string, number[]>;
     const rates: Record<string, { fps: number; repeat: number }> = {
       idle: { fps: 5, repeat: -1 },

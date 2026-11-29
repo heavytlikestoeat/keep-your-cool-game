@@ -440,16 +440,34 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   // ---------- endings ----------
 
+  /** Losing your cool, the diva way: freeze the world, push in, collapse, flash, cut to overhead. */
   private snap(): void {
     if (this.finished) return;
     this.finished = true;
     this.player.setVelocity(0, 0);
-    this.player.snapOut();
-    this.cameras.main.shake(500, 0.01);
-    this.time.delayedCall(1400, () => {
-      this.scene.stop('Hud');
-      this.scene.pause();
-      this.scene.launch('Snap', { levelKey: this.scene.key, startCool: this.startCool, attempt: this.attempt });
+    (this.player.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+    this.physics.pause();
+    this.anims.globalTimeScale = 1;
+    this.npcs.forEach((n) => n.anims?.pause());
+    this.scene.get('Hud')?.scene.setVisible(false);
+
+    const cam = this.cameras.main;
+    cam.stopFollow();
+    cam.pan(this.player.x, this.player.y - 32, 700, 'Sine.easeInOut');
+    cam.zoomTo(3.4, 900, 'Sine.easeInOut');
+    cam.shake(600, 0.008);
+    // everyone stops and stares
+    this.npcs.forEach((n) => n.say(Phaser.Utils.Array.GetRandom(['...', 'oh no', 'is he ok?', '*filming*']), 2600));
+
+    this.player.snapOut(() => {
+      this.time.delayedCall(450, () => {
+        cam.flash(180, 255, 255, 255);
+        this.time.delayedCall(160, () => {
+          this.scene.stop('Hud');
+          this.scene.pause();
+          this.scene.launch('Snap', { levelKey: this.scene.key, startCool: this.startCool, attempt: this.attempt });
+        });
+      });
     });
   }
 
