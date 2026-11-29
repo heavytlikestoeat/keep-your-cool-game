@@ -56,6 +56,17 @@ export const ACTION = {
 };
 
 /** Swinging the Ducci tote: big Cool cost, big reward, and the staff come for you. */
+/** The Red Hat Lady (self-checkout mini-boss). */
+export const LADY = {
+  /** the stomp-and-point before she charges you (a dash elsewhere gets a shorter tell) */
+  tellMs: 550,
+  /** land on her hat: it jams down over her eyes this long */
+  blindMs: 2200,
+  /** after that she holds onto it; stomps just bounce you off */
+  guardMs: 4500,
+  stompViral: 0.12,
+};
+
 export const BAG = {
   reach: 64, // px in front of Heavy T
   cooldownMs: 700,

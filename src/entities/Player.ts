@@ -221,6 +221,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.scene.tweens.add({ targets: this, x: this.x - this.facing * 2, duration: 50, yoyo: true });
   }
 
+  /** Ignore C until it's let go (so a held scan doesn't turn into a yell when you step away). */
+  holdActionOff(): void {
+    this.ignoreActionUntilUp = true;
+    this.actionDownAt = null;
+    this.charge.clear();
+  }
+
+  /** Bounced off something soft (the Red Hat Lady's hat). */
+  bounce(vy: number): void {
+    this.body_.setVelocityY(vy);
+  }
+
   /** Broke free: back to normal, keep the bag. */
   endTug(): void {
     this.tugging = false;
