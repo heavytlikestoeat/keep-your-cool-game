@@ -51,6 +51,7 @@ export class Level1Scene extends BaseLevel {
 
     // ---------- store entrance: a low hanging display, duckwalk under it or bonk it ----------
     this.hangingSign(615, 'HOLIDAY\nSAVINGS');
+    this.checkpoint(680);
 
     // ---------- Aisle A: the App Shopper ----------
     this.sign(760, F - 108, 'AISLE A: SNACKS (x 48)', 8, CSS.ink);
@@ -78,6 +79,8 @@ export class Level1Scene extends BaseLevel {
     this.station(1590, 'HOT DOG + SODA\n$1.50 since forever');
     this.addPickup('hotDog', 1590, F - 48);
 
+    this.checkpoint(1665);
+
     // ---------- Aisle 7: the Wide Family (go over the shelves, or wait them out) ----------
     this.sign(1760, F - 108, 'AISLE 7: KAYAKS, TIRES, 9 LB NUTELLA', 8, CSS.ink);
     this.addGroup((onCreate) => new NpcGroup(this, 1800, F, 1720, 2360, onCreate));
@@ -90,6 +93,7 @@ export class Level1Scene extends BaseLevel {
     this.addPickup('coffee', 2225, 98);
 
     // ---------- Carts: the Cart Swervers ----------
+    this.checkpoint(2405);
 
     // wet floor: you don't get knocked back, you slip into a ballroom spin and dip
     this.addHazard(2470, F, 26, 3, 0x9fd3f0, 'wet floor').setData('slip', true);
@@ -100,6 +104,11 @@ export class Level1Scene extends BaseLevel {
     this.platform(2900, 140, 80);
     this.addPickup('ingredient', 2740, 78);
     this.addPickup('ingredient', 2950, 128);
+
+    // ---------- coupons: the coins, a few per section ----------
+    for (const [cx, cy] of [
+      [330, F - 14], [500, F - 52], [845, F - 14], [1805, 128], [2085, 128], [2205, 98], [2645, 128], [3000, F - 52], [3240, F - 14],
+    ]) this.addPickup('coupon', cx, cy);
 
     // ---------- Registers + exit ----------
     this.hangingSign(3112, 'YOU SAVED\n$0.40!');

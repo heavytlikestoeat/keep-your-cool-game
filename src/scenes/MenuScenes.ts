@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { Checkpoint } from './BaseLevel';
 import { VIEW } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import type { LevelResult } from './BaseLevel';
@@ -66,7 +67,7 @@ export class SnapScene extends Phaser.Scene {
     super('Snap');
   }
 
-  create(data: { levelKey: string; startCool: number; attempt: number }): void {
+  create(data: { levelKey: string; startCool: number; attempt: number; checkpoint?: Checkpoint }): void {
     this.cameras.main.setBackgroundColor(0x2a2a2e);
 
     // overhead cutaway: Heavy T sprawled on the Costmore floor
@@ -103,7 +104,8 @@ export class SnapScene extends Phaser.Scene {
     const retry = () => {
       this.scene.stop();
       this.scene.stop(data.levelKey);
-      this.scene.start(data.levelKey, { startCool: data.startCool, attempt: data.attempt + 1 });
+      // back to the last checkpoint (or the start of the level if you hadn't reached one)
+      this.scene.start(data.levelKey, { startCool: data.startCool, attempt: data.attempt + 1, checkpoint: data.checkpoint });
     };
     this.time.delayedCall(1900, () => {
       button(this, W / 2, 290, 'Try again', retry);

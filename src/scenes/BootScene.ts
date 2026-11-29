@@ -7,6 +7,9 @@ import heavyTMeta from '../../assets/sprites/heavy-t.json';
 const extraArt = import.meta.glob('../../assets/sprites/heavy-t-{melt,overhead,tug,slip}.png', { eager: true, import: 'default' }) as Record<string, string>;
 const tugUrl = extraArt['../../assets/sprites/heavy-t-tug.png'];
 const slipUrl = extraArt['../../assets/sprites/heavy-t-slip.png'];
+// props
+const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
+const directoryUrl = propArt['../../assets/sprites/directory.png'];
 const meltUrl = extraArt['../../assets/sprites/heavy-t-melt.png'];
 const overheadUrl = extraArt['../../assets/sprites/heavy-t-overhead.png'];
 
@@ -25,6 +28,7 @@ export class BootScene extends Phaser.Scene {
     if (overheadUrl) this.load.image('heavyt-overhead', overheadUrl);
     if (tugUrl) this.load.spritesheet('heavyt-tug', tugUrl, { frameWidth: 64, frameHeight: 64 });
     if (slipUrl) this.load.spritesheet('heavyt-slip', slipUrl, { frameWidth: 64, frameHeight: 64 });
+    if (directoryUrl) this.load.image('directory', directoryUrl);
   }
 
   create(): void {
@@ -158,6 +162,23 @@ export class BootScene extends Phaser.Scene {
     g.fillStyle(0xb5473a).fillRoundedRect(2, 3, 14, 4, 2);
     g.fillStyle(0xf2c230).fillRect(4, 4, 10, 1);
     g.generateTexture('hotdog', 18, 10);
+    g.destroy();
+
+    // coupon: the coins of this game
+    g = this.gfx();
+    g.fillStyle(PALETTE.ink).fillRect(0, 0, 16, 10);
+    g.fillStyle(PALETTE.paper).fillRect(1, 1, 14, 8);
+    g.fillStyle(PALETTE.coral).fillRect(1, 1, 4, 8);
+    g.fillStyle(PALETTE.paper).fillRect(2, 3, 2, 1).fillRect(2, 6, 2, 1);
+    g.fillStyle(PALETTE.ink).fillRect(7, 3, 6, 1).fillRect(7, 6, 4, 1);
+    g.generateTexture('coupon', 16, 10);
+    g.destroy();
+
+    // placeholder store directory (checkpoint) in case the art is missing
+    g = this.gfx();
+    g.fillStyle(PALETTE.ink).fillRect(16, 40, 4, 20).fillRect(0, 0, 36, 42);
+    g.fillStyle(PALETTE.blue).fillRect(2, 2, 32, 38);
+    g.generateTexture('directory-ph', 36, 60);
     g.destroy();
 
     // ingredient (a glinting star)

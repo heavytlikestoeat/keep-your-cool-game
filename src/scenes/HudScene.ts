@@ -229,6 +229,6 @@ export class HudScene extends Phaser.Scene {
     // --- clock + ingredients ---
     const s = Math.floor(level.elapsedMs / 1000);
     this.clock.setText(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
-    this.ingText.setText(`ingredients ${level.ingredients}/${level.totalIngredients}`);
+    this.ingText.setText(`ingredients ${level.ingredients}/${level.totalIngredients} · ${level.points} pts`);
   }
 }

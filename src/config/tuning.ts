@@ -16,7 +16,6 @@ export const COOL = {
   bag: -20, // swinging the bag costs the most, and only when it connects
   excuseMe: 0,
   coffee: 10,
-  goodSample: 10,
   grossSample: -10,
   hotDog: 10,
   cleanSection: 3,
@@ -66,6 +65,13 @@ export const BAG = {
   staffHideMs: 2500, // stay up on a shelf this long and they give up
 };
 
+/** Checkpoints: the store-directory "You are here" signs, plus the end of every cutscene. */
+export const CHECKPOINT = {
+  // you restart with the Cool you had when you reached the checkpoint, but never less than this,
+  // so a checkpoint reached on fumes doesn't become a loop you can't get out of
+  minCool: 40,
+};
+
 /** Caught by the staff: they grab the Ducci tote and it's a tug-of-war. Mash the action button. */
 export const TUG = {
   escapeMashes: 14, // presses to break free (about 3 s at a steady mash)
@@ -113,6 +119,10 @@ export const SCORE = {
   timeBonusPerSecond: 25,
   timeBonusMin: 500,
   ingredient: 200,
+  // point collectibles: sparse, like Mario's coins
+  coupon: 25,
+  goodSample: 100, // good samples come out of the sample crowd: points, not Cool
+  meat: 250, // the butcher's prime rib, turkey and fish
   allIngredientsBonus: 500,
   noSnapBonus: 500,
   // Heavy T rating tiers, lowest score needed for each
