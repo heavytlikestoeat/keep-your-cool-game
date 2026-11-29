@@ -5,7 +5,7 @@ import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
 import type { TutorialCard } from './OverlayScenes';
 import { InputState } from '../systems/InputState';
 import { Player, type PlayerAction } from '../entities/Player';
-import { Npc, NpcGroup, Popper, Shuffler, SpaceHolder } from '../entities/Npc';
+import { AppShopper, Npc, NpcGroup, Popper, Shuffler, SpaceHolder } from '../entities/Npc';
 import { Staff, type ChaseResult } from '../entities/Staff';
 import { saveBest, tierFor } from '../systems/Progress';
 
@@ -407,6 +407,62 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.station(x, text);
     for (let i = 0; i < 3; i++) this.add.image(x - 10 + i * 10, F - 36, 'sample').setTint(PALETTE.gross).setDepth(5);
     this.thrower(x, F - 44, ['sample'], { cost: COOL.grossSample, reason: 'grossSample', every: [1200, 1800], range: 220, tint: PALETTE.gross });
+  }
+
+  /**
+   * The bag lesson: the screen locks on one Shamazon shopper pacing in your way. Earbuds in, so excuse
+   * me and yell don't work; the first time you try, the game stops to teach the Ducci tote. Shelves on
+   * both sides to hide on once the staff come after you. The screen opens once he's out of the way.
+   */
+  protected bagLesson(x1: number): void {
+    const F = this.floorY;
+    const W = VIEW.width / VIEW.zoom;
+    const x2 = x1 + W;
+    // hiding shelves on both sides
+    this.platform(x1 + 14, 140, 76);
+    this.platform(x2 - 90, 140, 76);
+    this.sign((x1 + x2) / 2, F - 118, 'SHAMAZON ORDER PICKING IN PROGRESS', 8, '#4F9D8F');
+    const shopper = this.addNpc(new AppShopper(this, (x1 + x2) / 2, F, x1 + 110, x2 - 110));
+    const walls = [x1 - 4, x2 + 4].map((wx) => {
+      const r = this.add.rectangle(wx, F - 108, 8, 216, 0x000000, 0);
+      this.solids.add(r);
+      (r.body as Phaser.Physics.Arcade.StaticBody).enable = false;
+      return r;
+    });
+    const teach = () =>
+      this.showTutorial('bag', {
+        title: 'Earbuds in. They can\'t hear you.',
+        tips: [
+          ['X', 'Swing the Ducci tote. Costs 20 Cool and knocks them over.'],
+          ['The upside', 'For 6 seconds after, everyone jumps out of your way.'],
+          ['The catch', 'Store staff saw that. They come after you.'],
+        ],
+      });
+    let locked = false;
+    this.once(() => this.player.x >= x1 + 40 && this.player.x < x2 - 60, () => {
+      locked = true;
+      const cam = this.cameras.main;
+      cam.stopFollow();
+      cam.pan((x1 + x2) / 2, cam.midPoint.y, 500, 'Sine.easeInOut');
+      walls.forEach((r) => ((r.body as Phaser.Physics.Arcade.StaticBody).enable = true));
+      // teach the bag the first time excuse me or yell bounces off him (or after a few seconds)
+      const onAction = (a: string) => {
+        if (a === 'bag') return;
+        this.player.off('action', onAction);
+        this.time.delayedCall(900, teach);
+      };
+      this.player.on('action', onAction);
+      this.time.delayedCall(6000, () => {
+        this.player.off('action', onAction);
+        if (locked) teach();
+      });
+    });
+    // knocked over: the way is open
+    this.once(() => locked && shopper.state === 'dizzy', () => {
+      locked = false;
+      walls.forEach((r) => ((r.body as Phaser.Physics.Arcade.StaticBody).enable = false));
+      this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
+    });
   }
 
   /**
@@ -1201,6 +1257,16 @@ export abstract class BaseLevel extends Phaser.Scene {
     });
     staff.once('end', (result: ChaseResult) => this.events.emit('chase-end', result));
     this.events.emit('chase-start', BAG.staffChaseMs);
+    // the first time, teach the catch right as it happens
+    this.time.delayedCall(500, () =>
+      this.showTutorial('staff', {
+        title: '"SIR! SIR!!"',
+        tips: [
+          ['↑ / Space', 'Get up on a shelf and stay there a few seconds. They lose interest.'],
+          ['Mash C', 'If they grab the bag, mash to pull it back before their backup shows up.'],
+        ],
+      }),
+    );
   }
 
   // ---------- caught: tug-of-war over the Ducci tote ----------

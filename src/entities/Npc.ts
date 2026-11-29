@@ -284,6 +284,12 @@ export class AppShopper extends Npc {
     super(scene, x, floorY, { texture: 'appshopper', minX, maxX, speed: 105, ignoresYell: true });
   }
 
+  /** Earbuds in: a polite "excuse me" doesn't land either. */
+  requestPass(): void {
+    if (!this.blocking) return;
+    this.say('♪ earbuds in ♪', 800);
+  }
+
   protected walk(delta: number): void {
     this.nextTurn -= delta;
     if (this.nextTurn <= 0) {

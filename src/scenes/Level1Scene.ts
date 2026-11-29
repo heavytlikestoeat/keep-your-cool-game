@@ -108,13 +108,10 @@ export class Level1Scene extends BaseLevel {
     this.platform(2250, 140, 80);
     this.addPickup('coupon', 2290, 128);
     this.ladderStocker(2380);
-    this.wetFloor(2480);
-    this.addNpc(new AppShopper(this, 2620, F, 2540, 2760));
-    this.platform(2580, 110, 70);
-    this.platform(2680, 140, 70);
-    this.addPickup('ingredient', 2615, 98);
-    this.shopper(2800, 2770, 2850, 14, 'family');
-    this.endCap(2905, 'MOUNTAIN DOO\n24-PACKS', 'pyramid', 'for the kids. good luck.');
+    // the bag lesson: a Shamazon shopper you can't talk past, shelves on both sides to hide on
+    this.bagLesson(2530);
+    this.addPickup('ingredient', 2580, 128);
+    this.endCap(2960, 'MOUNTAIN DOO\n24-PACKS', 'pyramid', 'for the kids. good luck.');
 
     // aisle 2: the cart baby, another ladder, browsers
     this.checkpoint(2990);
@@ -124,7 +121,8 @@ export class Level1Scene extends BaseLevel {
     this.cartBaby(3300);
     this.platform(3380, 140, 70);
     this.addPickup('coupon', 3415, 128);
-    this.ladderStocker(3520);
+    this.wetFloor(3440);
+    this.ladderStocker(3540);
     this.shopper(3640, 3600, 3700, 16, 'npc-kid');
     this.shopper(3660, 3610, 3720, 16);
     this.platform(3740, 140, 60);

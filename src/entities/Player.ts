@@ -337,6 +337,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // action button: tap = excuse me, hold = yell (fires as soon as the hold is long enough)
     const down = input.action;
+    // a tap so quick it started and ended between two frames still counts as an excuse me
+    const tapped = input.actionPressed;
+    if (tapped && !down && this.actionDownAt === null && !this.ignoreActionUntilUp) {
+      this.act('excuse');
+      return;
+    }
     if (this.ignoreActionUntilUp) {
       if (!down) this.ignoreActionUntilUp = false;
       return;
