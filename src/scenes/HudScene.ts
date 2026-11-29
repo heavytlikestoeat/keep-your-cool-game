@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { VIEW, COOL } from '../config/tuning';
+import { VIEW, COOL, MOOD, BAG } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import type { BaseLevel } from './BaseLevel';
 
 interface TouchButton {
-  key: 'left' | 'right' | 'jump' | 'action';
+  key: 'left' | 'right' | 'jump' | 'action' | 'bag';
   zone: Phaser.Geom.Circle;
   gfx: Phaser.GameObjects.Graphics;
   label: Phaser.GameObjects.Text;
@@ -24,6 +24,10 @@ export class HudScene extends Phaser.Scene {
   private ingText!: Phaser.GameObjects.Text;
   private buttons: TouchButton[] = [];
   private shownCool = COOL.start;
+  private glow!: Phaser.GameObjects.Graphics;
+  private status!: Phaser.GameObjects.Text;
+  private chaseEndsAt = 0;
+  private respectEndsAt = 0;
 
   constructor() {
     super('Hud');
@@ -56,13 +60,54 @@ export class HudScene extends Phaser.Scene {
       .setStroke(CSS.ink, 6);
     this.tweens.add({ targets: banner, alpha: 0, delay: 1600, duration: 500, onComplete: () => banner.destroy() });
 
+    // low-Cool glow sits under everything else on the HUD
+    this.glow = this.add.graphics().setDepth(-1);
+    // status line: staff chase, hiding, respect
+    this.status = text(VIEW.width / 2, 70, '', 16, CSS.paper).setOrigin(0.5).setPadding(10, 4, 10, 4).setVisible(false);
+    const ev = this.level.events;
+    const onChase = () => (this.chaseEndsAt = this.time.now + BAG.staffChaseMs);
+    const onChaseEnd = (r: string) => {
+      this.chaseEndsAt = 0;
+      this.flashStatus(r === 'lost' ? 'Lost them.' : r === 'caught' ? 'Caught. Ugh.' : 'They gave up.', r === 'caught' ? CSS.coral : CSS.blue);
+    };
+    const onRespect = (ms: number) => (this.respectEndsAt = this.time.now + ms);
+    ev.on('chase-start', onChase);
+    ev.on('chase-end', onChaseEnd);
+    ev.on('respect', onRespect);
+    this.events.once('shutdown', () => {
+      ev.off('chase-start', onChase);
+      ev.off('chase-end', onChaseEnd);
+      ev.off('respect', onRespect);
+    });
+
     if (this.sys.game.device.input.touch) this.makeTouchControls();
     else {
-      const hint = text(VIEW.width / 2, VIEW.height - 22, '←/→ move · Space jump · X: tap excuse me, hold yell, long hold shove', 12, CSS.ink)
+      const hint = text(VIEW.width / 2, VIEW.height - 22, '←/→ move · Space jump · X: tap excuse me, hold yell · Z: swing the bag', 12, CSS.ink)
         .setOrigin(0.5)
         .setBackgroundColor('#F2F0EAcc')
         .setPadding(6, 3, 6, 3);
       this.tweens.add({ targets: hint, alpha: 0, delay: 7000, duration: 800 });
+    }
+  }
+
+  private flashUntil = 0;
+  private flashStatus(msg: string, bg: string): void {
+    this.status.setText(msg).setBackgroundColor(bg).setVisible(true);
+    this.flashUntil = this.time.now + 1500;
+  }
+
+  /** Red glow around the screen edges: slow pulse when low, fast flashing when nearly gone. */
+  private drawGlow(cool: number): void {
+    const g = this.glow;
+    g.clear();
+    if (cool >= MOOD.glowBelow) return;
+    const t = this.time.now / 1000;
+    const flashing = cool < MOOD.flashBelow;
+    const pulse = flashing ? (Math.sin(t * 16) > 0 ? 1 : 0.25) : 0.5 + 0.5 * Math.sin(t * 2.4);
+    const strength = flashing ? 0.55 : 0.35 * (1 - cool / MOOD.glowBelow) + 0.15;
+    for (let i = 0; i < 10; i++) {
+      g.lineStyle(8, 0xd7263d, strength * pulse * (1 - i / 10));
+      g.strokeRect(4 + i * 7, 4 + i * 7, VIEW.width - 8 - i * 14, VIEW.height - 8 - i * 14);
     }
   }
 
@@ -74,8 +119,9 @@ export class HudScene extends Phaser.Scene {
     this.addButton('right', 180, H - 70, 46, '▶');
     this.addButton('jump', W - 74, H - 84, 56, 'JUMP');
     this.addButton('action', W - 196, H - 58, 44, 'EXCUSE\nME');
+    this.addButton('bag', W - 178, H - 160, 36, 'BAG');
     const hint = this.add
-      .text(W - 196, H - 116, 'tap · hold to yell · long hold to shove', { fontFamily: FONT, fontSize: '10px', color: CSS.ink, resolution: 2 })
+      .text(W - 196, H - 116, 'tap excuse me · hold to yell', { fontFamily: FONT, fontSize: '10px', color: CSS.ink, resolution: 2 })
       .setOrigin(0.5)
       .setBackgroundColor('#F2F0EAcc');
     this.tweens.add({ targets: hint, alpha: 0, delay: 6000, duration: 800 });
@@ -84,7 +130,7 @@ export class HudScene extends Phaser.Scene {
   private addButton(key: TouchButton['key'], x: number, y: number, r: number, label: string): void {
     const gfx = this.add.graphics();
     const t = this.add
-      .text(x, y, label, { fontFamily: FONT, fontSize: key === 'action' ? '12px' : '16px', fontStyle: 'bold', color: CSS.paper, align: 'center', resolution: 2 })
+      .text(x, y, label, { fontFamily: FONT, fontSize: key === 'action' || key === 'bag' ? '12px' : '16px', fontStyle: 'bold', color: CSS.paper, align: 'center', resolution: 2 })
       .setOrigin(0.5);
     // hit zone is a bit bigger than the drawn button, thumbs are imprecise
     this.buttons.push({ key, zone: new Phaser.Geom.Circle(x, y, r + 14), gfx, label: t, radius: r });
@@ -96,7 +142,7 @@ export class HudScene extends Phaser.Scene {
 
     // --- touch polling ---
     if (this.buttons.length) {
-      const pressed = { left: false, right: false, jump: false, action: false };
+      const pressed = { left: false, right: false, jump: false, action: false, bag: false };
       for (const p of this.input.manager.pointers) {
         if (!p.isDown) continue;
         for (const b of this.buttons) if (b.zone.contains(p.x, p.y)) pressed[b.key] = true;
@@ -104,7 +150,7 @@ export class HudScene extends Phaser.Scene {
       level.input_.touch = pressed;
       for (const b of this.buttons) {
         const down = pressed[b.key];
-        const color = b.key === 'jump' ? PALETTE.coral : b.key === 'action' ? PALETTE.blue : PALETTE.ink;
+        const color = b.key === 'jump' ? PALETTE.coral : b.key === 'action' ? PALETTE.blue : b.key === 'bag' ? 0x8a5a3c : PALETTE.ink;
         b.gfx.clear();
         b.gfx.fillStyle(color, down ? 0.95 : 0.55).fillCircle(b.zone.x, b.zone.y, b.radius);
         b.gfx.lineStyle(3, PALETTE.paper, down ? 1 : 0.6).strokeCircle(b.zone.x, b.zone.y, b.radius);
@@ -121,6 +167,27 @@ export class HudScene extends Phaser.Scene {
     this.bar.fillStyle(color).fillRect(20, 36, 214 * ratio, 10);
     this.bar.lineStyle(1, PALETTE.ink).strokeRect(20, 36, 214, 10);
     this.coolText.setText(`${Math.round(target)}`).setColor(target <= 30 ? CSS.coral : CSS.ink);
+
+    this.drawGlow(target);
+
+    // --- status: chase / hiding / respect ---
+    const now = this.time.now;
+    if (now < this.flashUntil) {
+      // showing a one-off message
+    } else if (this.chaseEndsAt > now) {
+      const staff = level.staff;
+      if (staff && level.playerHidden()) {
+        const left = Math.max(0, (BAG.staffHideMs - staff.hiddenMs) / 1000);
+        this.status.setText(`Hiding... ${left.toFixed(1)}s`).setBackgroundColor(CSS.blue).setVisible(true);
+      } else {
+        const left = Math.ceil((this.chaseEndsAt - now) / 1000);
+        this.status.setText(`STAFF IS AFTER YOU · get up on a shelf · ${left}s`).setBackgroundColor(CSS.coral).setVisible(true);
+      }
+    } else if (this.respectEndsAt > now) {
+      this.status.setText('Everyone is giving you room.').setBackgroundColor('#6F4A2E').setVisible(true);
+    } else {
+      this.status.setVisible(false);
+    }
 
     // --- clock + ingredients ---
     const s = Math.floor(level.elapsedMs / 1000);

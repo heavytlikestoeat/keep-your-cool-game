@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ACTION } from '../config/tuning';
+import { ACTION, BAG } from '../config/tuning';
 import { PALETTE, FONT } from '../config/palette';
 
 export type NpcState = 'walk' | 'waiting' | 'aside' | 'dizzy';
@@ -94,16 +94,15 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     });
   }
 
-  /** "Excuse me": free, but they take their time. */
+  /** "Excuse me": free, but they take their time. Works on one person at a time, even in a group. */
   requestPass(): void {
     if (!this.blocking) return;
-    if (this.group) return this.group.requestPass();
     this.state = 'waiting';
-    this.say('...', ACTION.excuseDelayMs);
+    this.say(this.group ? 'oh, sorry...' : '...', ACTION.excuseDelayMs);
     this.later(ACTION.excuseDelayMs, () => this.stepAside());
   }
 
-  /** Yell: flinch, then move — unless they can't hear you. Returns false if ignored. */
+  /** Yell: flinch, then move — unless they can't hear you. A group moves all at once. Returns false if ignored. */
   hearYell(): boolean {
     if (!this.blocking) return true;
     if (this.ignoresYell) {
@@ -121,16 +120,23 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     return true;
   }
 
-  /** Shove: instant, works on anyone. */
-  getShoved(fromX: number): void {
-    if (this.group) return this.group.getShoved(fromX);
+  /** Hit by the Ducci tote: knocked over, cartoon dizzy, out of the way for a while. */
+  getBagged(fromX: number): void {
     this.clearTimers();
     this.state = 'dizzy';
-    const push = this.x >= fromX ? 14 : -14;
-    this.scene.tweens.add({ targets: this, x: this.x + push, angle: push > 0 ? 12 : -12, duration: 140, yoyo: false });
-    this.say('@#!', 1000, PALETTE.coral);
+    const dir = this.x >= fromX ? 1 : -1;
+    this.scene.tweens.add({ targets: this, x: this.x + dir * 16, angle: dir * 82, duration: 180, ease: 'Quad.out' });
+    this.say(Phaser.Utils.Array.GetRandom(['OOF!', 'my CART!', 'whoa!', '@#!']), 1000, PALETTE.coral);
     this.fade(true);
-    this.later(ACTION.stepAsideMs, () => this.returnToLane());
+    this.later(BAG.knockedDownMs, () => this.returnToLane());
+  }
+
+  /** While Heavy T has everyone's respect, people jump out of his way. */
+  dodge(): void {
+    if (!this.blocking) return;
+    this.clearTimers();
+    this.say(Phaser.Utils.Array.GetRandom(['whoa whoa', 'all yours!', 'nope', 'sorry!']), 600);
+    this.stepAside();
   }
 
   stepAside(): void {
@@ -288,21 +294,10 @@ export class NpcGroup {
     }
   }
 
-  requestPass(): void {
-    if (!this.blocking) return;
-    this.members.forEach((m) => (m.state = 'waiting'));
-    this.members[2].say('...we\'re looking', ACTION.excuseDelayMs + 300);
-    this.scene.time.delayedCall(ACTION.excuseDelayMs + 300, () => this.members.forEach((m) => m.stepAside()));
-  }
-
   hearYell(): void {
     this.members.forEach((m) => (m.state = 'waiting'));
     this.members[2].say('rude!', ACTION.yellDelayMs);
     this.scene.time.delayedCall(ACTION.yellDelayMs, () => this.members.forEach((m) => m.stepAside()));
   }
 
-  getShoved(_fromX: number): void {
-    this.members.forEach((m) => m.stepAside());
-    this.members[2].say('@#!', 1000, PALETTE.coral);
-  }
 }

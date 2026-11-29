@@ -1,13 +1,13 @@
 import Phaser from 'phaser';
-import { ACTION, COOL, PLAYER } from '../config/tuning';
+import { ACTION, BAG, COOL, PLAYER } from '../config/tuning';
 import { PALETTE } from '../config/palette';
 import type { InputState } from '../systems/InputState';
 
-export type PlayerAction = 'excuse' | 'yell' | 'shove';
+export type PlayerAction = 'excuse' | 'yell' | 'bag';
 
 /**
  * Heavy T. Mario-style feel: acceleration, coyote time, jump buffering, variable jump height.
- * One action button escalates by how long you hold it: tap = excuse me, hold = yell, long hold = shove.
+ * Action button: tap = excuse me, hold = yell. Bag button: swing the Ducci tote.
  * Emits 'action' (PlayerAction) for the level to resolve against nearby people.
  */
 export class Player extends Phaser.Physics.Arcade.Sprite {
@@ -25,6 +25,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private landingUntil = 0;
   private oneShotUntil = 0;
   private snapping = false;
+  private bagReadyAt = 0;
+  /** Set by the level from the Cool meter: swaps in the frazzled sprite set. */
+  frazzled = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, 'heavyt');
@@ -114,9 +117,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private act(action: PlayerAction): void {
-    const ms = { excuse: 520, yell: 450, shove: 380 }[action];
-    this.playOneShot(`heavyt-${action}`, ms);
-    if (action === 'shove') this.body_.setVelocityX(this.facing * 170); // a little lunge sells the push
+    const ms = { excuse: 520, yell: 450, bag: 720 }[action];
+    const key = this.scene.anims.exists(`heavyt-${action}`) ? `heavyt-${action}` : 'heavyt-yell';
+    this.playOneShot(key, ms);
+    if (action === 'bag') this.body_.setVelocityX(this.facing * 120); // step into the swing
     this.emit('action', action);
   }
 
@@ -162,10 +166,21 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     else if (this.scene.time.now < this.landingUntil) key = 'heavyt-land';
     else if (Math.abs(body.velocity.x) > 20) key = 'heavyt-run';
     else key = 'heavyt-idle';
+    if (this.frazzled && (key === 'heavyt-run' || key === 'heavyt-idle')) {
+      const f = key.replace('heavyt-', 'heavyt-f-');
+      if (this.scene.anims.exists(f)) key = f;
+    }
     if (this.anims.currentAnim?.key !== key) this.play(key, true);
   }
 
   private updateAction(input: InputState, time: number): void {
+    // bag button: one swing per press, with a short cooldown
+    if (input.bagPressed && time >= this.bagReadyAt) {
+      this.bagReadyAt = time + BAG.cooldownMs;
+      this.act('bag');
+    }
+
+    // action button: tap = excuse me, hold = yell (fires as soon as the hold is long enough)
     const down = input.action;
     if (down && this.actionDownAt === null) {
       this.actionDownAt = time;
@@ -173,33 +188,29 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
     if (down && this.actionDownAt !== null) {
       const held = time - this.actionDownAt;
-      if (!this.actionFired && held >= ACTION.shoveHoldMs) {
+      if (!this.actionFired && held >= ACTION.yellHoldMs) {
         this.actionFired = true;
-        this.act('shove');
+        this.act('yell');
       }
       this.drawCharge(held);
     }
     if (!down && this.actionDownAt !== null) {
-      const held = time - this.actionDownAt;
-      if (!this.actionFired) {
-        this.act(held >= ACTION.yellHoldMs ? 'yell' : 'excuse');
-      }
+      if (!this.actionFired) this.act('excuse');
       this.actionDownAt = null;
       this.charge.clear();
     }
   }
 
-  /** A ring over Heavy T's head that fills: blue = excuse me, orange = yell, coral = shove. */
+  /** A ring over Heavy T's head that fills while you hold: blue = excuse me, then it pops orange = yell. */
   private drawCharge(held: number): void {
     const g = this.charge;
     g.clear();
-    if (this.actionFired) return;
-    const t = Math.min(held / ACTION.shoveHoldMs, 1);
-    const color = held >= ACTION.yellHoldMs ? (t >= 0.85 ? PALETTE.coral : PALETTE.warn) : PALETTE.blue;
+    if (this.actionFired || held < 80) return;
+    const t = Math.min(held / ACTION.yellHoldMs, 1);
     const cx = this.x;
     const cy = this.y - 70;
     g.lineStyle(3, PALETTE.ink, 0.35).strokeCircle(cx, cy, 6);
-    g.lineStyle(3, color, 1);
+    g.lineStyle(3, t >= 1 ? PALETTE.warn : PALETTE.blue, 1);
     g.beginPath();
     g.arc(cx, cy, 6, -Math.PI / 2, -Math.PI / 2 + t * Math.PI * 2);
     g.strokePath();

@@ -6,7 +6,7 @@ Design doc: *Heavy T Holiday Game — Design Doc* (Claude Docs).
 
 ## Status
 
-Greybox build. Level 1 (Bulk Run) is playable with placeholder art: Cool meter, excuse me / yell / shove, App Shopper, Wide Family, Cart Swervers, samples (good and gross), coffee, the $1.50 hot dog, ingredients, results with Heavy T tiers, snap and retry, touch controls.
+Greybox build. Level 1 (Bulk Run) is playable with placeholder art: Cool meter, excuse me / yell / bag swing, staff chase, frazzled Heavy T at low Cool, App Shopper, Wide Family, Cart Swervers, samples (good and gross), coffee, the $1.50 hot dog, ingredients, results with Heavy T tiers, snap and retry, touch controls.
 
 Not built yet: Level 1 mini-boss and boss, puzzles, Levels 2–5, leaderboard, real sprites, audio.
 
@@ -19,7 +19,9 @@ npm run build        # static build → dist/
 npm run build:single # one self-contained HTML file → dist-single/index.html
 ```
 
-Dev URL shortcuts: `?x=2400` starts Heavy T further into the level, `?debug` shows physics boxes.
+Dev URL shortcuts: `?x=2400` starts Heavy T further into the level, `?cool=25` starts with that much Cool, `?debug` shows physics boxes.
+
+Sprite sheet: PixelLab frames live in `art/heavy-t/frames/`; `python3 tools/build_heavy_t_sheet.py` packs them into `assets/sprites/heavy-t.png` + `.json`.
 
 ## Controls
 
@@ -27,9 +29,9 @@ Dev URL shortcuts: `?x=2400` starts Heavy T further into the level, `?debug` sho
 | --- | --- | --- |
 | Move | ◀ ▶ | Arrows or A/D |
 | Jump (hold for higher) | JUMP | Space, W or Up |
-| Excuse me (free, slow) | Tap EXCUSE ME | Tap X |
-| Yell (−10 Cool) | Hold 0.3 s | Hold X, or C |
-| Shove (−20 Cool) | Hold 1 s | Hold X 1 s |
+| Excuse me (free, slow, close range, up to 2 people) | Tap EXCUSE ME | Tap X |
+| Yell (−10 Cool, wide range, whole groups) | Hold EXCUSE ME | Hold X, or C |
+| Swing the bag (−20 Cool on a hit; knocks people over, everyone dodges you for 6 s, staff chase you until you hide on a shelf) | BAG | Z |
 
 ## Where things live
 

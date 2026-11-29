@@ -13,7 +13,7 @@ export const COOL = {
   bump: -5,
   pitfall: -10,
   yell: -10,
-  shove: -20,
+  bag: -20, // swinging the bag costs the most, and only when it connects
   excuseMe: 0,
   coffee: 10,
   goodSample: 10,
@@ -41,14 +41,49 @@ export const PLAYER = {
 };
 
 export const ACTION = {
-  yellHoldMs: 300, // hold the action button this long and release → yell
-  shoveHoldMs: 1000, // hold this long → shove fires immediately
-  excuseReach: 44, // px in front of Heavy T
+  yellHoldMs: 300, // hold the action button this long → yell fires
+  excuseReach: 60, // px in front of Heavy T: you have to be close
+  excuseMaxPeople: 2, // a polite ask moves at most two people (two of the Wide Family)
   excuseDelayMs: 900, // "excuse me" works, but people take their time
-  yellRadius: 96,
-  yellDelayMs: 450,
-  shoveReach: 44,
+  yellRadius: 150, // a yell carries: everyone this close, all five of the Wide Family
+  yellDelayMs: 350,
   stepAsideMs: 2600, // how long someone stays out of your way
+};
+
+/** Swinging the Ducci tote: big Cool cost, big reward, and the staff come for you. */
+export const BAG = {
+  reach: 64, // px in front of Heavy T
+  cooldownMs: 700,
+  knockedDownMs: 3200, // people you hit stay down this long
+  respectMs: 6000, // after a hit, everyone dodges out of your way for this long
+  respectDodgeRange: 56,
+  staffChaseMs: 15000, // the staff chase you this long unless you hide
+  staffSpeed: 132, // a bit slower than Heavy T's 150, so you can outrun them on open floor
+  staffHideMs: 2500, // stay up on a shelf this long and they give up
+  staffCatchCool: -15,
+};
+
+/** Heavy T's mood follows his Cool. */
+export const MOOD = {
+  politeAt: 80, // 80%+ : excuse me please, ahem, pardon
+  shortAt: 50, // 50-79%: move, outta the way, HEY
+  frazzledBelow: 50, // below this: frazzled sprite, salty language
+  glowBelow: 30, // slow red pulse around the screen
+  flashBelow: 10, // fast flashing
+};
+
+export const LINES = {
+  excuse: {
+    polite: ['Excuse me, please!', 'Ahem.', 'Pardon me!', 'Sorry, just squeezing by!'],
+    short: ['Excuse me.', 'Scuse me.', 'Coming through.'],
+    frazzled: ['EXCUSE me.', 'Seriously?', 'Can I just... get by?'],
+  },
+  yell: {
+    polite: ['Excuse me, everyone!', 'Coming through, please!'],
+    short: ['MOVE!', 'Outta the way!', 'HEY!'],
+    frazzled: ['GTFO!', 'OMG. MOVE.', 'Outta my way, pimply face!'],
+  },
+  bag: ['DUCCI COMING THROUGH!', 'Watch the bag!', 'Hold my latte!'],
 };
 
 export const SCORE = {

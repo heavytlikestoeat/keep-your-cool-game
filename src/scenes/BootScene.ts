@@ -22,6 +22,7 @@ export class BootScene extends Phaser.Scene {
     this.makePerson('npc-kid', 18, 32, PALETTE.family, PALETTE.npcDark);
     this.makePerson('family', 22, 44, PALETTE.family, PALETTE.npcDark);
     this.makeAppShopper();
+    this.makeStaff();
     this.makeCart();
     this.makePickups();
     this.makeDoor();
@@ -44,7 +45,9 @@ export class BootScene extends Phaser.Scene {
       land: { fps: 14, repeat: 0 },
       excuse: { fps: 8, repeat: 0 },
       yell: { fps: 10, repeat: 0 },
-      shove: { fps: 12, repeat: 0 },
+      bag: { fps: 14, repeat: 0 },
+      'f-idle': { fps: 6, repeat: -1 },
+      'f-run': { fps: 13, repeat: -1 },
       hurt: { fps: 10, repeat: 0 },
       snap: { fps: 7, repeat: 0 },
     };
@@ -82,6 +85,19 @@ export class BootScene extends Phaser.Scene {
     g.fillStyle(PALETTE.ink).fillRect(15, 13, 7, 10);
     g.fillStyle(0x9fe8ff).fillRect(16, 14, 5, 8);
     g.generateTexture('appshopper', 24, 46);
+    g.destroy();
+  }
+
+  /** Placeholder Costmore staff: mint polo, lemon name badge. */
+  private makeStaff(): void {
+    const g = this.gfx();
+    g.fillStyle(PALETTE.ink).fillRoundedRect(1, 18, 22, 28, 3);
+    g.fillStyle(0x5fd3a8).fillRoundedRect(2, 19, 20, 26, 3);
+    g.fillStyle(0xffd447).fillRect(13, 23, 6, 4);
+    g.fillStyle(PALETTE.ink).fillCircle(12, 10, 10);
+    g.fillStyle(0xc88a5e).fillCircle(12, 10, 9);
+    g.fillStyle(PALETTE.ink).fillRect(2, 1, 20, 5).fillRect(15, 9, 2, 2);
+    g.generateTexture('staff', 24, 46);
     g.destroy();
   }
 

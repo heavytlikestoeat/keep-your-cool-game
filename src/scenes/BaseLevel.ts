@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
-import { ACTION, COOL, SCORE, VIEW } from '../config/tuning';
+import { ACTION, BAG, COOL, LINES, MOOD, SCORE, VIEW } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
 import { InputState } from '../systems/InputState';
 import { Player, type PlayerAction } from '../entities/Player';
 import { Npc, NpcGroup } from '../entities/Npc';
+import { Staff, type ChaseResult } from '../entities/Staff';
 import { saveBest, tierFor } from '../systems/Progress';
 
 export interface LevelStartData {
@@ -60,7 +61,9 @@ export abstract class BaseLevel extends Phaser.Scene {
   private cleanSince = 0;
 
   init(data: LevelStartData): void {
-    this.startCool = data.startCool ?? COOL.start;
+    // dev shortcut: ?cool=25 starts the level at that Cool
+    const devCool = Number(new URLSearchParams(location.search).get('cool'));
+    this.startCool = data.startCool ?? (devCool > 0 ? devCool : COOL.start);
     this.attempt = data.attempt ?? 1;
     this.npcs = [];
     this.groups = [];
@@ -68,6 +71,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.ingredients = 0;
     this.totalIngredients = 0;
     this.finished = false;
+    this.respectUntil = 0;
+    this.staff = undefined;
   }
 
   protected abstract buildLevel(): void;
@@ -111,7 +116,17 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     if (!this.finished) this.elapsedMs += delta;
+    this.player.frazzled = this.cool.value < MOOD.frazzledBelow;
     this.player.update(this.input_, time);
+    if (this.staff && !this.staff.done) this.staff.tick(delta, this.player, this.playerHidden());
+    // respect: people jump out of your way
+    if (time < this.respectUntil) {
+      const p = this.player;
+      for (const npc of this.npcs) {
+        const dx = (npc.x - p.x) * p.facing;
+        if (npc.blocking && dx > -10 && dx < BAG.respectDodgeRange && Math.abs(npc.y - p.y) < 40) npc.dodge();
+      }
+    }
     for (const npc of this.npcs) npc.update(time, delta);
     for (const g of this.groups) g.update();
 
@@ -236,6 +251,7 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   private bumpInto(npc: Npc): void {
     if (this.finished || !npc.blocking) return;
+    if (this.time.now < this.respectUntil) return npc.dodge();
     if (this.player.hurt(npc.x)) {
       this.cool.apply(COOL.bump, 'bump');
       this.cleanSince = 0;
@@ -285,45 +301,107 @@ export abstract class BaseLevel extends Phaser.Scene {
     if (this.finished) return;
     const p = this.player;
     if (action === 'excuse') {
-      this.playerSays('Excuse me!');
-      const target = this.nearestInFront(ACTION.excuseReach);
-      target?.requestPass();
+      // polite: you have to be close, and it moves at most two people
+      this.playerSays(this.line('excuse'), this.cool.value >= MOOD.politeAt ? PALETTE.blue : PALETTE.ink);
+      this.inFront(ACTION.excuseReach)
+        .slice(0, ACTION.excuseMaxPeople)
+        .forEach((npc) => npc.requestPass());
     } else if (action === 'yell') {
-      this.playerSays('HEY! MOVE!', PALETTE.warn);
+      // a yell carries: everyone in range, whole groups at once
+      this.playerSays(this.line('yell'), this.cool.value < MOOD.frazzledBelow ? PALETTE.coral : PALETTE.warn);
       this.cool.apply(COOL.yell, 'yell');
       this.cameras.main.shake(100, 0.003);
+      this.yellRing();
       for (const npc of this.npcs) {
         if (Math.abs(npc.x - p.x) <= ACTION.yellRadius && Math.abs(npc.y - p.y) < 60) npc.hearYell();
       }
-    } else if (action === 'shove') {
-      const target = this.nearestInFront(ACTION.shoveReach);
-      if (!target) {
-        this.playerSays('(nobody to shove)', PALETTE.npcDark);
+    } else if (action === 'bag') {
+      const hits = this.inFront(BAG.reach);
+      this.bagArc();
+      if (!hits.length) {
+        this.playerSays('(swings at nothing)', PALETTE.npcDark);
         return;
       }
-      this.playerSays('MOVE!', PALETTE.coral);
-      this.cool.apply(COOL.shove, 'shove');
-      target.getShoved(p.x);
-      const poof = this.add.circle(target.x - p.facing * 6, target.y - 30, 6, 0xffffff, 0.9).setDepth(30).setStrokeStyle(1, PALETTE.ink);
-      this.tweens.add({ targets: poof, scale: 2.2, alpha: 0, duration: 260, onComplete: () => poof.destroy() });
+      this.playerSays(Phaser.Utils.Array.GetRandom(LINES.bag), PALETTE.coral);
+      this.cool.apply(COOL.bag, 'bag');
+      this.cameras.main.shake(140, 0.006);
+      hits.forEach((npc) => {
+        npc.getBagged(p.x);
+        const poof = this.add.circle(npc.x, npc.y - 30, 6, 0xffffff, 0.9).setDepth(30).setStrokeStyle(1, PALETTE.ink);
+        this.tweens.add({ targets: poof, scale: 2.2, alpha: 0, duration: 260, onComplete: () => poof.destroy() });
+      });
+      // reward: for a while, everyone gets out of your way
+      this.respectUntil = this.time.now + BAG.respectMs;
+      this.events.emit('respect', BAG.respectMs);
+      // risk: the staff saw that
+      this.startChase();
     }
   }
 
-  private nearestInFront(reach: number): Npc | undefined {
+  /** Mood-appropriate line for Heavy T, by how much Cool he has left. */
+  private line(kind: 'excuse' | 'yell'): string {
+    const c = this.cool.value;
+    const tier = c >= MOOD.politeAt ? 'polite' : c >= MOOD.shortAt ? 'short' : 'frazzled';
+    return Phaser.Utils.Array.GetRandom(LINES[kind][tier]);
+  }
+
+  /** Blocking people in front of Heavy T within `reach`, nearest first. */
+  private inFront(reach: number): Npc[] {
     const p = this.player;
-    let best: Npc | undefined;
-    let bestDist = Infinity;
-    for (const npc of this.npcs) {
-      if (!npc.blocking) continue;
-      const dx = (npc.x - p.x) * p.facing;
-      const dy = Math.abs(npc.y - p.y);
-      // in front of you (or overlapping), and at about your height
-      if (dx > -12 && dx <= reach + npc.width / 2 && dy < 40 && dx < bestDist) {
-        best = npc;
-        bestDist = dx;
-      }
-    }
-    return best;
+    return this.npcs
+      .filter((npc) => {
+        if (!npc.blocking) return false;
+        const dx = (npc.x - p.x) * p.facing;
+        return dx > -12 && dx <= reach + npc.width / 2 && Math.abs(npc.y - p.y) < 40;
+      })
+      .sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
+  }
+
+  /** Shows how far a yell carries. */
+  private yellRing(): void {
+    const r = this.add.circle(this.player.x, this.player.y - 30, 10).setStrokeStyle(2, PALETTE.warn, 0.8).setDepth(25);
+    this.tweens.add({ targets: r, radius: ACTION.yellRadius, alpha: 0, duration: 320, onComplete: () => r.destroy() });
+  }
+
+  /** The swing, drawn as a quick arc in front of Heavy T. */
+  private bagArc(): void {
+    const p = this.player;
+    const g = this.add.graphics().setDepth(25);
+    g.lineStyle(3, PALETTE.paper, 0.9);
+    g.beginPath();
+    const cx = p.x + p.facing * 10;
+    const a0 = p.facing > 0 ? -1.2 : Math.PI + 1.2;
+    const a1 = p.facing > 0 ? 0.9 : Math.PI - 0.9;
+    g.arc(cx, p.y - 30, BAG.reach * 0.7, Math.min(a0, a1), Math.max(a0, a1));
+    g.strokePath();
+    this.tweens.add({ targets: g, alpha: 0, duration: 260, onComplete: () => g.destroy() });
+  }
+
+  // ---------- the bag's risk: staff chase ----------
+
+  respectUntil = 0;
+  staff?: Staff;
+
+  private startChase(): void {
+    if (this.staff && !this.staff.done) return; // already after you
+    const cam = this.cameras.main;
+    const fromLeft = this.player.facing > 0; // they come from behind you
+    const x = fromLeft ? cam.worldView.left - 140 : cam.worldView.right + 140; // a head start: you hear them before they reach you
+    const staff = new Staff(this, Phaser.Math.Clamp(x, 10, this.worldWidth - 10), this.floorY);
+    this.staff = staff;
+    this.physics.add.overlap(this.player, staff, () => {
+      if (staff.done || this.finished || this.playerHidden()) return;
+      if (this.player.hurt(staff.x)) this.cool.apply(BAG.staffCatchCool, 'staff');
+      staff.caught();
+    });
+    staff.once('end', (result: ChaseResult) => this.events.emit('chase-end', result));
+    this.events.emit('chase-start', BAG.staffChaseMs);
+  }
+
+  /** Up on a shelf, where the staff can't reach. */
+  playerHidden(): boolean {
+    const body = this.player.body as Phaser.Physics.Arcade.Body;
+    return (body.blocked.down || body.touching.down) && this.player.y < this.floorY - 20;
   }
 
   private bubble?: Phaser.GameObjects.Text;
@@ -347,7 +425,7 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   private floatCoolChange(delta: number, reason: CoolReason): void {
     if (delta === 0) return;
-    const label = { bump: '', pitfall: '', yell: '', shove: '', coffee: 'coffee ', goodSample: 'tasty ', grossSample: 'gross ', hotDog: '$1.50 ', cleanSection: 'calm ' }[reason];
+    const label = { bump: '', pitfall: '', yell: '', bag: 'swing ', staff: 'caught ', coffee: 'coffee ', goodSample: 'tasty ', grossSample: 'gross ', hotDog: '$1.50 ', cleanSection: 'calm ' }[reason];
     const text = `${label}${delta > 0 ? '+' : ''}${delta} cool`;
     this.floatText(this.player.x, this.player.y - 84, text, delta > 0 ? '#2E7D32' : CSS.coral);
   }
