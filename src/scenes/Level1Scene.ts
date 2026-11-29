@@ -24,7 +24,7 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Bulk Run';
-  readonly worldWidth = 12900;
+  readonly worldWidth = 13040;
 
   constructor() {
     super('Level1');
@@ -34,7 +34,7 @@ export class Level1Scene extends BaseLevel {
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
-    this.buildCostmore(9500);
+    this.buildCostmore(9640);
   }
 
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
@@ -179,11 +179,11 @@ export class Level1Scene extends BaseLevel {
     this.add.rectangle(6252, F - 30, 16, 60, SP_GREEN).setDepth(1);
   }
 
-  // ---------- 3. Costmore parking lot (6260–10060) ----------
+  // ---------- 3. Costmore parking lot (6260–10200) ----------
   private buildCostmoreLot(): void {
     const F = this.floorY;
     const L = 6260;
-    const E = 10060;
+    const E = 10200;
     this.lotBackdrop(L, E);
     // ground, with potholes, each with room around it
     const holes = [L + 330, L + 1770, L + 3150];
@@ -219,13 +219,12 @@ export class Level1Scene extends BaseLevel {
 
     this.trafficLane(L + 2840, L + 3080);
 
-    // the gas station: the line, the absurd price, one car at a time pulling in across your path
+    // the gas station: walk past a row of cars filling up, noses toward you. Some pull away from
+    // the pumps (turn signal first) and drive off along your path.
     const gas = L + 3260;
-    this.sign(gas + 160, F - 150, 'COSTMORE GAS', 12, CSS.coral);
-    this.sign(gas + 160, F - 122, '$8.99 · members $8.98 · save 1¢ a gallon!', 8, CSS.ink, '#F2F0EAdd');
-    for (let x = gas; x < gas + 440; x += 64) this.add.image(x, F - 40, 'car').setOrigin(0.5, 1).setDepth(0.2).setAlpha(0.45).setScale(0.7);
-    this.sign(gas + 40, F - 66, 'line starts here →\n(it does not)', 7, CSS.ink);
-    this.gasPumps(gas, [gas + 180, gas + 360]);
+    this.sign(gas + 220, F - 150, 'COSTMORE GAS', 12, CSS.coral);
+    this.sign(gas + 220, F - 122, '$8.99 · members $8.98 · save 1¢ a gallon!', 8, CSS.ink, '#F2F0EAdd');
+    this.gasPumps(gas, ['leaver', 'car', 'car', 'leaver', 'car', 'empty', 'car', 'leaver']);
     this.addPickup('coupon', L + 3165, F - 56);
 
     // the Costmore front door

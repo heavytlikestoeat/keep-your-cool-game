@@ -606,33 +606,57 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   /** Backs out once, when you're coming up on it. */
   private backingCar(parked: Phaser.GameObjects.Image, tint: number): void {
+    this.pullOut(parked, 'rear', tint);
+  }
+
+  /** Blink a turn signal on one side of a car facing you (or away from you): the tell for which way it'll go. */
+  private turnSignal(car: Phaser.GameObjects.Image, dir: number, ms: number): void {
+    const half = (car.displayWidth / 2) * 0.86;
+    const blink = this.add.rectangle(car.x + dir * half, car.y - car.displayHeight * 0.55, 6, 5, 0xffb020).setDepth(car.depth + 0.1).setStrokeStyle(1, PALETTE.ink);
+    this.tweens.add({ targets: blink, alpha: 0, duration: 180, yoyo: true, repeat: Math.floor(ms / 360), onComplete: () => blink.destroy() });
+    this.time.delayedCall(ms, () => blink.active && blink.destroy());
+  }
+
+  /**
+   * A parked car pulling out, once, as you come up on it. Seen from behind (a parking row) its reverse
+   * lights blink and it backs into your lane; seen from the front (the gas pumps) it just pulls forward.
+   * Then its turn signal shows which way it'll go, and it turns and drives off that way, maybe at you.
+   */
+  private pullOut(parked: Phaser.GameObjects.Image, view: 'rear' | 'front', tint: number): void {
     const F = this.floorY;
     const x = parked.x;
-    const lights = [-1, 1].map((s) => this.add.rectangle(x + s * 17, F - 33, 7, 4, 0xffffff).setDepth(0.6).setVisible(false));
-    this.once(() => this.player.x < x && x - this.player.x < 190, () => {
-      // reverse lights blink: the tell
-      lights.forEach((l) => l.setVisible(true));
-      this.tweens.add({ targets: lights, alpha: 0.2, duration: 160, yoyo: true, repeat: 3 });
+    const key = view === 'rear' ? 'car-rear' : 'car-front';
+    const lights = view === 'rear' ? [-1, 1].map((sd) => this.add.rectangle(x + sd * 17, F - 33, 7, 4, 0xffffff).setDepth(0.6).setVisible(false)) : [];
+    this.once(() => this.player.x < x && x - this.player.x < 200, () => {
+      // the first tell: reverse lights (from behind) or a little engine shake (from the front)
+      if (lights.length) {
+        lights.forEach((l) => l.setVisible(true));
+        this.tweens.add({ targets: lights, alpha: 0.2, duration: 160, yoyo: true, repeat: 3 });
+      } else {
+        this.tweens.add({ targets: parked, x: x + 1, duration: 60, yoyo: true, repeat: 8 });
+      }
       this.time.delayedCall(1100, () => {
         lights.forEach((l) => l.destroy());
         parked.setVisible(false);
-        const car = this.movers.create(x, F - 18, 'car-rear') as Phaser.Physics.Arcade.Image;
+        const car = this.movers.create(x, F - 18, key) as Phaser.Physics.Arcade.Image;
         car.setOrigin(0.5, 1).setScale(0.8).setTint(tint).setDepth(6).setData('moving', true);
         const body = car.body as Phaser.Physics.Arcade.Body;
         body.setSize(54, 26).setOffset(1, 8);
+        const dir = Math.random() < 0.5 ? -1 : 1;
         this.tweens.chain({
           targets: car,
           tweens: [
-            // backs out into your lane
+            // into your lane
             { y: F, scale: 1, duration: 1000, ease: 'Sine.easeOut', onUpdate: () => body.reset(car.x, car.y), onComplete: () => car.setData('moving', false) },
-            { y: F, duration: 1400 },
-            // turns and drives off, away from you
+            // sits there, signaling which way it's about to turn
+            { y: F, duration: 1500, onStart: () => this.turnSignal(car, dir, 1500) },
+            // turns and drives off that way
             {
-              x: x + 460,
-              duration: 2600,
+              x: x + dir * 480,
+              duration: 2700,
               ease: 'Quad.easeIn',
               onStart: () => {
-                car.setTexture('car').setData('moving', true);
+                car.setTexture('car').setFlipX(dir < 0).setData('moving', true);
                 body.setSize(70, 22).setOffset(1, 6);
               },
               onUpdate: () => body.reset(car.x, car.y),
@@ -657,16 +681,17 @@ export abstract class BaseLevel extends Phaser.Scene {
     let busy = false;
     this.every(every[0], every[1], () => !busy && this.near(mid, 360), () => {
       busy = true;
-      const dir = this.player.x < mid ? -1 : 1; // turns toward you
+      const dir = Math.random() < 0.5 ? -1 : 1; // either way: the turn signal tells you
       const tint = Phaser.Utils.Array.GetRandom([0xffffff, 0xf2c8c8, 0xc8d8f2, 0xd8f2c8, 0xe0c070]);
       // coming down the aisle toward the camera, headlights first
-      const front = this.add.image(mid, F - 40, 'car-front').setOrigin(0.5, 1).setScale(0.3).setDepth(0.6).setTint(tint);
-      this.tweens.add({
+      const front = this.add.image(mid, F - 46, 'car-front').setOrigin(0.5, 1).setScale(0.15).setAlpha(0).setDepth(0.6).setTint(tint);
+      this.tweens.chain({
         targets: front,
-        y: F,
-        scale: 0.9,
-        duration: 1500,
-        ease: 'Sine.easeIn',
+        tweens: [
+          // fades in at the far end of the aisle, rolls toward you
+          { alpha: 1, scale: 0.4, y: F - 34, duration: 900, ease: 'Sine.easeOut' },
+          { y: F, scale: 0.95, duration: 1300, ease: 'Sine.easeIn', onStart: () => this.time.delayedCall(500, () => front.active && this.turnSignal(front, dir, 900)) },
+        ],
         onComplete: () => {
           front.destroy();
           // turns into your lane and drives across it
@@ -695,31 +720,22 @@ export abstract class BaseLevel extends Phaser.Scene {
    * The Costmore gas station: cars pull in to the pumps across your path, sit there (stand on them),
    * then pull out again.
    */
-  protected gasPumps(x1: number, pumps: number[]): void {
+  protected gasPumps(x1: number, spots: ('car' | 'leaver' | 'empty')[], spacing = 76): void {
     const F = this.floorY;
-    this.add.rectangle((x1 + pumps[pumps.length - 1] + 60) / 2, F - 130, pumps[pumps.length - 1] - x1 + 120, 10, PALETTE.coral).setDepth(0.4);
-    for (const px of pumps) this.add.image(px, F - 20, 'pump').setOrigin(0.5, 1).setDepth(0.5);
-    // one car at a time pulls in to a pump across your path, fills up, pulls out
-    let busy = false;
-    this.every(4500, 7000, () => !busy && this.near((x1 + pumps[pumps.length - 1]) / 2, 360), () => {
-      busy = true;
-      const px = Phaser.Utils.Array.GetRandom(pumps);
-      const car = this.movers.create(px + 300, F, 'car') as Phaser.Physics.Arcade.Image;
-      car.setOrigin(0.5, 1).setDepth(6).setFlipX(true).setData('moving', true).setTint(Phaser.Utils.Array.GetRandom([0xffffff, 0xe0c070, 0xb85a5a]));
-      const body = car.body as Phaser.Physics.Arcade.Body;
-      body.setSize(70, 22).setOffset(1, 6);
-      this.tweens.chain({
-        targets: car,
-        tweens: [
-          { x: px + 10, duration: 2200, ease: 'Quad.easeOut', onUpdate: () => body.reset(car.x, car.y), onComplete: () => car.setData('moving', false) },
-          { x: px + 10, duration: 3200 },
-          { x: px - 340, duration: 2600, ease: 'Quad.easeIn', onStart: () => car.setData('moving', true), onUpdate: () => body.reset(car.x, car.y) },
-        ],
-        onComplete: () => {
-          car.destroy();
-          busy = false;
-        },
-      });
+    const last = x1 + (spots.length - 1) * spacing;
+    // the canopy
+    this.add.rectangle((x1 + last) / 2, F - 130, last - x1 + 110, 10, PALETTE.coral).setDepth(0.4);
+    for (let i = 0; i <= spots.length; i++) this.add.rectangle(x1 - spacing / 2 + i * spacing, F - 78, 4, 104, 0xd0d4da).setDepth(0.35);
+    const tints = [0xffffff, 0xe0c070, 0xb85a5a, 0x6f8fb8, 0x8fb88f];
+    spots.forEach((kind, i) => {
+      const x = x1 + i * spacing;
+      // a pump between each pair of spots
+      this.add.image(x - spacing / 2, F - 22, 'pump').setOrigin(0.5, 1).setDepth(0.45).setScale(0.8);
+      if (kind === 'empty') return;
+      // cars filling up, nose toward you
+      const tint = Phaser.Utils.Array.GetRandom(tints);
+      const car = this.add.image(x, F - 18, 'car-front').setOrigin(0.5, 1).setScale(0.8).setDepth(0.5).setTint(tint);
+      if (kind === 'leaver') this.pullOut(car, 'front', tint);
     });
   }
 
