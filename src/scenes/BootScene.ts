@@ -365,6 +365,26 @@ export class BootScene extends Phaser.Scene {
       g.fillStyle(0xf2f0ea).fillRect(3, 4, 10, 8);
       g.fillStyle(ink).fillRect(15, 14, 1, 12);
     });
+    // the Red Hat Lady: you never see her face, the brim covers it
+    tex('redhat', 30, 50, (g) => {
+      g.fillStyle(ink).fillRoundedRect(4, 20, 22, 30, 3);
+      g.fillStyle(0xc9b79c).fillRoundedRect(5, 21, 20, 28, 3); // camel coat
+      g.fillStyle(0x8a7a62).fillRect(14, 22, 2, 26);
+      g.fillStyle(ink).fillCircle(15, 15, 8);
+      g.fillStyle(0xe8d2b8).fillCircle(15, 16, 7);
+      g.fillStyle(0xf2e6d0).fillRect(9, 18, 12, 6); // pearls / chin, no face
+      // the hat: wide brim low over the face
+      g.fillStyle(ink).fillEllipse(15, 13, 30, 9);
+      g.fillStyle(0xd7263d).fillEllipse(15, 13, 28, 7);
+      g.fillStyle(ink).fillRoundedRect(8, 2, 14, 11, 3);
+      g.fillStyle(0xd7263d).fillRoundedRect(9, 3, 12, 10, 3);
+      g.fillStyle(0xf2f0ea).fillRect(9, 9, 12, 2); // hat band
+    });
+    // a phone held up, filming
+    tex('phone', 6, 9, (g) => {
+      g.fillStyle(ink).fillRect(0, 0, 6, 9);
+      g.fillStyle(0x9fe8ff).fillRect(1, 1, 4, 6);
+    });
     // a pothole (sits over a gap in the ground)
     tex('pothole', 34, 6, (g) => {
       g.fillStyle(0x3b3f46).fillEllipse(17, 3, 34, 6);

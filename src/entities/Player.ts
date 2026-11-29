@@ -35,6 +35,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   tugging = false;
   /** Mid wet-floor spin and dip. */
   slipping = false;
+  /** The level is using C for something else right now (scanning at self-checkout). */
+  actionLocked = false;
   /** After a tug, a still-held action button shouldn't turn into an "excuse me". */
   private ignoreActionUntilUp = false;
   /** when he last did anything; standing still long enough triggers the bag-digging fidget */
@@ -337,6 +339,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     // action button: tap = excuse me, hold = yell (fires as soon as the hold is long enough)
     const down = input.action;
+    if (this.actionLocked) {
+      this.actionDownAt = null;
+      this.charge.clear();
+      return;
+    }
     // a tap so quick it started and ended between two frames still counts as an excuse me
     const tapped = input.actionPressed;
     if (tapped && !down && this.actionDownAt === null && !this.ignoreActionUntilUp) {

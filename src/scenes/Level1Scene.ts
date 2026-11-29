@@ -12,11 +12,11 @@ const SP_GREEN_CSS = '#2F7D4A';
  * Level 1: Bulk Run. Grocery shopping at Stole Paycheck, then across the lot to Costmore.
  *
  *   1. Stole Paycheck lot (0–900): the spot stealer (excuse me / yell tutorial), potholes (jump tutorial)
- *   2. Stole Paycheck (900–6260): produce, four aisles with end caps, the butcher counter round,
- *      self-checkout (the Red Hat Lady mini-boss lands here next)
- *   3. Costmore lot (6260–10060): the car-at-the-camera intro, two long parked rows (backers at the
+ *   2. Stole Paycheck (900–6520): produce, four aisles with end caps, the bag lesson, the butcher
+ *      counter round, self-checkout (the Red Hat Lady mini-boss)
+ *   3. Costmore lot (6520–10460): the car-at-the-camera intro, two long parked rows (backers at the
  *      ends, a space holder in the middle), aisles with one car at a time, potholes, the gas station
- *   4. Costmore (10200–17050): the membership checker (duckwalk tutorial), the TV wall and the Wide
+ *   4. Costmore (10460–17310): the membership checker (duckwalk tutorial), the TV wall and the Wide
  *      Family, aisles, sample round, aisles with bad-sample servers, freezer aisle, crowd train and the
  *      produce cooler, freezer aisle, crowd train and the dairy cooler, last sample round, registers
  *   5. The rotisserie chicken chase comes in a later build.
@@ -27,7 +27,7 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Bulk Run';
-  readonly worldWidth = 17060;
+  readonly worldWidth = 17320;
 
   constructor() {
     super('Level1');
@@ -36,11 +36,11 @@ export class Level1Scene extends BaseLevel {
   protected buildLevel(): void {
     // the parking lots: no store staff out here, and cars stay in the lot
     this.outdoor(0, 900);
-    this.outdoor(6260, 10200);
+    this.outdoor(6520, 10460);
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
-    this.buildCostmore(10200);
+    this.buildCostmore(10460);
   }
 
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
@@ -85,11 +85,11 @@ export class Level1Scene extends BaseLevel {
     this.sign(875, F - 112, 'organic-ish', 8, CSS.paper);
   }
 
-  // ---------- 2. Stole Paycheck (900–6260) ----------
+  // ---------- 2. Stole Paycheck (900–6520) ----------
   private buildStolePaycheck(): void {
     const F = this.floorY;
-    this.add.rectangle(3580, F - 80, 5360, 160, 0xeef0e6).setDepth(0);
-    this.ground(900, 6260, 0xa59f8f);
+    this.add.rectangle(3710, F - 80, 5620, 160, 0xeef0e6).setDepth(0);
+    this.ground(900, 6520, 0xa59f8f);
 
     // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
     this.checkpoint(950);
@@ -175,19 +175,17 @@ export class Level1Scene extends BaseLevel {
     this.addPickup('ingredient', 5590, 128);
     this.addPickup('coupon', 5770, F - 52);
 
-    // self-checkout: the Red Hat Lady mini-boss goes here (next pass). A cutscene before it = a checkpoint.
-    this.checkpoint(6030);
-    this.sign(6150, F - 112, 'SELF-CHECKOUT', 12, CSS.coral);
-    this.sign(6150, F - 90, '(the lady in the red hat is coming)', 7, CSS.ink);
-    for (const x of [6090, 6150, 6210]) this.add.image(x, F, 'kiosk').setOrigin(0.5, 1).setDepth(2);
-    this.add.rectangle(6252, F - 30, 16, 60, SP_GREEN).setDepth(1);
+    // self-checkout: the Red Hat Lady (mini-boss). Checkpoint right before her cutscene.
+    this.checkpoint(6040);
+    this.selfCheckout(6070, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles']);
+    this.add.rectangle(6512, F - 30, 16, 60, SP_GREEN).setDepth(1);
   }
 
-  // ---------- 3. Costmore parking lot (6260–10200) ----------
+  // ---------- 3. Costmore parking lot (6520–10460) ----------
   private buildCostmoreLot(): void {
     const F = this.floorY;
-    const L = 6260;
-    const E = 10200;
+    const L = 6520;
+    const E = 10460;
     this.lotBackdrop(L, E);
     // ground, with potholes, each with room around it
     const holes = [L + 380, L + 1770, L + 3150];
@@ -243,7 +241,7 @@ export class Level1Scene extends BaseLevel {
     return npc;
   }
 
-  // ---------- 4. Costmore (10200–17050) ----------
+  // ---------- 4. Costmore (10460–17310) ----------
   private buildCostmore(C: number): void {
     const F = this.floorY;
     const end = C + 6850;

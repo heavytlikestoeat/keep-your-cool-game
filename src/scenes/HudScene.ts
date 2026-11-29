@@ -88,10 +88,27 @@ export class HudScene extends Phaser.Scene {
     ev.on('round-start', onRound);
     const onCast = (name: string, line: string) => this.castCard(name, line);
     ev.on('cast-intro', onCast);
+    const onBossStart = (msg: string) => {
+      this.boss = { items: 0, total: 1, viral: 0, locked: false };
+      this.flashStatus(msg, CSS.coral);
+    };
+    const onBossUpdate = (b: { items: number; total: number; viral: number; locked: boolean }) => (this.boss = b);
+    const onBossEnd = (msg: string) => {
+      this.boss = undefined;
+      this.bossGfx.clear();
+      this.bossText.setVisible(false);
+      this.flashStatus(msg, CSS.blue);
+    };
+    ev.on('boss-start', onBossStart);
+    ev.on('boss-update', onBossUpdate);
+    ev.on('boss-end', onBossEnd);
     this.events.once('shutdown', () => {
       ev.off('corner-turn', onTurn);
       ev.off('round-start', onRound);
       ev.off('cast-intro', onCast);
+      ev.off('boss-start', onBossStart);
+      ev.off('boss-update', onBossUpdate);
+      ev.off('boss-end', onBossEnd);
       ev.off('chase-start', onChase);
       ev.off('chase-end', onChaseEnd);
       ev.off('respect', onRespect);
@@ -150,6 +167,30 @@ export class HudScene extends Phaser.Scene {
       ],
       onComplete: () => c.destroy(),
     });
+  }
+
+  private boss?: { items: number; total: number; viral: number; locked: boolean };
+  private bossGfx!: Phaser.GameObjects.Graphics;
+  private bossText!: Phaser.GameObjects.Text;
+
+  /** Self-checkout: items scanned, and the Viral meter. */
+  private drawBoss(): void {
+    if (!this.bossGfx) {
+      this.bossGfx = this.add.graphics();
+      this.bossText = this.add.text(VIEW.width / 2, VIEW.height - 64, '', { fontFamily: FONT, fontSize: '15px', fontStyle: 'bold', color: CSS.ink, resolution: 2 }).setOrigin(0.5).setVisible(false);
+    }
+    const b = this.boss;
+    const g = this.bossGfx;
+    g.clear();
+    if (!b) return;
+    const W = 300;
+    const x = VIEW.width / 2 - W / 2;
+    this.bossText.setVisible(true).setText(b.locked ? 'UNEXPECTED ITEM · wait for the attendant' : `ITEMS ${b.items}/${b.total}  ·  VIRAL`);
+    this.bossText.setColor(b.locked ? CSS.coral : CSS.ink);
+    const y = VIEW.height - 50;
+    g.fillStyle(PALETTE.ink, 0.6).fillRect(x - 3, y - 3, W + 6, 16);
+    g.fillStyle(0xd7263d).fillRect(x, y, W * b.viral, 10);
+    g.lineStyle(2, PALETTE.paper).strokeRect(x, y, W, 10);
   }
 
   private flashUntil = 0;
@@ -255,6 +296,7 @@ export class HudScene extends Phaser.Scene {
 
     this.drawGlow(target);
     this.drawMash();
+    this.drawBoss();
 
     // --- status: chase / hiding / respect ---
     const now = this.time.now;

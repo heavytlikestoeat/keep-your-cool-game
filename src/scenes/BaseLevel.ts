@@ -909,6 +909,233 @@ export abstract class BaseLevel extends Phaser.Scene {
     });
   }
 
+  // ---------- the Red Hat Lady: self-checkout ----------
+
+  /**
+   * Self-checkout, the Level 1 mini-boss. You never fight her. A short cutscene, then the screen
+   * locks: hold C at your kiosk to scan your items while she dashes around ranting (touching her costs
+   * Cool). Twice an "unexpected item" locks your kiosk until a clerk comes to override it. Dodges and
+   * scans bring out more phones; on the last item she goes viral and storms out.
+   */
+  protected selfCheckout(x1: number, items: string[]): void {
+    const F = this.floorY;
+    const W = VIEW.width / VIEW.zoom;
+    const x2 = x1 + W;
+    const kioskX = x1 + 196;
+    const total = items.length;
+    const lockAt = [Math.floor(total / 2), total - 1];
+    // the kiosks (yours glows), bystanders at the back who will pull out phones
+    for (const kx of [x1 + 70, x1 + 133, kioskX, x1 + 259, x1 + 322]) this.add.image(kx, F, 'kiosk').setOrigin(0.5, 1).setDepth(2);
+    const mine = this.add.rectangle(kioskX, F - 36, 14, 12, 0x9fe8ff).setDepth(2.1);
+    const marker = this.sign(kioskX, F - 72, '▼ YOUR KIOSK', 7, CSS.coral, '#F2F0EAdd').setDepth(8);
+    this.tweens.add({ targets: marker, y: marker.y - 3, duration: 500, yoyo: true, repeat: -1 });
+    const screen = this.add.text(kioskX, F - 54, '', { fontFamily: FONT, fontSize: '6px', fontStyle: 'bold', color: CSS.paper, backgroundColor: '#1A2238', padding: { x: 2, y: 1 }, resolution: 4, align: 'center' }).setOrigin(0.5, 1).setDepth(9).setVisible(false);
+    this.sign((x1 + x2) / 2, F - 126, 'SELF-CHECKOUT · 1 attendant for 40 machines', 9, CSS.coral);
+    const watchers = Array.from({ length: 8 }, (_, i) => {
+      const bx = x1 + 30 + i * 46;
+      const w = this.add.image(bx, F - 22, i % 2 ? 'family' : 'npc').setOrigin(0.5, 1).setScale(0.7).setAlpha(0.5).setDepth(0.4).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS));
+      const phone = this.add.image(bx + 6, F - 46, 'phone').setDepth(0.45).setVisible(false);
+      return { w, phone };
+    });
+    const lady = this.physics.add.image(x1 + 300, F, 'redhat').setOrigin(0.5, 1).setDepth(6);
+    const lb = lady.body as Phaser.Physics.Arcade.Body;
+    lb.setAllowGravity(false).setImmovable(true).setSize(22, 44).setOffset(4, 6);
+    const walls = [x1 - 4, x2 + 4].map((wx) => {
+      const r = this.add.rectangle(wx, F - 108, 8, 216, 0x000000, 0);
+      this.solids.add(r);
+      (r.body as Phaser.Physics.Arcade.StaticBody).enable = false;
+      return r;
+    });
+    const ring = this.add.graphics().setDepth(40);
+    const rants = [
+      'WHERE is the CASHIER',
+      'I do not WORK here!',
+      'This machine HATES me',
+      'Back in MY day someone BAGGED it',
+      'I am a LOYAL customer!',
+      'I want to speak to the MACHINE\'S manager',
+      'Unexpected item? YOU\'RE unexpected!',
+    ];
+
+    let phase: 'waiting' | 'intro' | 'fight' | 'done' = 'waiting';
+    let scanned = 0;
+    let scanMs = 0;
+    let gapUntil = 0;
+    let lockedKiosk = false;
+    let viral = 0;
+    let ladyNext = 0;
+    let ladyTarget = lady.x;
+    let ladyDashing = false;
+    let hitAt = 0;
+    let overHer = false;
+
+    const report = () => this.events.emit('boss-update', { items: scanned, total, viral, locked: lockedKiosk });
+    const addViral = (n: number) => {
+      viral = Math.min(1, viral + n);
+      const showing = Math.round(viral * watchers.length);
+      watchers.forEach((b, i) => b.phone.setVisible(i < showing));
+      report();
+    };
+    this.once(() => !!this.player, () => {
+      this.physics.add.overlap(this.player, lady, () => {
+        if (phase !== 'fight') return;
+        if (this.player.hurt(lady.x)) {
+          this.cool.apply(COOL.bump, 'bump');
+          this.cleanSince = 0;
+          hitAt = this.time.now;
+          this.ladySays(lady, Phaser.Utils.Array.GetRandom(['WATCH IT', 'EXCUSE YOU', 'Do you know who I AM?']));
+        }
+      });
+    });
+
+    // cutscene: walk in, the screen locks, she's at the machines losing it
+    this.once(() => this.player.x >= x1 + 30 && this.player.x < x2 - 60, () => {
+      phase = 'intro';
+      const p = this.player;
+      p.frozen = true;
+      p.setVelocity(0, 0);
+      const cam = this.cameras.main;
+      cam.stopFollow();
+      cam.pan((x1 + x2) / 2, cam.midPoint.y, 500, 'Sine.easeInOut');
+      walls.forEach((r) => ((r.body as Phaser.Physics.Arcade.StaticBody).enable = true));
+      this.ladySays(lady, 'WHY. IS IT. BEEPING.');
+      this.tweens.add({ targets: lady, x: lady.x + 3, duration: 60, yoyo: true, repeat: 6 });
+      this.time.delayedCall(1400, () => this.events.emit('cast-intro', 'The Lady in the Red Hat', 'Has never once been wrong. Ask her.'));
+      this.time.delayedCall(3200, () => {
+        this.ladySays(lady, 'YOU. Are you STAFF?');
+        p.frozen = false;
+        p.actionLocked = true;
+        phase = 'fight';
+        this.events.emit('boss-start', 'Scan your stuff. Hold C at your kiosk.');
+        report();
+      });
+    });
+
+    this.tickers.push((time, delta) => {
+      if (phase !== 'fight' || this.finished) return;
+      const p = this.player;
+      const progress = scanned / total;
+      // --- her: rant, dash somewhere (more and more often at you), rant again; faster as you scan ---
+      if (ladyDashing) {
+        const reached = (lb.velocity.x > 0 && lady.x >= ladyTarget) || (lb.velocity.x < 0 && lady.x <= ladyTarget) || lb.velocity.x === 0;
+        if (reached) {
+          lb.setVelocityX(0);
+          ladyDashing = false;
+          ladyNext = time + Phaser.Math.Between(500, 1200) * (1 - progress * 0.5);
+          if (Math.random() < 0.55) this.ladySays(lady, Phaser.Utils.Array.GetRandom(rants));
+        }
+      } else if (time > ladyNext) {
+        const atYou = Math.random() < 0.35 + progress * 0.4;
+        ladyTarget = atYou ? Phaser.Math.Clamp(p.x + Phaser.Math.Between(-20, 20), x1 + 20, x2 - 20) : Phaser.Math.Between(x1 + 24, x2 - 24);
+        if (Math.abs(ladyTarget - lady.x) > 8) {
+          lb.setVelocityX(Math.sign(ladyTarget - lady.x) * (85 + progress * 95));
+          lady.setFlipX(ladyTarget < lady.x);
+          ladyDashing = true;
+        }
+      }
+      // a clean dodge: jumping right over her
+      const above = Math.abs(p.x - lady.x) < 16 && p.y < lady.y - 44;
+      if (above && !overHer && time - hitAt > 800) addViral(0.1);
+      overHer = above;
+
+      // --- you: hold C at your kiosk to scan ---
+      const atKiosk = Math.abs(p.x - kioskX) < 22 && (p.body as Phaser.Physics.Arcade.Body).blocked.down;
+      ring.clear();
+      if (atKiosk && !lockedKiosk && this.input_.action && time > gapUntil) {
+        scanMs += delta;
+        const t = Math.min(1, scanMs / 1000);
+        ring.lineStyle(3, PALETTE.ink, 0.35).strokeCircle(kioskX, F - 66, 7);
+        ring.lineStyle(3, PALETTE.blue, 1).beginPath().arc(kioskX, F - 66, 7, -Math.PI / 2, -Math.PI / 2 + t * Math.PI * 2).strokePath();
+        if (scanMs >= 1000) {
+          scanMs = 0;
+          gapUntil = time + 250;
+          scanned++;
+          this.floatText(kioskX, F - 72, `*beep* ${items[scanned - 1]}`, CSS.blue);
+          addViral(0.06);
+          if (scanned >= total) return this.selfCheckoutDone(lady, lb, walls, ring, screen, () => (phase = 'done'));
+          if (lockAt.includes(scanned)) {
+            // unexpected item: the kiosk locks until the clerk comes over
+            lockedKiosk = true;
+            scanMs = 0;
+            screen.setText('UNEXPECTED ITEM\nIN BAGGING AREA').setVisible(true);
+            mine.setFillStyle(0xd7263d);
+            this.tweens.add({ targets: screen, alpha: 0.4, duration: 200, yoyo: true, repeat: 6 });
+            report();
+            const clerk = this.add.image(x1 - 20, F, 'staff').setOrigin(0.5, 1).setDepth(5);
+            this.tweens.chain({
+              targets: clerk,
+              tweens: [
+                { x: kioskX - 26, duration: 2200 },
+                { x: kioskX - 26, duration: 1800, onStart: () => this.floatText(kioskX - 26, F - 56, 'one sec...', CSS.ink) },
+                {
+                  x: x1 - 30,
+                  duration: 1800,
+                  onStart: () => {
+                    lockedKiosk = false;
+                    screen.setVisible(false);
+                    mine.setFillStyle(0x9fe8ff);
+                    this.floatText(kioskX, F - 72, 'override: OK', '#2E7D32');
+                    report();
+                  },
+                },
+              ],
+              onComplete: () => clerk.destroy(),
+            });
+          }
+        }
+      } else if (!atKiosk) {
+        scanMs = 0;
+      }
+    });
+  }
+
+  private ladySays(lady: Phaser.GameObjects.Image, text: string): void {
+    const b = this.add
+      .text(lady.x, lady.y - 54, text, { fontFamily: FONT, fontSize: '8px', fontStyle: 'bold', color: '#D7263D', backgroundColor: '#F2F0EA', padding: { x: 2, y: 1 }, resolution: 4 })
+      .setOrigin(0.5, 1)
+      .setDepth(55);
+    const follow = this.time.addEvent({ delay: 16, loop: true, callback: () => b.setPosition(lady.x, lady.y - 54) });
+    this.time.delayedCall(1300, () => {
+      follow.remove(false);
+      b.destroy();
+    });
+  }
+
+  /** Last item scanned: she goes viral and storms out; Heavy T takes his receipt and walks out. */
+  private selfCheckoutDone(
+    lady: Phaser.Physics.Arcade.Image,
+    lb: Phaser.Physics.Arcade.Body,
+    walls: Phaser.GameObjects.Rectangle[],
+    ring: Phaser.GameObjects.Graphics,
+    screen: Phaser.GameObjects.Text,
+    done: () => void,
+  ): void {
+    done();
+    ring.clear();
+    screen.setText('THANK YOU FOR SHOPPING\nAT STOLE PAYCHECK').setVisible(true).setAlpha(1);
+    lb.setVelocityX(0);
+    const p = this.player;
+    p.actionLocked = false;
+    p.frozen = true;
+    p.setVelocity(0, 0);
+    this.events.emit('boss-update', { items: 1, total: 1, viral: 1, locked: false });
+    // the phones all go up at once
+    for (let i = 0; i < 5; i++) this.time.delayedCall(i * 180, () => this.cameras.main.flash(80, 255, 255, 255));
+    this.ladySays(lady, 'Stop FILMING me!');
+    this.time.delayedCall(1200, () => {
+      this.ladySays(lady, 'I will be leaving a REVIEW');
+      lady.setFlipX(false);
+      this.tweens.add({ targets: lady, x: lady.x + 420, duration: 1400, ease: 'Quad.easeIn', onComplete: () => lady.destroy() });
+    });
+    this.time.delayedCall(2700, () => {
+      this.events.emit('boss-end', 'She went viral. 2.3M views.');
+      walls.forEach((r) => ((r.body as Phaser.Physics.Arcade.StaticBody).enable = false));
+      this.playerSays('Receipt: $212.40. Worth it.', PALETTE.blue);
+      this.cameras.main.startFollow(p, true, 0.12, 0.12, 0, 0);
+      p.frozen = false;
+    });
+  }
+
   // ---------- Costmore ----------
 
   /**
