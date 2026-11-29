@@ -65,7 +65,6 @@ export const LADY = {
   blindMinMs: 1500,
   /** after that she holds onto it; stomps just bounce you off */
   guardMs: 4500,
-  stompViral: 0.12,
 };
 
 export const BAG = {

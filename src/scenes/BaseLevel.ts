@@ -915,8 +915,9 @@ export abstract class BaseLevel extends Phaser.Scene {
   /**
    * Self-checkout, the Level 1 mini-boss. You never fight her. A short cutscene, then the screen
    * locks: hold C at your kiosk to scan your items while she dashes around ranting (touching her costs
-   * Cool). Twice an "unexpected item" locks your kiosk until a clerk comes to override it. Dodges and
-   * scans bring out more phones; on the last item she goes viral and storms out.
+   * Cool). Twice an "unexpected item" locks your kiosk until a clerk comes to override it. Each item
+   * scanned fills one segment of the Viral meter (her health bar) and brings out more phones; on the
+   * last item she goes viral and storms out. Landing on her hat blinds her for a moment.
    */
   protected selfCheckout(x1: number, items: string[]): void {
     const F = this.floorY;
@@ -968,8 +969,6 @@ export abstract class BaseLevel extends Phaser.Scene {
     let ladyNext = 0;
     let ladyTarget = lady.x;
     let ladyDashing = false;
-    let hitAt = 0;
-    let overHer = false;
     // the tell: she stops, stomps and points before every dash
     let windupUntil = 0;
     let windupTarget = 0;
@@ -987,7 +986,6 @@ export abstract class BaseLevel extends Phaser.Scene {
     const stomp = () => {
       const p = this.player;
       p.bounce(-300);
-      hitAt = this.time.now;
       if (this.time.now < guardUntil || blind()) {
         // she's holding her hat down now: you just bounce off
         retort(['Not AGAIN.', 'I am HOLDING it, thank you.', 'Touch the hat. I DARE you.']);
@@ -1005,7 +1003,6 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.floatText(lady.x, lady.y - 50, '?!', CSS.coral);
       retortAt = 0;
       retort(['WHO turned off the LIGHTS?', 'I CAN\'T SEE. I can\'t see!', 'Is this a ROBBERY?']);
-      addViral(LADY.stompViral);
       this.time.delayedCall(blindMs, () => {
         if (phase !== 'fight') return;
         retortAt = 0;
@@ -1015,8 +1012,9 @@ export abstract class BaseLevel extends Phaser.Scene {
     };
 
     const report = () => this.events.emit('boss-update', { items: scanned, total, viral, locked: lockedKiosk });
-    const addViral = (n: number) => {
-      viral = Math.min(1, viral + n);
+    // the viral meter is her health bar: it fills one even step per item you scan
+    const updateViral = () => {
+      viral = scanned / total;
       const showing = Math.round(viral * watchers.length);
       watchers.forEach((b, i) => b.phone.setVisible(i < showing));
       report();
@@ -1031,7 +1029,6 @@ export abstract class BaseLevel extends Phaser.Scene {
         if (this.player.hurt(lady.x)) {
           this.cool.apply(COOL.bump, 'bump');
           this.cleanSince = 0;
-          hitAt = this.time.now;
           this.ladySays(lady, Phaser.Utils.Array.GetRandom(['WATCH IT', 'EXCUSE YOU', 'Do you know who I AM?']));
         }
       });
@@ -1112,10 +1109,6 @@ export abstract class BaseLevel extends Phaser.Scene {
           retort(['YOU.', 'YOU. Yes, YOU.', 'HEY.']);
         }
       }
-      // a clean dodge: jumping right over her
-      const above = Math.abs(p.x - lady.x) < 16 && p.y < lady.y - 44;
-      if (above && !overHer && time - hitAt > 800) addViral(0.1);
-      overHer = above;
 
       // --- you: hold C at your kiosk to scan ---
       const atKiosk = Math.abs(p.x - kioskX) < 22 && (p.body as Phaser.Physics.Arcade.Body).blocked.down;
@@ -1135,7 +1128,7 @@ export abstract class BaseLevel extends Phaser.Scene {
           gapUntil = time + 250;
           scanned++;
           this.floatText(kioskX, F - 72, `*beep* ${items[scanned - 1]}`, CSS.blue);
-          addViral(0.06);
+          updateViral();
           if (scanned >= total) return this.selfCheckoutDone(lady, lb, walls, ring, screen, () => (phase = 'done'));
           if (lockAt.includes(scanned)) {
             // unexpected item: the kiosk locks until the clerk comes over

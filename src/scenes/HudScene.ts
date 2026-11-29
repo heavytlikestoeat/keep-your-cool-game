@@ -194,11 +194,14 @@ export class HudScene extends Phaser.Scene {
     if (!b) return;
     const W = 300;
     const x = VIEW.width / 2 - W / 2;
-    this.bossText.setVisible(true).setText(b.locked ? 'UNEXPECTED ITEM · wait for the attendant' : `ITEMS ${b.items}/${b.total}  ·  VIRAL`);
+    this.bossText.setVisible(true).setText(b.locked ? 'UNEXPECTED ITEM · wait for the attendant' : `GOING VIRAL  ·  ${b.items}/${b.total} scanned`);
     this.bossText.setColor(b.locked ? CSS.coral : CSS.ink);
     const y = VIEW.height - 50;
     g.fillStyle(PALETTE.ink, 0.6).fillRect(x - 3, y - 3, W + 6, 16);
     g.fillStyle(0xd7263d).fillRect(x, y, W * b.viral, 10);
+    // one segment per item, like a boss health bar
+    g.lineStyle(1, PALETTE.paper, 0.8);
+    for (let i = 1; i < b.total; i++) g.lineBetween(x + (W * i) / b.total, y, x + (W * i) / b.total, y + 10);
     g.lineStyle(2, PALETTE.paper).strokeRect(x, y, W, 10);
   }
 
