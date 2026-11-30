@@ -6,7 +6,7 @@ Design doc: *Heavy T Holiday Game — Design Doc* (Claude Docs).
 
 ## Status
 
-Greybox build. Level 1 (Bulk Run) is playable with placeholder art: Cool meter, excuse me / yell / bag swing, duckwalk, staff chase and tug-of-war, frazzled Heavy T at low Cool, App Shopper, Wide Family, Cart Swervers, samples (good and gross), coffee, the $1.50 hot dog, ingredients, results with Heavy T tiers, snap and retry, touch controls.
+Greybox build. Level 1 (Grocery Shopping) is playable with placeholder art: Cool meter, excuse me / yell / bag swing, duckwalk, staff chase and tug-of-war, frazzled Heavy T at low Cool, App Shopper, Wide Family, Cart Swervers, samples (good and gross), coffee, the $1.50 hot dog, ingredients, results with Heavy T tiers, snap and retry, touch controls.
 
 Not built yet: Level 1 mini-boss and boss, puzzles, Levels 2–5, leaderboard, real sprites, audio.
 

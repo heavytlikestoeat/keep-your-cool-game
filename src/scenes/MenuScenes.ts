@@ -41,8 +41,8 @@ export class TitleScene extends Phaser.Scene {
     label(this, W / 2, 150, 'a Heavy T Likes to Eat game', 18, CSS.paper, 'italic');
     label(this, W / 2, 196, 'Get ready for the holidays without losing it.', 18, CSS.paper, 'normal');
     this.add.sprite(W / 2, 264, 'heavyt').setScale(1.6).play('heavyt-idle');
-    button(this, W / 2 - 110, 340, 'Level 1: Bulk Run', () => this.start());
-    button(this, W / 2 + 110, 340, 'Jump to…', () => this.scene.start('Jump'), PALETTE.blue);
+    button(this, W / 2 - 120, 340, 'Level 1: Grocery Shopping', () => this.start());
+    button(this, W / 2 + 170, 340, 'Jump to…', () => this.scene.start('Jump'), PALETTE.blue);
     label(this, W / 2, 400, 'greybox build · Heavy T sprite v2 · tuning in progress', 12, '#C9D1E8', 'normal');
     this.input.keyboard?.once('keydown-SPACE', () => this.start());
     this.input.keyboard?.once('keydown-ENTER', () => this.start());

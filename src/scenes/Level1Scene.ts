@@ -9,7 +9,7 @@ const SP_GREEN = 0x2f7d4a;
 const SP_GREEN_CSS = '#2F7D4A';
 
 /**
- * Level 1: Bulk Run. Grocery shopping at Stole Paycheck, then across the lot to Costmore.
+ * Level 1: Grocery Shopping. Stole Paycheck, Stole Paycheck, then across the lot to Costmore.
  *
  *   1. Stole Paycheck lot (0–900): the spot stealer (excuse me / yell tutorial), potholes (jump tutorial)
  *   2. Stole Paycheck (900–6520): produce, four aisles with end caps, the bag lesson, the butcher
@@ -27,7 +27,7 @@ const SP_GREEN_CSS = '#2F7D4A';
  * Higher shelves (y 110 and up) must be chained from a y 140 shelf.
  */
 export class Level1Scene extends BaseLevel {
-  readonly levelName = 'Level 1: Bulk Run';
+  readonly levelName = 'Level 1: Grocery Shopping';
   readonly worldWidth = 22340;
 
   constructor() {
