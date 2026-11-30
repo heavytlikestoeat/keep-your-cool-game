@@ -1641,20 +1641,20 @@ export abstract class BaseLevel extends Phaser.Scene {
     let runStart = 0;
     const chasers: ChickenChaser[] = [];
     // the crowd: shoppers and carts packed at the left edge of the screen
-    // the mob: chasers in muddied colors, running in place; the ones who break out come at you in full color
+    // the mob: everyone who wants that chicken, running flat out
     const crowd = Array.from({ length: 12 }, (_, i) => {
       if (!this.textures.exists('chasers-muted')) {
         const key = i % 3 === 2 ? 'parent-cart' : i % 2 ? 'family' : 'npc';
         return this.add.sprite(0, F, key).setOrigin(0.5, 1).setDepth(12).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setVisible(false);
       }
       // a couple of them are charging with carts
-      if ((i === 5 || i === 10) && this.anims.exists('cartrunner-m')) {
-        return this.add.sprite(0, F, 'cartrunner-muted').setOrigin(0.5, 1).setDepth(12).setVisible(false).setData('cart', true)
-          .play({ key: 'cartrunner-m', startFrame: i % 8 });
+      if ((i === 5 || i === 10) && this.anims.exists('cartrunner')) {
+        return this.add.sprite(0, F, 'cartrunner').setOrigin(0.5, 1).setDepth(12).setVisible(false).setData('cart', true)
+          .play({ key: 'cartrunner', startFrame: i % 8 });
       }
       const who = chasersMeta.rows[i % chasersMeta.rows.length];
-      return this.add.sprite(0, F, 'chasers-muted').setOrigin(0.5, 1).setDepth(12).setVisible(false)
-        .play({ key: `chasers-m-${who}-run`, startFrame: i % 8, frameRate: 12 + (i % 3) });
+      return this.add.sprite(0, F, 'chasers').setOrigin(0.5, 1).setDepth(12).setVisible(false).setData('who', who)
+        .play({ key: `chasers-${who}-run`, startFrame: i % 8, frameRate: 12 + (i % 3) });
     });
     const placeCrowd = (time: number) => {
       // a packed wall of shoppers and carts, its front at the catch line
@@ -1703,6 +1703,41 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.playerSays('NOT THE CHICKEN', PALETTE.coral);
       if (this.tug) this.tug = undefined;
       this.cool.apply(-this.cool.value, 'crowd');
+    };
+
+    // after the chase: the mob breaks up into people milling around the registers, griping
+    let milling = false;
+    const startMilling = () => {
+      milling = true;
+      crowd.forEach((c, i) => {
+        c.setDepth(6 + i * 0.01);
+        if (c.getData('cart')) {
+          // she just stands at her cart, done, a step back from the others
+          c.anims.stop();
+          c.setFrame(0).setDepth(5.5);
+          this.tweens.add({ targets: c, x: c.x - 30, duration: 600, ease: 'Sine.out' });
+          return;
+        }
+        const who = c.getData('who') as string;
+        // the pileup loosens into a crowd standing around the registers
+        const front = edgeX + CHASE.catchMargin;
+        const home = front - 105 + ((i * 7) % 12) * 14 + Phaser.Math.Between(-5, 5);
+        const gripe = () => {
+          if (!c.active) return;
+          c.setFlipX(this.player.x < c.x);
+          c.play(`chasers-${who}-look`);
+          this.time.delayedCall(Phaser.Math.Between(900, 2400), wander);
+        };
+        const wander = () => {
+          if (!c.active) return;
+          const to = Phaser.Math.Clamp(c.x + Phaser.Math.Between(-22, 22), home - 26, home + 26);
+          c.setFlipX(to < c.x);
+          c.play({ key: `chasers-${who}-run`, frameRate: 6 });
+          this.tweens.add({ targets: c, x: to, y: F, duration: Math.abs(to - c.x) * 45 + 200, ease: 'Sine.inOut', onComplete: gripe });
+        };
+        c.setFlipX(home < c.x).play({ key: `chasers-${who}-run`, frameRate: 9 });
+        this.tweens.add({ targets: c, x: home, y: F, duration: 500 + Math.abs(home - c.x) * 8, ease: 'Sine.out', onComplete: () => this.time.delayedCall(i * 90, gripe) });
+      });
     };
 
     const finishRun = () => {
@@ -1795,8 +1830,12 @@ export abstract class BaseLevel extends Phaser.Scene {
         const cam = this.cameras.main;
         // the crowd surges on, slowing, until it piles up among the registers (in view at the receipt check)
         const stopAt = x2 + CHASE.crowdStopPastRegisters - CHASE.catchMargin;
-        edgeX = Math.min(stopAt, edgeX + (speed() * Math.max(0.2, (stopAt - edgeX) / 120) * delta) / 1000);
-        placeCrowd(time * 1.6);
+        if (!milling) {
+          edgeX = Math.min(stopAt, edgeX + (speed() * Math.max(0.2, (stopAt - edgeX) / 120) * delta) / 1000);
+          placeCrowd(time * 1.6);
+          // they've hit the registers: the chase is over, now they just stand around and gripe
+          if (stopAt - edgeX < 24) startMilling();
+        }
         // the camera eases from the crowd's pace onto Heavy T, then follows him
         const target = Phaser.Math.Clamp(p.x, cam.midPoint.x, p.x + 60);
         const mid = Phaser.Math.Linear(cam.midPoint.x, target, Math.min(1, delta / 260));
