@@ -317,6 +317,24 @@ export class BootScene extends Phaser.Scene {
       g.fillStyle(0xf2c230).fillTriangle(6, 2, 2, 15, 10, 15);
       g.fillStyle(ink).fillRect(5, 7, 2, 4).fillRect(5, 12, 2, 1);
     });
+    // chase props you can knock over: a mop bucket and a bucket of flowers
+    tex('mop-bucket', 20, 34, (g) => {
+      g.fillStyle(0x8a6a3a).fillRect(9, 0, 2, 22); // the mop handle
+      g.fillStyle(0xe9e5da).fillRect(6, 18, 8, 5); // mop head
+      g.fillStyle(ink).fillRoundedRect(1, 20, 18, 14, 2);
+      g.fillStyle(0xf2c230).fillRoundedRect(2, 21, 16, 12, 2);
+      g.fillStyle(ink).fillRect(2, 25, 16, 1);
+      g.fillStyle(ink).fillCircle(5, 33, 1).fillCircle(15, 33, 1);
+    });
+    tex('flowers', 22, 34, (g) => {
+      g.fillStyle(0x2f7d4a).fillRect(6, 8, 1, 14).fillRect(11, 4, 1, 18).fillRect(15, 7, 1, 15);
+      g.fillStyle(0xec5840).fillCircle(6, 7, 3).fillCircle(15, 6, 3);
+      g.fillStyle(0xf2c230).fillCircle(11, 4, 3).fillCircle(4, 13, 2);
+      g.fillStyle(0xe0b8c8).fillCircle(17, 12, 2).fillCircle(9, 11, 2);
+      g.fillStyle(ink).fillRect(3, 20, 16, 14);
+      g.fillStyle(0x9aa3b5).fillRect(4, 21, 14, 12);
+      g.fillStyle(0xf2f0ea).fillRect(6, 24, 10, 4);
+    });
     // mystery box: a "Manager's Special" carton with a big question mark; land on it to open
     tex('mystery-box', 22, 22, (g) => {
       g.fillStyle(ink).fillRect(0, 0, 22, 22);

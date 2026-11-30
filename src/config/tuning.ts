@@ -83,7 +83,9 @@ export const LADY = {
 export const CHASE = {
   /** how fast the crowd (the left edge of the screen) moves, from the start of the run to the end */
   speedStart: 95,
-  speedEnd: 125,
+  speedEnd: 142,
+  /** >1 = the crowd saves its speed-up for the end */
+  speedCurve: 1.8,
   /** how far ahead of the crowd Heavy T starts, and how long the crowd takes to get up to speed */
   startLead: 160,
   rampInMs: 1500,
@@ -91,7 +93,7 @@ export const CHASE = {
   catchMargin: 26,
   /** chasers run a bit faster than the crowd, but never as fast as Heavy T: you can always pull away */
   chaserBoost: 25,
-  chaserMaxSpeed: 132,
+  chaserMaxSpeed: 140,
   chaserJump: -330,
   /** mashes to yank the chicken back (fewer than the bag: the crowd is already closing in) */
   escapeMashes: 8,
@@ -105,7 +107,13 @@ export const CHASE = {
   maxChasersLate: 2,
   lateAt: 0.4,
   /** share of chasers who come at you from up ahead instead of from behind */
-  fromAheadShare: 0.25,
+  fromAheadShare: 0,
+  /** knock over a prop (C or X when you're next to it): the crowd slows to this for this long, and
+   * any chaser who runs into it goes down for a moment */
+  propReach: 40,
+  propCrowdSpeed: 0.35,
+  propSlowMs: 2500,
+  propTripMs: 1600,
 };
 
 export const BAG = {

@@ -118,6 +118,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.slipZone = undefined;
     this.nextVogueAt = 0;
     this.bossReact = undefined;
+    this.chaseProps = [];
   }
 
   protected abstract buildLevel(): void;
@@ -1251,6 +1252,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     let edgeX = 0;
     let nextSpawn = 0;
     let runStart = 0;
+    let slowUntil = 0;
     const chasers: ChickenChaser[] = [];
     // the crowd: shoppers and carts packed at the left edge of the screen
     const crowd = Array.from({ length: 12 }, (_, i) => {
@@ -1274,7 +1276,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     };
 
     const progress = () => Phaser.Math.Clamp((edgeX + viewW / 2 - x1) / (x2 - x1), 0, 1);
-    const speed = () => Phaser.Math.Linear(CHASE.speedStart, CHASE.speedEnd, progress());
+    const speed = () => Phaser.Math.Linear(CHASE.speedStart, CHASE.speedEnd, Math.pow(progress(), CHASE.speedCurve));
     const chaserSpeed = () => Math.min(speed() + CHASE.chaserBoost, CHASE.chaserMaxSpeed);
 
     const spawn = () => {
@@ -1289,6 +1291,18 @@ export abstract class BaseLevel extends Phaser.Scene {
         if (this.player.invulnerable) return;
         this.startTug(c, true);
       });
+    };
+
+    const knockOver = (prop: Phaser.GameObjects.Image) => {
+      prop.setData('down', true);
+      const dir = prop.x >= this.player.x ? 1 : -1;
+      this.tweens.add({ targets: prop, angle: dir * -90, y: prop.y + 2, duration: 220, ease: 'Quad.easeIn' });
+      this.add.ellipse(prop.x - 10, F - 1, 34, 4, prop.getData('spill') as number, 0.8).setDepth(3);
+      this.cameras.main.shake(120, 0.004);
+      this.floatText(prop.x, F - 50, Phaser.Utils.Array.GetRandom(['CLEANUP ON AISLE 9', 'oops', '*crash*']), CSS.coral);
+      (prop.getData('hint') as Phaser.GameObjects.Text).destroy();
+      slowUntil = this.time.now + CHASE.propSlowMs;
+      this.floatText(edgeX + 40, F - 70, Phaser.Utils.Array.GetRandom(['WATCH YOUR STEP', 'is that WATER', 'single file!']), CSS.ink);
     };
 
     const caught = () => {
@@ -1359,6 +1373,12 @@ export abstract class BaseLevel extends Phaser.Scene {
         }
         nextSpawn = this.time.now + 1500;
         this.bossReact = (a) => {
+          // next to a prop: C or X knocks it over
+          const prop = this.chaseProps.find((pr) => !pr.getData('down') && Math.abs(pr.x - p.x) < CHASE.propReach);
+          if (prop) {
+            knockOver(prop);
+            return true;
+          }
           if (a !== 'bag') return false;
           // the bag clears a chaser out of your way (the usual cost, no staff: they're busy)
           const hit = chasers.find((c) => !c.done && !c.tugging && Math.abs(c.x - p.x) < BAG.reach && Math.sign(c.x - p.x) === p.facing);
@@ -1382,7 +1402,8 @@ export abstract class BaseLevel extends Phaser.Scene {
       // the crowd gets going over the first second or so
       const warm = Math.min(1, (time - runStart) / CHASE.rampInMs);
       const grabbed = this.tug ? CHASE.tugCrowdSpeed : 1;
-      edgeX += (speed() * warm * grabbed * delta) / 1000;
+      const cleanup = time < slowUntil ? CHASE.propCrowdSpeed : 1;
+      edgeX += (speed() * warm * Math.min(grabbed, cleanup) * delta) / 1000;
       const cam = this.cameras.main;
       cam.centerOn(edgeX + viewW / 2, cam.midPoint.y);
       placeCrowd(time);
@@ -1392,9 +1413,20 @@ export abstract class BaseLevel extends Phaser.Scene {
         p.x = right;
         if ((p.body as Phaser.Physics.Arcade.Body).velocity.x > 0) p.setVelocityX(0);
       }
+      // props: a hint when you're close; a knocked-over one trips whoever runs into it
+      for (const pr of this.chaseProps) {
+        const hint = pr.getData('hint') as Phaser.GameObjects.Text;
+        if (!pr.getData('down')) hint.setVisible(Math.abs(pr.x - p.x) < CHASE.propReach + 30);
+      }
       // the chasers: keep pace, get swallowed by the crowd if they fall behind
       for (const c of chasers) {
         if (!c.active) continue;
+        for (const pr of this.chaseProps) {
+          if (pr.getData('down') && !c.getData('tripped-' + pr.x) && Math.abs(c.x - pr.x) < 14 && c.y > F - 12) {
+            c.setData('tripped-' + pr.x, true);
+            c.trip(CHASE.propTripMs);
+          }
+        }
         if (!c.getData('ahead')) c.speed = chaserSpeed();
         c.chase(p);
         // fell back into the crowd (after they've had a moment to break out of it)
@@ -1409,6 +1441,23 @@ export abstract class BaseLevel extends Phaser.Scene {
       if (p.x < edgeX + CHASE.catchMargin) return caught();
       if (p.x >= x2) finishRun();
     });
+  }
+
+  /** Things along the chicken chase you can knock over (C or X when you're next to it). */
+  private chaseProps: Phaser.GameObjects.Image[] = [];
+
+  /** A mop bucket or a bucket of flowers in the chicken chase. Knock it over to slow the crowd and trip chasers. */
+  protected chaseProp(x: number, kind: 'mop-bucket' | 'flowers'): void {
+    const F = this.floorY;
+    const img = this.add.image(x, F, kind).setOrigin(0.5, 1).setDepth(5);
+    const hint = this.add
+      .text(x, F - 40, 'C / X', { fontFamily: FONT, fontSize: '7px', fontStyle: 'bold', color: CSS.paper, backgroundColor: CSS.coral, padding: { x: 2, y: 1 }, resolution: 4 })
+      .setOrigin(0.5, 1)
+      .setDepth(40)
+      .setVisible(false);
+    this.tweens.add({ targets: hint, y: hint.y - 3, duration: 300, yoyo: true, repeat: -1 });
+    img.setData('hint', hint).setData('spill', kind === 'mop-bucket' ? 0x9fe8ff : 0xec5840);
+    this.chaseProps.push(img);
   }
 
   /** The receipt check at the Costmore door: hold it up, she draws a line on it, out you go. */
@@ -2080,11 +2129,10 @@ export abstract class BaseLevel extends Phaser.Scene {
   private doAction(action: PlayerAction): void {
     if (this.finished) return;
     const p = this.player;
-    if (action === 'bag' && this.bossReact?.('bag')) {
-      this.bagArc();
+    if (this.bossReact?.(action)) {
+      if (action === 'bag') this.bagArc();
       return;
     }
-    if (action !== 'bag') this.bossReact?.(action);
     if (action === 'excuse') {
       // polite: you have to be close, and it moves at most two people
       this.playerSays(this.line('excuse'), this.cool.value >= MOOD.politeAt ? PALETTE.blue : PALETTE.ink);

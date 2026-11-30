@@ -23,8 +23,38 @@ export class ChickenChaser extends Staff {
     };
   }
 
+  /** until when they're down after tripping over something you knocked over */
+  downUntil = 0;
+
+  /** Tripped over a mop bucket or the flowers: down for a moment, stars, then back up. Nobody's hurt. */
+  trip(ms: number): void {
+    if (this.done || this.tugging) return;
+    this.downUntil = this.time() + ms;
+    (this.body as Phaser.Physics.Arcade.Body).setVelocityX(0);
+    this.say(Phaser.Utils.Array.GetRandom(['WHOA', 'who put THAT there', 'my KNEE— I mean I\'m fine']), 1100);
+    this.scene.tweens.add({ targets: this, angle: this.flipX ? 80 : -80, duration: 200, yoyo: true, hold: ms - 400 });
+    for (let i = 0; i < 3; i++) {
+      const star = this.scene.add.star(this.x, this.y - 30, 5, 2, 4, 0xf2c230).setDepth(30).setStrokeStyle(1, 0x1f2340);
+      this.scene.tweens.addCounter({
+        from: 0,
+        to: Math.PI * 4,
+        duration: ms,
+        onUpdate: (tw) => {
+          const a = (tw.getValue() ?? 0) + (i * Math.PI * 2) / 3;
+          star.setPosition(this.x + Math.cos(a) * 10, this.y - 20 + Math.sin(a) * 3);
+        },
+        onComplete: () => star.destroy(),
+      });
+    }
+  }
+
   /** Call every frame. Runs at the target, jumping whatever's in the way. */
   chase(target: Phaser.GameObjects.Sprite): void {
+    if (this.time() < this.downUntil) {
+      (this.body as Phaser.Physics.Arcade.Body).setVelocityX(0);
+      this.bubble?.setPosition(this.x, this.y - 50);
+      return;
+    }
     if (this.done || this.tugging) {
       this.bubble?.setPosition(this.x, this.y - 50);
       return;
