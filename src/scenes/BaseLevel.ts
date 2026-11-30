@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ACTION, BAG, CHASE, CHECKPOINT, CHILL, COOL, LADY, LINES, MOOD, PLAYER, SCORE, TUG, VIEW } from '../config/tuning';
+import { ACTION, BAG, CHASE, CHECKPOINT, CHILL, COOL, COUNTER, LADY, LINES, MOOD, PLAYER, SCORE, TUG, VIEW } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
 import type { TutorialCard } from './OverlayScenes';
@@ -586,9 +586,32 @@ export abstract class BaseLevel extends Phaser.Scene {
     // back layer: a long counter across the screen, the worker pacing behind it
     this.add.rectangle(mid, F - 86, W - 24, 10, opts.tint ?? 0xb5473a).setDepth(0.2);
     this.add.rectangle(mid, F - 70, W - 24, 24, 0xf2f0ea).setDepth(0.2).setStrokeStyle(1, PALETTE.ink);
-    this.sign(mid, F - 124, opts.title, 12, CSS.coral);
-    const worker = this.add.image(mid, F - 82, opts.worker).setOrigin(0.5, 1).setDepth(0.1).setScale(0.8);
-    this.tweens.add({ targets: worker, x: { from: x1 + 40, to: x2 - 40 }, duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // a drawn worker (the butcher) is big: his legs hide behind the counter and the sign sits above his hat
+    const sheet = `${opts.worker}-sp`;
+    const drawn = this.textures.exists(sheet) && this.anims.exists(`${opts.worker}-idle`);
+    this.sign(mid, F - (drawn ? 158 : 124), opts.title, 12, CSS.coral);
+    const worker = drawn
+      ? this.add.sprite(mid, F - 74, sheet, 0).setOrigin(0.5, 1).setDepth(0.1).play(`${opts.worker}-idle`)
+      : this.add.image(mid, F - 82, opts.worker).setOrigin(0.5, 1).setDepth(0.1).setScale(0.8);
+    const pace = this.tweens.add({ targets: worker, x: { from: x1 + 40, to: x2 - 40 }, duration: drawn ? COUNTER.paceMs : 2600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    // he stops pacing to throw or laugh, then waddles on
+    const act = (anim: string, onDone?: () => void) => {
+      if (!(worker instanceof Phaser.GameObjects.Sprite)) return onDone?.();
+      pace.pause();
+      worker.play(anim);
+      worker.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+        worker.play(`${opts.worker}-idle`);
+        pace.resume();
+        onDone?.();
+      });
+    };
+    if (drawn) {
+      const laugh = () => {
+        if (worker instanceof Phaser.GameObjects.Sprite && worker.anims.currentAnim?.key === `${opts.worker}-idle`) act(`${opts.worker}-laugh`);
+      };
+      this.events.on('meat-caught', laugh);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('meat-caught', laugh));
+    }
     // middle layer: the crowd, with people who step out
     const crowdKeys = ['npc', 'family', 'npc-kid'];
     for (let x = x1 + 8; x < x2 - 8; x += Phaser.Math.Between(11, 17)) {
@@ -631,10 +654,28 @@ export abstract class BaseLevel extends Phaser.Scene {
       const waiting = goods.filter((g) => g.getData('waiting'));
       const m = Phaser.Utils.Array.GetRandom(waiting);
       m.setData('waiting', false);
-      const sx = worker.x;
-      const sy = F - 96;
+      // a drawn worker winds up first and lets go at the top of the throw
+      if (drawn) {
+        act(`${opts.worker}-throw`);
+        this.time.delayedCall(RELEASE_MS, () => launch(m));
+      } else launch(m);
+      thrown++;
+      if (thrown >= goods.length) {
+        // everything's out: a few seconds to grab what's on the floor, then the screen opens up again
+        this.time.delayedCall(3500 + (drawn ? RELEASE_MS : 0), () => {
+          locked = false;
+          walls.forEach((r) => (r.body as Phaser.Physics.Arcade.StaticBody).enable = false);
+          this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
+          this.events.emit('round-end');
+        });
+      }
+    });
+    const RELEASE_MS = COUNTER.releaseMs;
+    const launch = (m: Phaser.Physics.Arcade.Image) => {
+      const sx = worker.x + (drawn ? 14 : 0);
+      const sy = F - (drawn ? 128 : 96);
       const landX = Phaser.Math.Between(x1 + 30, x2 - 30);
-      this.floatText(sx, F - 116, m.getData('call') as string, CSS.coral);
+      this.floatText(sx, F - (drawn ? 140 : 116), m.getData('call') as string, CSS.coral);
       m.enableBody(true, sx, sy, true, true).setScale(0.55).setDepth(0.6);
       // over the crowd and down into the play area, growing as it comes forward
       this.tweens.addCounter({
@@ -666,17 +707,7 @@ export abstract class BaseLevel extends Phaser.Scene {
           });
         },
       });
-      thrown++;
-      if (thrown >= goods.length) {
-        // everything's out: a few seconds to grab what's on the floor, then the screen opens up again
-        this.time.delayedCall(3500, () => {
-          locked = false;
-          walls.forEach((r) => (r.body as Phaser.Physics.Arcade.StaticBody).enable = false);
-          this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
-          this.events.emit('round-end');
-        });
-      }
-    });
+    };
   }
 
   /** A crowd: background shoppers you walk past, plus a few who step out into your lane and back. */
@@ -2202,6 +2233,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         break;
       case 'meat':
         this.addPoints(SCORE.meat, 'nice catch');
+        this.events.emit('meat-caught');
         break;
       case 'grossSample':
         this.cool.apply(COOL.grossSample, 'grossSample');

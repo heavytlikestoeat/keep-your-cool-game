@@ -138,6 +138,12 @@ export const BAG = {
 };
 
 /** Checkpoints: the store-directory "You are here" signs, plus the end of every cutscene. */
+/** Counter rounds (the butcher): how he paces and when the meat leaves his hand. */
+export const COUNTER = {
+  paceMs: 3400, // one walk across the counter, drawn butcher
+  releaseMs: 300, // from the start of his wind-up to the meat leaving his hand
+};
+
 export const CHECKPOINT = {
   // you restart with the Cool you had when you reached the checkpoint, but never less than this,
   // so a checkpoint reached on fumes doesn't become a loop you can't get out of
