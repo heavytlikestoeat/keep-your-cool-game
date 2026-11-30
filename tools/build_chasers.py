@@ -42,7 +42,7 @@ def recolor(im, skin, tone, hue_shift, keep_hues=(), hair=None, hair_band=None, 
                 continue
             if hue_shift:
                 h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
-                if s > sat_min and v > 0.15 and not any(lo <= h <= hi for lo, hi in keep_hues):
+                if s > sat_min and v > 0.32 and not any(lo <= h <= hi for lo, hi in keep_hues):
                     nr, ng, nb = colorsys.hsv_to_rgb((h + hue_shift) % 1, s, v)
                     px[x, y] = (int(nr * 255), int(ng * 255), int(nb * 255), a)
     return im

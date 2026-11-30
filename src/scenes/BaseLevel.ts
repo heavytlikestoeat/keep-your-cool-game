@@ -1715,13 +1715,12 @@ export abstract class BaseLevel extends Phaser.Scene {
           // she just stands at her cart, done, a step back from the others
           c.anims.stop();
           c.setFrame(0).setDepth(5.5);
-          this.tweens.add({ targets: c, x: c.x - 30, duration: 600, ease: 'Sine.out' });
+          this.tweens.add({ targets: c, x: x2 - 60 - i * 4, duration: 400 + Math.abs(x2 - 60 - c.x) * 9, ease: 'Sine.out' });
           return;
         }
         const who = c.getData('who') as string;
-        // the pileup loosens into a crowd standing around the registers
-        const front = edgeX + CHASE.catchMargin;
-        const home = front - 105 + ((i * 7) % 12) * 14 + Phaser.Math.Between(-5, 5);
+        // the pileup loosens into a crowd: they walk up to the registers (no longer chasing) and stand around
+        const home = x2 - 20 + ((i * 7) % 12) * 12 + Phaser.Math.Between(-5, 5);
         const gripe = () => {
           if (!c.active) return;
           c.setFlipX(this.player.x < c.x);
@@ -1735,8 +1734,8 @@ export abstract class BaseLevel extends Phaser.Scene {
           c.play({ key: `chasers-${who}-run`, frameRate: 6 });
           this.tweens.add({ targets: c, x: to, y: F, duration: Math.abs(to - c.x) * 45 + 200, ease: 'Sine.inOut', onComplete: gripe });
         };
-        c.setFlipX(home < c.x).play({ key: `chasers-${who}-run`, frameRate: 9 });
-        this.tweens.add({ targets: c, x: home, y: F, duration: 500 + Math.abs(home - c.x) * 8, ease: 'Sine.out', onComplete: () => this.time.delayedCall(i * 90, gripe) });
+        c.setFlipX(home < c.x).play({ key: `chasers-${who}-run`, frameRate: 8 });
+        this.tweens.add({ targets: c, x: home, y: F, duration: 400 + Math.abs(home - c.x) * 9, ease: 'Sine.out', onComplete: () => this.time.delayedCall(i * 90, gripe) });
       });
     };
 
@@ -1752,6 +1751,7 @@ export abstract class BaseLevel extends Phaser.Scene {
           c.absorb();
         }
       });
+      startMilling();
       this.events.emit('banner', 'Made it. One (1) chicken.', true);
       this.playerSays('Receipt: one (1) chicken. $4.99.', PALETTE.blue);
     };
@@ -1856,6 +1856,14 @@ export abstract class BaseLevel extends Phaser.Scene {
       const warm = Math.min(1, (time - runStart) / CHASE.rampInMs);
       const grabbed = this.tug ? CHASE.tugCrowdSpeed : 1;
       edgeX += (speed() * warm * grabbed * delta) / 1000;
+      // shoppers caught in the mob's path get bowled over (cartoon flop, they get up once it's passed)
+      const front = edgeX + CHASE.catchMargin;
+      for (const n of this.npcs) {
+        if (!n.active || n.getData('trampled') || n.x < x1 || n.x > front) continue;
+        n.setData('trampled', true);
+        n.getBagged(front - 20);
+        n.say(Phaser.Utils.Array.GetRandom(['OW', 'I was SHOPPING', 'RUDE', 'my CART', 'for a CHICKEN?!']), 900);
+      }
       const cam = this.cameras.main;
       cam.centerOn(edgeX + viewW / 2, cam.midPoint.y);
       placeCrowd(time);
