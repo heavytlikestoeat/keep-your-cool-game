@@ -92,8 +92,8 @@ export class BootScene extends Phaser.Scene {
       const [t0, t1] = stockersMeta.tags.toss;
       this.anims.create({ key: `stockers-sp-${who}-toss`, frames: this.anims.generateFrameNumbers('stockers-sp', { start: at(t0), end: at(t1) }), frameRate: 14 });
       const f0 = stockersMeta.tags.fumble[0];
-      // just the wobble; the game drops its own box
-      this.anims.create({ key: `stockers-sp-${who}-fumble`, frames: [0, 1, 2, 1, 0].map((i) => ({ key: 'stockers-sp', frame: at(f0 + i) })), frameRate: 10 });
+      // seen from behind: wobble, the box slips (the game drops its own box), an empty-handed beat, grab the next one
+      this.anims.create({ key: `stockers-sp-${who}-fumble`, frames: [0, 1, 2, 3, 3, 3, 3, 3, 0].map((i) => ({ key: 'stockers-sp', frame: at(f0 + i) })), frameRate: 10 });
     });
     {
       const t = ladyMeta.tags as Record<string, number[]>;

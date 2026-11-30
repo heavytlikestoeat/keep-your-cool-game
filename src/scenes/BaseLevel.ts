@@ -444,9 +444,9 @@ export abstract class BaseLevel extends Phaser.Scene {
     g.fillStyle(0x8a8f99).fillRect(x - 9, top - 2, 18, 3);
     let fumble: (() => void) | undefined;
     if (this.crewHere(x)) {
-      // one of the crew, up on tiptoes pushing a box onto the top shelf
+      // one of the crew, back to us, up on tiptoes pushing a box onto the shelf behind the ladder
       const row = this.nextCrew();
-      const st = this.add.sprite(x - 4, top - 2, 'stockers-sp', row * STOCKERS.columns + STOCKERS.tags.fumble[0]).setOrigin(0.5, 1).setDepth(4);
+      const st = this.add.sprite(x, top - 2, 'stockers-sp', row * STOCKERS.columns + STOCKERS.tags.fumble[0]).setOrigin(0.5, 1).setDepth(4);
       fumble = () => st.play(`stockers-sp-${STOCKERS.rows[row]}-fumble`);
     } else this.add.image(x, top - 2, 'stocker').setOrigin(0.5, 1).setDepth(4);
     if (low) this.clearance(x, 30, top - 46, top + 1);
@@ -457,7 +457,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       if (!fumble) return drop();
       // a wobble, then it slips
       fumble();
-      this.time.delayedCall(260, drop);
+      this.time.delayedCall(280, drop);
     });
   }
 
