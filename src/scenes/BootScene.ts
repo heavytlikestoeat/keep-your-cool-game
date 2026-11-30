@@ -34,6 +34,8 @@ import cybertruck from '../../assets/sprites/cybertruck.png';
 import chasersSheet from '../../assets/sprites/chasers.png';
 import chasersMuted from '../../assets/sprites/chasers-muted.png';
 import chasersMeta from '../../assets/sprites/chasers.json';
+import cartRunner from '../../assets/sprites/cartrunner.png';
+import cartRunnerMuted from '../../assets/sprites/cartrunner-muted.png';
 import butcherSheet from '../../assets/sprites/butcher.png';
 import butcherMeta from '../../assets/sprites/butcher.json';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
@@ -82,6 +84,9 @@ export class BootScene extends Phaser.Scene {
     // chicken chasers: three people in skin-tone/outfit variants (rows), staff-style moves; muted for the mob
     this.load.spritesheet('chasers', chasersSheet, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('chasers-muted', chasersMuted, { frameWidth: 64, frameHeight: 64 });
+    // a shopper charging with a cart, in the chicken-chase mob
+    this.load.spritesheet('cartrunner', cartRunner, { frameWidth: 96, frameHeight: 64 });
+    this.load.spritesheet('cartrunner-muted', cartRunnerMuted, { frameWidth: 96, frameHeight: 64 });
     this.load.spritesheet('butcher-sp', butcherSheet, { frameWidth: butcherMeta.frameWidth, frameHeight: butcherMeta.frameHeight });
     this.load.spritesheet('lady', ladySheet, { frameWidth: ladyMeta.frameWidth, frameHeight: ladyMeta.frameHeight });
     if (directoryUrl) this.load.image('directory', directoryUrl);
@@ -169,6 +174,8 @@ export class BootScene extends Phaser.Scene {
         this.anims.create({ key: `chasers-m-${who}-run`, frames: this.anims.generateFrameNumbers('chasers-muted', { start: at(t.run[0]), end: at(t.run[1]) }), frameRate: 13, repeat: -1 });
       });
     }
+    this.anims.create({ key: 'cartrunner', frames: this.anims.generateFrameNumbers('cartrunner'), frameRate: 12, repeat: -1 });
+    this.anims.create({ key: 'cartrunner-m', frames: this.anims.generateFrameNumbers('cartrunner-muted'), frameRate: 12, repeat: -1 });
     {
       // the Stole Paycheck butcher: a jolly waddle, a wind-up and lob, a belly laugh
       const t = butcherMeta.tags as Record<string, number[]>;

@@ -1647,17 +1647,21 @@ export abstract class BaseLevel extends Phaser.Scene {
         const key = i % 3 === 2 ? 'parent-cart' : i % 2 ? 'family' : 'npc';
         return this.add.sprite(0, F, key).setOrigin(0.5, 1).setDepth(12).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setVisible(false);
       }
+      // a couple of them are charging with carts
+      if ((i === 5 || i === 10) && this.anims.exists('cartrunner-m')) {
+        return this.add.sprite(0, F, 'cartrunner-muted').setOrigin(0.5, 1).setDepth(12).setVisible(false).setData('cart', true)
+          .play({ key: 'cartrunner-m', startFrame: i % 8 });
+      }
       const who = chasersMeta.rows[i % chasersMeta.rows.length];
       return this.add.sprite(0, F, 'chasers-muted').setOrigin(0.5, 1).setDepth(12).setVisible(false)
         .play({ key: `chasers-m-${who}-run`, startFrame: i % 8, frameRate: 12 + (i % 3) });
     });
-    const crowdShade = this.add.rectangle(0, F - 80, 60, 160, 0x1a2238, 0.18).setOrigin(1, 0.5).setDepth(11.9).setVisible(false);
     const placeCrowd = (time: number) => {
-      crowdShade.setPosition(edgeX + CHASE.catchMargin, F - 80).setVisible(phase === 'run' || phase === 'intro');
       // a packed wall of shoppers and carts, its front at the catch line
       crowd.forEach((c, i) => {
         const bob = Math.abs(Math.sin(time / 110 + i * 1.7)) * 3;
-        const x = edgeX + CHASE.catchMargin - 6 - (i % 4) * 11 - Math.floor(i / 4) * 4;
+        // a cart's nose sits at the front of the mob, not past it
+        const x = edgeX + CHASE.catchMargin - 6 - (i % 4) * 11 - Math.floor(i / 4) * 4 - (c.getData('cart') ? 40 : 0);
         c.setVisible(true).setPosition(x, F - bob).setFlipX(false).setDepth(12 - (i % 4) * 0.01);
       });
     };
@@ -1705,7 +1709,6 @@ export abstract class BaseLevel extends Phaser.Scene {
       // the crowd keeps surging up to the registers; the camera eases over to follow you
       phase = 'outro';
       outroAt = this.time.now;
-      this.tweens.add({ targets: crowdShade, alpha: 0, duration: 800 });
       this.bossReact = undefined;
       held.destroy();
       chasers.forEach((c) => {
