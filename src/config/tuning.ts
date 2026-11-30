@@ -119,7 +119,7 @@ export const CHASE = {
   crowdStopPastRegisters: 110,
   /** the mob swells into the screen: this share of the screen width per second, steady all run, up to the max */
   crowdGrowPerSec: 0.01,
-  crowdGrowMax: 0.35,
+  crowdGrowMax: 0.33,
   /** from `leapFrom` on, this share of chasers launch out of the crowd in a flying leap (lands ~130 px out).
    *  Nobody leaps over a prop you've knocked over: if one's lying in reach, they run out and trip on it. */
   leapFrom: 0.55,
