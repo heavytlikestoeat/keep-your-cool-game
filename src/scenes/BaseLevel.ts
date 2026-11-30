@@ -2857,13 +2857,15 @@ export abstract class BaseLevel extends Phaser.Scene {
         // he grabs the scarf and hauls on it; the scarf stretches between them
         if (this.textures.exists('scarf-pull')) {
           backup.anims.stop();
-          backup.setTexture('scarf-pull', this.staffSheet() === 'staff-cm' ? 1 : 0).setFlipX(!towardRight);
+          const cm = this.staffSheet() === 'staff-cm';
+          backup.setTexture('scarf-pull', cm ? 1 : 0).setFlipX(!towardRight);
           const scarf = this.add.graphics().setDepth(backup.depth + 0.1);
           const draw = () => {
             if (!scarf.active) return;
             const p = this.player;
             const hx = backup.x + (towardRight ? 30 : -30);
-            scarf.clear().lineStyle(3, 0xe0703a).lineBetween(p.x - dir * 2, p.y - 40, hx, backup.y - 38);
+            // (the Costmore supervisor holds it a little lower)
+            scarf.clear().lineStyle(3, 0xe0703a).lineBetween(p.x - dir * 2, p.y - 40, hx, backup.y - (cm ? 33 : 38));
           };
           this.events.on('postupdate', draw);
           this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('postupdate', draw));

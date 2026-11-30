@@ -121,11 +121,15 @@ export class BootScene extends Phaser.Scene {
         ['a', 'b', 'c', 'd'].forEach((who, row) => {
           for (const [move, [a, b]] of Object.entries(tags[who])) {
             const [rate, repeat] = rates[move];
-            // a, b and c's first run frames are them turning to the side; loop only the stride (d's is a clean cycle)
-            const from = move === 'run' && who !== 'd' ? 3 : 0;
+            const cm = sheet === 'staff-cm';
+            // Stole Paycheck: a, b and c's first run frames are them turning to the side; loop only the stride
+            // (d's is a clean cycle, and so is all of the Costmore crew's)
+            const from = move === 'run' && !cm && who !== 'd' ? 3 : 0;
+            // the Costmore crew's grab ends in a full-length dive: hold the reach-and-lunge, not the dive
+            const to = cm && move === 'grab' ? a + (who === 'c' ? 3 : 1) : b; // (the supervisor's reach comes a beat later: she's holding a tablet)
             this.anims.create({
               key: `${sheet}-${who}-${move}`,
-              frames: this.anims.generateFrameNumbers(sheet, { start: row * staffMeta.columns + a + from, end: row * staffMeta.columns + b }),
+              frames: this.anims.generateFrameNumbers(sheet, { start: row * staffMeta.columns + a + from, end: row * staffMeta.columns + to }),
               frameRate: rate,
               repeat,
               yoyo: move === 'look' || move === 'grab',

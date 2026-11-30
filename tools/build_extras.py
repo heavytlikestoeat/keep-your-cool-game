@@ -27,7 +27,7 @@ def navy(im):
                 nr, ng, nb = colorsys.hsv_to_rgb(0.625, min(1, s * 0.85), min(1, v * 1.05))
                 px[x, y] = (int(nr * 255), int(ng * 255), int(nb * 255), a)
     return im
-sc = frame(m['scarf']); pull = Image.new('RGBA', (128, 64)); pull.alpha_composite(sc, (0, 0)); pull.alpha_composite(navy(sc), (64, 0))
+sc = frame(m['scarf']); pull = Image.new('RGBA', (128, 64)); pull.alpha_composite(sc, (0, 0)); pull.alpha_composite(frame(m['scarfCm']), (64, 0))  # Costmore: the navy supervisor
 pull.save('assets/sprites/scarf-pull.png')
 frame(m['truck']).save('assets/sprites/cybertruck.png')
 # the butcher crowd, backs to us, waving (4-frame loops), one row per shopper
