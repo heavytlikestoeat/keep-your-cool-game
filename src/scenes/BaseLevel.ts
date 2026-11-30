@@ -958,11 +958,12 @@ export abstract class BaseLevel extends Phaser.Scene {
       const phone = this.add.image(bx + 6, F - 46, 'phone').setDepth(0.45).setVisible(false);
       return { w, phone };
     });
-    const lady = this.physics.add.sprite(x1 + 300, F, 'lady').setOrigin(0.5, 1).setDepth(6).play('lady-idle');
+    const lady = this.physics.add.sprite(x1 + 300, F, 'lady').setOrigin(0.5, 1).setDepth(6).setScale(LADY.scale).play('lady-idle');
     lady.setFlipX(true); // she starts facing the kiosks (left)
     const lb = lady.body as Phaser.Physics.Arcade.Body;
     // only her body is solid; the top of the crown doesn't count, so a normal jump clears her
-    lb.setAllowGravity(false).setImmovable(true).setSize(22, 44).setOffset(21, 18);
+    // (sizes are in texture pixels, so divide by her scale to keep the hitbox at 22×44 in the world)
+    lb.setAllowGravity(false).setImmovable(true).setSize(22 / LADY.scale, 44 / LADY.scale).setOffset(32 - 11 / LADY.scale, 64 - 46 / LADY.scale);
     const walls = [x1 - 4, x2 + 4].map((wx) => {
       const r = this.add.rectangle(wx, F - 108, 8, 216, 0x000000, 0);
       this.solids.add(r);
@@ -1206,11 +1207,11 @@ export abstract class BaseLevel extends Phaser.Scene {
     // one bubble at a time: a new line replaces the last
     (lady.getData('bubble') as Phaser.GameObjects.Text | undefined)?.destroy();
     const b = this.add
-      .text(lady.x, lady.y - 64, text, { fontFamily: FONT, fontSize: '8px', fontStyle: 'bold', color: '#D7263D', backgroundColor: '#F2F0EA', padding: { x: 2, y: 1 }, resolution: 4 })
+      .text(lady.x, lady.y - 64 * lady.scaleY, text, { fontFamily: FONT, fontSize: '8px', fontStyle: 'bold', color: '#D7263D', backgroundColor: '#F2F0EA', padding: { x: 2, y: 1 }, resolution: 4 })
       .setOrigin(0.5, 1)
       .setDepth(55);
     lady.setData('bubble', b);
-    const follow = this.time.addEvent({ delay: 16, loop: true, callback: () => b.active && b.setPosition(lady.x, lady.y - 64) });
+    const follow = this.time.addEvent({ delay: 16, loop: true, callback: () => b.active && b.setPosition(lady.x, lady.y - 64 * lady.scaleY) });
     this.time.delayedCall(1300, () => {
       follow.remove(false);
       b.destroy();

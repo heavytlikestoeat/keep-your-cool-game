@@ -71,6 +71,8 @@ export const CHILL = {
 /** The Lady in the Big Sunglasses (self-checkout mini-boss). */
 export const LADY = {
   /** the stomp-and-point before she charges you (a dash elsewhere gets a shorter tell) */
+  /** drawn bigger than Heavy T (Thai, Nov 29); her hitbox stays the size the jumps were tuned for */
+  scale: 1.2,
   tellMs: 550,
   /** land on her hair: her blowout is flat and she's busy fixing it this long, shrinking the more you've scanned */
   blindMaxMs: 2600,
