@@ -2,6 +2,16 @@ import Phaser from 'phaser';
 import { ACTION, BAG } from '../config/tuning';
 import { PALETTE, FONT } from '../config/palette';
 
+/** Drawn shoppers that stand in for the old greybox people (rows of the 'shoppers' sheet). */
+export const EVERYDAY = ['grandma', 'dad', 'list', 'shorts'];
+export const PICKERS = ['picker', 'picker2'];
+export const KIDS = ['kid1', 'kid2'];
+const SHOPPER_ROWS = [...EVERYDAY, ...PICKERS, ...KIDS];
+/** the kids are drawn on the same canvas as the grown-ups; this brings them down to kid height */
+const KID_SCALE = 0.68;
+/** The sheet frame of a shopper standing still (their first walk frame). */
+export const shopperFrame = (who: string): number => SHOPPER_ROWS.indexOf(who) * 8;
+
 export type NpcState = 'walk' | 'waiting' | 'aside' | 'dizzy';
 
 export interface NpcOptions {
@@ -32,9 +42,24 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   private bubble?: Phaser.GameObjects.Text;
   private homeY: number;
   private timers: Phaser.Time.TimerEvent[] = [];
+  /** a drawn shopper (a row of the 'shoppers' sheet), when this person isn't a greybox */
+  readonly kit?: string;
+  private baseScale = 1;
+  private lastX: number;
 
   constructor(scene: Phaser.Scene, x: number, floorY: number, opts: NpcOptions) {
     super(scene, x, floorY, opts.texture);
+    this.lastX = x;
+    // the greybox adults become drawn shoppers; the Shamazon blob becomes one of the order-pickers
+    if (scene.textures.exists('shoppers')) {
+      const pool = opts.texture === 'appshopper' ? PICKERS : opts.texture === 'npc-kid' ? KIDS : opts.texture === 'npc' || opts.texture === 'family' ? EVERYDAY : undefined;
+      if (pool) {
+        this.kit = Phaser.Utils.Array.GetRandom(pool);
+        this.setTexture('shoppers', shopperFrame(this.kit));
+        if (pool === KIDS) this.baseScale = KID_SCALE;
+        this.setScale(this.baseScale);
+      }
+    }
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setOrigin(0.5, 1);
@@ -46,7 +71,8 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
     body.setImmovable(true);
-    body.setSize(this.width * 0.8, this.height * 0.92).setOffset(this.width * 0.1, this.height * 0.08);
+    if (this.kit) body.setSize(20, 46).setOffset(22, 18);
+    else body.setSize(this.width * 0.8, this.height * 0.92).setOffset(this.width * 0.1, this.height * 0.08);
     this.setDepth(5);
     this.dir = Math.random() < 0.5 ? -1 : 1;
   }
@@ -64,6 +90,24 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
       this.walk(delta);
     }
     if (this.bubble) this.bubble.setPosition(this.x, this.y - this.height - 4);
+    if (this.kit) this.animateWalk();
+  }
+
+  /** Walk while moving (by velocity or a tween), stand still otherwise; knocked over stops the feet. */
+  private animateWalk(): void {
+    const moved = Math.abs(this.x - this.lastX) > 0.05;
+    this.lastX = this.x;
+    if (moved && this.state !== 'dizzy') {
+      if (!this.anims.isPlaying) this.play({ key: `shopper-${this.kit}-walk`, frameRate: PICKERS.includes(this.kit!) ? 13 : 9 });
+    } else if (this.anims.isPlaying) {
+      this.anims.stop();
+      this.setFrame(shopperFrame(this.kit!));
+    }
+  }
+
+  /** Drawn shoppers keep their own colors (the greybox used tints to look like different people). */
+  setTint(...args: Parameters<Phaser.Physics.Arcade.Sprite['setTint']>): this {
+    return this.kit ? this : super.setTint(...args);
   }
 
   protected walk(_delta: number): void {
@@ -156,7 +200,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     this.scene.tweens.add({
       targets: this,
       alpha: back ? 0.4 : 1,
-      scale: back ? 0.85 : 1,
+      scale: (back ? 0.85 : 1) * this.baseScale,
       y: back ? this.homeY - 6 : this.homeY,
       duration: 180,
     });

@@ -6,7 +6,7 @@ import type { TutorialCard } from './OverlayScenes';
 import { InputState } from '../systems/InputState';
 import { levelViewport } from '../systems/PlayArea';
 import { Player, type PlayerAction } from '../entities/Player';
-import { AppShopper, FreezerOpener, Npc, NpcGroup, Popper, Shuffler, SpaceHolder } from '../entities/Npc';
+import { EVERYDAY, shopperFrame, AppShopper, FreezerOpener, Npc, NpcGroup, Popper, Shuffler, SpaceHolder } from '../entities/Npc';
 import { Staff, type ChaseResult } from '../entities/Staff';
 import { ChickenChaser } from '../entities/ChickenChaser';
 import ladyMeta from '../../assets/sprites/lady.json';
@@ -486,16 +486,30 @@ export abstract class BaseLevel extends Phaser.Scene {
     });
   }
 
+  /** A background shopper for a crowd: one of the everyday shoppers, small, mid-step, facing either way. */
+  protected crowdPerson(x: number, y: number, scale = 0.6): Phaser.GameObjects.Image {
+    return this.add
+      .image(x, y, 'shoppers', shopperFrame(Phaser.Utils.Array.GetRandom(EVERYDAY)) + Phaser.Math.Between(0, 7))
+      .setOrigin(0.5, 1)
+      .setScale(scale)
+      .setFlipX(Math.random() < 0.5);
+  }
+
   /** A parent loading a cart (harmless) while the baby in the seat throws it all back out at you. */
   protected cartBaby(x: number): void {
     const F = this.floorY;
-    this.add.image(x, F, 'parent-cart').setOrigin(0.5, 1).setDepth(4);
+    // two families take turns: mom behind the cart (baby on the right), or mom on the right (baby on the left)
+    const fam = this.cartFamilies++ % 2;
+    const babyX = x + (fam === 0 ? 6 : -8);
+    if (this.anims.exists(`cartfam-${fam}`)) this.add.sprite(x, F + 1, 'cartfam', fam * 8).setOrigin(0.5, 1).setDepth(4).play(`cartfam-${fam}`);
+    else this.add.image(x, F, 'parent-cart').setOrigin(0.5, 1).setDepth(4);
     const lines = ['NO KALE.', 'BLEH!', 'mine', 'yeet'];
     const bubble = () => {
-      if (Math.random() < 0.4) this.floatText(x + 6, F - 46, Phaser.Utils.Array.GetRandom(lines), CSS.coral);
+      if (Math.random() < 0.4) this.floatText(babyX, F - 50, Phaser.Utils.Array.GetRandom(lines), CSS.coral);
     };
-    this.thrower(x + 6, F - 34, ['kale', 'box', 'can', 'fruit-s'], { says: bubble });
+    this.thrower(babyX, F - 34, ['kale', 'box', 'can', 'fruit-s'], { says: bubble });
   }
+  private cartFamilies = 0;
 
   /** The bad-sample server: throws sugar-free eggnog and kale shots. Dodge them. */
   protected badSampleServer(x: number, text = 'sugar-free eggnog\n(sorry)'): void {
@@ -613,10 +627,8 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('meat-caught', laugh));
     }
     // middle layer: the crowd, with people who step out
-    const crowdKeys = ['npc', 'family', 'npc-kid'];
     for (let x = x1 + 8; x < x2 - 8; x += Phaser.Math.Between(11, 17)) {
-      this.add.image(x, F - 24 - Phaser.Math.Between(0, 5), Phaser.Utils.Array.GetRandom(crowdKeys))
-        .setOrigin(0.5, 1).setScale(0.78).setAlpha(0.55).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setDepth(0.5);
+      this.crowdPerson(x, F - 24 - Phaser.Math.Between(0, 5)).setAlpha(0.6).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setDepth(0.5);
     }
     const n = opts.shufflers ?? 4;
     for (let i = 0; i < n; i++) {
@@ -713,11 +725,9 @@ export abstract class BaseLevel extends Phaser.Scene {
   /** A crowd: background shoppers you walk past, plus a few who step out into your lane and back. */
   protected crowd(x1: number, x2: number, poppers: number[]): void {
     const F = this.floorY;
-    const keys = ['npc', 'family', 'npc-kid'];
     const tints = [0xc9c3d8, 0xd8cfc3, 0xbfd3cf, 0xd8c3c3];
     for (let x = x1; x < x2; x += Phaser.Math.Between(10, 18)) {
-      this.add.image(x, F - 8 - Phaser.Math.Between(0, 4), Phaser.Utils.Array.GetRandom(keys))
-        .setOrigin(0.5, 1).setScale(0.8).setAlpha(0.45).setTint(Phaser.Utils.Array.GetRandom(tints)).setDepth(1);
+      this.crowdPerson(x, F - 8 - Phaser.Math.Between(0, 4), 0.62).setAlpha(0.5).setTint(Phaser.Utils.Array.GetRandom(tints)).setDepth(1);
     }
     for (const px of poppers) this.addNpc(new Popper(this, px, F, Phaser.Utils.Array.GetRandom(['npc', 'family'])));
   }
@@ -1024,7 +1034,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.sign((x1 + x2) / 2, F - 126, 'SELF-CHECKOUT · 1 attendant for 40 machines', 9, CSS.coral);
     const watchers = Array.from({ length: 8 }, (_, i) => {
       const bx = x1 + 30 + i * 46;
-      const w = this.add.image(bx, F - 22, i % 2 ? 'family' : 'npc').setOrigin(0.5, 1).setScale(0.7).setAlpha(0.5).setDepth(0.4).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS));
+      const w = this.crowdPerson(bx, F - 22, 0.58).setAlpha(0.55).setDepth(0.4).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS));
       const phone = this.add.image(bx + 6, F - 46, 'phone').setDepth(0.45).setVisible(false);
       return { w, phone };
     });

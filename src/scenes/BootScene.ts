@@ -16,6 +16,9 @@ import staffMeta from '../../assets/sprites/staff.json';
 import stockersSp from '../../assets/sprites/stockers-sp.png';
 import stockersMeta from '../../assets/sprites/stockers.json';
 import ladyMeta from '../../assets/sprites/lady.json';
+import shoppersSheet from '../../assets/sprites/shoppers.png';
+import cartfamSheet from '../../assets/sprites/cartfam.png';
+import shoppersMeta from '../../assets/sprites/shoppers.json';
 import butcherSheet from '../../assets/sprites/butcher.png';
 import butcherMeta from '../../assets/sprites/butcher.json';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
@@ -44,6 +47,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('staff-sp', staffSp, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('staff-cm', staffCm, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('stockers-sp', stockersSp, { frameWidth: 64, frameHeight: 64 });
+    // shoppers: four everyday people and two Shamazon order-pickers (8-frame walks), and two cart families
+    this.load.spritesheet('shoppers', shoppersSheet, { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('cartfam', cartfamSheet, { frameWidth: 96, frameHeight: 64 });
     this.load.spritesheet('butcher-sp', butcherSheet, { frameWidth: butcherMeta.frameWidth, frameHeight: butcherMeta.frameHeight });
     this.load.spritesheet('lady', ladySheet, { frameWidth: ladyMeta.frameWidth, frameHeight: ladyMeta.frameHeight });
     if (directoryUrl) this.load.image('directory', directoryUrl);
@@ -100,6 +106,13 @@ export class BootScene extends Phaser.Scene {
       // seen from behind: wobble, the box slips (the game drops its own box), an empty-handed beat, grab the next one
       this.anims.create({ key: `stockers-sp-${who}-fumble`, frames: [0, 1, 2, 3, 3, 3, 3, 3, 0].map((i) => ({ key: 'stockers-sp', frame: at(f0 + i) })), frameRate: 10 });
     });
+    shoppersMeta.rows.forEach((who, row) => {
+      const start = row * shoppersMeta.columns;
+      this.anims.create({ key: `shopper-${who}-walk`, frames: this.anims.generateFrameNumbers('shoppers', { start, end: start + 7 }), frameRate: 9, repeat: -1 });
+    });
+    for (let i = 0; i < shoppersMeta.carts; i++) {
+      this.anims.create({ key: `cartfam-${i}`, frames: this.anims.generateFrameNumbers('cartfam', { start: i * 8, end: i * 8 + 7 }), frameRate: 7, repeat: -1 });
+    }
     {
       // the Stole Paycheck butcher: a jolly waddle, a wind-up and lob, a belly laugh
       const t = butcherMeta.tags as Record<string, number[]>;
