@@ -1245,16 +1245,29 @@ export abstract class BaseLevel extends Phaser.Scene {
             mine.setFillStyle(0xd7263d);
             this.tweens.add({ targets: screen, alpha: 0.4, duration: 200, yoyo: true, repeat: 6 });
             report();
-            const clerk = this.add.image(x1 - 20, F, 'staff').setOrigin(0.5, 1).setDepth(5);
+            // the one attendant for 40 machines: whoever's on the floor (the store's crew), in no hurry
+            const crew = this.staffSheet();
+            const who = 'a';
+            const clerk = this.add.sprite(x1 - 20, F + 1, crew, 0).setOrigin(0.5, 1).setDepth(5);
+            const amble = (back: boolean) => clerk.setFlipX(back).play({ key: `${crew}-${who}-run`, frameRate: 8 });
+            amble(false);
             this.tweens.chain({
               targets: clerk,
               tweens: [
                 { x: kioskX - 26, duration: 2200 },
-                { x: kioskX - 26, duration: 1800, onStart: () => this.floatText(kioskX - 26, F - 56, 'one sec...', CSS.ink) },
+                {
+                  x: kioskX - 26,
+                  duration: 1800,
+                  onStart: () => {
+                    clerk.play(`${crew}-${who}-look`);
+                    this.floatText(kioskX - 26, F - 66, 'one sec...', CSS.ink);
+                  },
+                },
                 {
                   x: x1 - 30,
                   duration: 1800,
                   onStart: () => {
+                    amble(true);
                     lockedKiosk = false;
                     screen.setVisible(false);
                     mine.setFillStyle(0x9fe8ff);
