@@ -10,6 +10,7 @@ import { AppShopper, FreezerOpener, Npc, NpcGroup, Popper, Shuffler, SpaceHolder
 import { Staff, type ChaseResult } from '../entities/Staff';
 import { ChickenChaser } from '../entities/ChickenChaser';
 import ladyMeta from '../../assets/sprites/lady.json';
+import stockersMeta from '../../assets/sprites/stockers.json';
 import { saveBest, tierFor } from '../systems/Progress';
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -65,6 +66,8 @@ interface CheckpointSign {
 /** Muted shirt colors for crowds. */
 /** single-frame poses on the lady sheet (see assets/sprites/lady.json) */
 const LADY_FRAMES = { flat: (ladyMeta.tags as Record<string, number[]>).flat[0], guard: (ladyMeta.tags as Record<string, number[]>).guard[0] };
+/** the Stole Paycheck crew's stocking jobs (see assets/sprites/stockers.json) */
+const STOCKERS = stockersMeta as { columns: number; rows: string[]; tags: { toss: number[]; fumble: number[] } };
 const CROWD_TINTS = [0xc9c3d8, 0xd8cfc3, 0xbfd3cf, 0xd8c3c3, 0xe6d3a3, 0xb8c8e0, 0xe0b8c8];
 /** Where the "you are here" star sits on the directory sign, from its bottom center. */
 const DIRECTORY_STAR = { x: 4, y: 33 };
@@ -385,16 +388,42 @@ export abstract class BaseLevel extends Phaser.Scene {
   }
 
   /** Grocery stocker restocking a display: fruit rolls off toward you. Jump the fruit, then get past them. */
+  /** The next Stole Paycheck crew member for a stocking job (they take turns: a, b, d). */
+  private crewSeq = 0;
+  private nextCrew(): number {
+    return this.crewSeq++ % STOCKERS.rows.length;
+  }
+  /** Stocking jobs use the store's own crew in Stole Paycheck; Costmore's crew is still to come. */
+  private crewHere(x: number): boolean {
+    return x < this.costmoreFrom && this.textures.exists('stockers-sp');
+  }
+
   protected produceStocker(x: number, rollers: string[] = ['fruit-s', 'fruit-l']): void {
     const F = this.floorY;
-    // the display crate behind them, piled with fruit
-    this.add.rectangle(x + 20, F - 14, 34, 28, 0x8a5a3c).setDepth(2).setStrokeStyle(1, PALETTE.ink);
-    for (let i = 0; i < 7; i++) this.add.circle(x + 6 + i * 4.5, F - 30 - (i % 2) * 3, 3, i % 3 ? 0xf29330 : 0xd8c48a).setDepth(2);
-    this.addNpc(new Npc(this, x, F, { texture: 'stocker', minX: x, maxX: x, speed: 0 }));
+    let npc: Npc;
+    let toss: (() => void) | undefined;
+    if (this.crewHere(x)) {
+      // one of the crew, back to you over a crate of oranges, tossing them over a shoulder without looking
+      const row = this.nextCrew();
+      npc = new Npc(this, x + 10, F, { texture: 'stockers-sp', minX: x + 10, maxX: x + 10, speed: 0 });
+      npc.setFrame(row * STOCKERS.columns).setFlipX(true);
+      (npc.body as Phaser.Physics.Arcade.Body).setSize(40, 28).setOffset(12, 36);
+      toss = () => npc.play(`stockers-sp-${STOCKERS.rows[row]}-toss`);
+    } else {
+      // the display crate behind them, piled with fruit
+      this.add.rectangle(x + 20, F - 14, 34, 28, 0x8a5a3c).setDepth(2).setStrokeStyle(1, PALETTE.ink);
+      for (let i = 0; i < 7; i++) this.add.circle(x + 6 + i * 4.5, F - 30 - (i % 2) * 3, 3, i % 3 ? 0xf29330 : 0xd8c48a).setDepth(2);
+      npc = new Npc(this, x, F, { texture: 'stocker', minX: x, maxX: x, speed: 0 });
+    }
+    this.addNpc(npc);
     this.every(1500, 2300, () => this.near(x, 280) && this.player.x < x, () => {
       const key = Phaser.Utils.Array.GetRandom(rollers);
       const big = key === 'fruit-l';
-      this.spawnThing(x - 16, F - 14, key, big ? -75 : -105, -60, { breakOnLand: false, lifeMs: 5000 });
+      const throwIt = () => this.spawnThing(x - 16, F - 14, key, big ? -75 : -105, -60, { breakOnLand: false, lifeMs: 5000 });
+      if (!toss) return throwIt();
+      // the fruit leaves their hand partway through the toss
+      toss();
+      this.time.delayedCall(320, throwIt);
     });
   }
 
@@ -413,12 +442,22 @@ export abstract class BaseLevel extends Phaser.Scene {
       g.lineBetween(x - 16 + 9 * k, y, x + 16 - 9 * k, y);
     }
     g.fillStyle(0x8a8f99).fillRect(x - 9, top - 2, 18, 3);
-    this.add.image(x, top - 2, 'stocker').setOrigin(0.5, 1).setDepth(4);
+    let fumble: (() => void) | undefined;
+    if (this.crewHere(x)) {
+      // one of the crew, up on tiptoes pushing a box onto the top shelf
+      const row = this.nextCrew();
+      const st = this.add.sprite(x - 4, top - 2, 'stockers-sp', row * STOCKERS.columns + STOCKERS.tags.fumble[0]).setOrigin(0.5, 1).setDepth(4);
+      fumble = () => st.play(`stockers-sp-${STOCKERS.rows[row]}-fumble`);
+    } else this.add.image(x, top - 2, 'stocker').setOrigin(0.5, 1).setDepth(4);
     if (low) this.clearance(x, 30, top - 46, top + 1);
     // a low ladder drops a little slower: you have to duckwalk under it, give people a chance
     const [lo, hi] = low ? [1700, 2500] : [1000, 1600];
     this.every(lo, hi, () => this.near(x, 200), () => {
-      this.spawnThing(x + Phaser.Math.Between(-30, 30), top - 34, Math.random() < 0.5 ? 'box' : 'can', 0, 20, { spin: true });
+      const drop = () => this.spawnThing(x + Phaser.Math.Between(-30, 30), top - 34, Math.random() < 0.5 ? 'box' : 'can', 0, 20, { spin: true });
+      if (!fumble) return drop();
+      // a wobble, then it slips
+      fumble();
+      this.time.delayedCall(260, drop);
     });
   }
 

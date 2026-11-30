@@ -13,6 +13,8 @@ import ladySheet from '../../assets/sprites/lady.png';
 import staffSp from '../../assets/sprites/staff-sp.png';
 import staffCm from '../../assets/sprites/staff-cm.png';
 import staffMeta from '../../assets/sprites/staff.json';
+import stockersSp from '../../assets/sprites/stockers-sp.png';
+import stockersMeta from '../../assets/sprites/stockers.json';
 import ladyMeta from '../../assets/sprites/lady.json';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
 const directoryUrl = propArt['../../assets/sprites/directory.png'];
@@ -39,6 +41,7 @@ export class BootScene extends Phaser.Scene {
     // store staff: four people, Stole Paycheck green and Costmore navy (rows a-d)
     this.load.spritesheet('staff-sp', staffSp, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('staff-cm', staffCm, { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('stockers-sp', stockersSp, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('lady', ladySheet, { frameWidth: ladyMeta.frameWidth, frameHeight: ladyMeta.frameHeight });
     if (directoryUrl) this.load.image('directory', directoryUrl);
   }
@@ -83,6 +86,15 @@ export class BootScene extends Phaser.Scene {
         });
       }
     }
+    // the Stole Paycheck crew stocking: toss (produce, over the shoulder) and fumble (ladder wobble)
+    stockersMeta.rows.forEach((who, row) => {
+      const at = (i: number) => row * stockersMeta.columns + i;
+      const [t0, t1] = stockersMeta.tags.toss;
+      this.anims.create({ key: `stockers-sp-${who}-toss`, frames: this.anims.generateFrameNumbers('stockers-sp', { start: at(t0), end: at(t1) }), frameRate: 14 });
+      const f0 = stockersMeta.tags.fumble[0];
+      // just the wobble; the game drops its own box
+      this.anims.create({ key: `stockers-sp-${who}-fumble`, frames: [0, 1, 2, 1, 0].map((i) => ({ key: 'stockers-sp', frame: at(f0 + i) })), frameRate: 10 });
+    });
     {
       const t = ladyMeta.tags as Record<string, number[]>;
       const fr = (k: string, from = 0) => this.anims.generateFrameNumbers('lady', { start: t[k][0] + from, end: t[k][1] });
