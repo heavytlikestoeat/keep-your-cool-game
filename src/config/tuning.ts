@@ -117,6 +117,9 @@ export const CHASE = {
   fromAheadShare: 0,
   /** after you make it, the crowd piles up this far past the start of the registers */
   crowdStopPastRegisters: 110,
+  /** the mob swells into the screen: this share of the screen width per second, steady all run, up to the max */
+  crowdGrowPerSec: 0.01,
+  crowdGrowMax: 0.42,
   /** from `leapFrom` on, this share of chasers launch out of the crowd in a flying leap (lands ~200 px out) */
   leapFrom: 0.55,
   leapShare: 0.5,

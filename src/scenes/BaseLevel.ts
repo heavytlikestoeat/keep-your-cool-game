@@ -1637,12 +1637,16 @@ export abstract class BaseLevel extends Phaser.Scene {
     let outroAt = 0;
     let nextHeckle = 0;
     let edgeX = 0;
+    // how far the mob has pushed into the screen past its starting catch line (grows steadily all run)
+    let grow = 0;
+    const growMax = viewW * CHASE.crowdGrowMax;
+    const front = () => edgeX + CHASE.catchMargin + grow;
     let nextSpawn = 0;
     let runStart = 0;
     const chasers: ChickenChaser[] = [];
     // the crowd: shoppers and carts packed at the left edge of the screen
     // the mob: everyone who wants that chicken, running flat out
-    const crowd = Array.from({ length: 12 }, (_, i) => {
+    const crowd = Array.from({ length: 24 }, (_, i) => {
       if (!this.textures.exists('chasers-muted')) {
         const key = i % 3 === 2 ? 'parent-cart' : i % 2 ? 'family' : 'npc';
         return this.add.sprite(0, F, key).setOrigin(0.5, 1).setDepth(12).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setVisible(false);
@@ -1654,15 +1658,23 @@ export abstract class BaseLevel extends Phaser.Scene {
       }
       const who = chasersMeta.rows[i % chasersMeta.rows.length];
       return this.add.sprite(0, F, 'chasers').setOrigin(0.5, 1).setDepth(12).setVisible(false).setData('who', who)
-        .play({ key: `chasers-${who}-run`, startFrame: i % 8, frameRate: 12 + (i % 3) });
+        .play({ key: `chasers-${who}-run`, startFrame: (i * 3) % 8, frameRate: 12 + (i % 3) });
     });
     const placeCrowd = (time: number) => {
       // a packed wall of shoppers and carts, its front at the catch line
+      const f = front();
       crowd.forEach((c, i) => {
         const bob = Math.abs(Math.sin(time / 110 + i * 1.7)) * 3;
-        // a cart's nose sits at the front of the mob, not past it
-        const x = edgeX + CHASE.catchMargin - 6 - (i % 4) * 11 - Math.floor(i / 4) * 4 - (c.getData('cart') ? 40 : 0);
-        c.setVisible(true).setPosition(x, F - bob).setFlipX(false).setDepth(12 - (i % 4) * 0.01);
+        if (i < 12) {
+          // the front wall; a cart's nose sits at the front of the mob, not past it
+          const x = f - 6 - (i % 4) * 11 - Math.floor(i / 4) * 4 - (c.getData('cart') ? 40 : 0);
+          c.setVisible(true).setPosition(x, F - bob).setFlipX(false).setDepth(12 - (i % 4) * 0.01);
+          return;
+        }
+        // the rest of the mob fills in behind the front wall as it pushes into the screen
+        const k = i - 12;
+        const x = f - 52 - ((k % 6) / 5) * Math.max(0, grow - 10) - Math.floor(k / 6) * 9;
+        c.setVisible(true).setPosition(x, F - bob).setFlipX(false).setDepth(11.9 - (k % 6) * 0.01);
       });
     };
 
@@ -1674,7 +1686,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       const ahead = progress() > 0.2 && Math.random() < CHASE.fromAheadShare;
       // late in the run, some launch out of the crowd in a big flying leap that lands them closer to you
       const leaper = !ahead && progress() >= CHASE.leapFrom && Math.random() < CHASE.leapShare;
-      const x = ahead ? edgeX + viewW + 24 : leaper ? edgeX + CHASE.catchMargin : edgeX - 10;
+      const x = ahead ? edgeX + viewW + 24 : leaper ? front() : front() - CHASE.catchMargin - 10;
       const c = new ChickenChaser(this, x, leaper ? F - 30 : F, ahead ? 70 : chaserSpeed());
       if (leaper) c.leap(CHASE.leapSpeed, CHASE.leapJump);
       c.setData('ahead', ahead).setData('born', this.time.now);
@@ -1720,7 +1732,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         }
         const who = c.getData('who') as string;
         // the pileup loosens into a crowd: they walk up to the registers (no longer chasing) and stand around
-        const home = x2 - 20 + ((i * 7) % 12) * 12 + Phaser.Math.Between(-5, 5);
+        const home = x2 - 30 + ((i * 7) % 24) * 7 + Phaser.Math.Between(-5, 5);
         const gripe = () => {
           if (!c.active) return;
           c.setFlipX(this.player.x < c.x);
@@ -1797,7 +1809,8 @@ export abstract class BaseLevel extends Phaser.Scene {
         const skip = this.resumeFrom ? (this.resumeFrom.chaseSkip ?? 0) : this.chaseSkip;
         if (skip > 0) {
           edgeX = x1 + (x2 - x1) * skip - viewW / 2;
-          p.setPosition(edgeX + CHASE.startLead, F - 40);
+          grow = growMax * skip;
+          p.setPosition(Math.max(edgeX + CHASE.startLead, front() + 60), F - 40);
         }
         nextSpawn = this.time.now + 1500;
         this.bossReact = (a) => {
@@ -1829,7 +1842,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       if (phase === 'outro') {
         const cam = this.cameras.main;
         // the crowd surges on, slowing, until it piles up among the registers (in view at the receipt check)
-        const stopAt = x2 + CHASE.crowdStopPastRegisters - CHASE.catchMargin;
+        const stopAt = x2 + CHASE.crowdStopPastRegisters - CHASE.catchMargin - grow;
         if (!milling) {
           edgeX = Math.min(stopAt, edgeX + (speed() * Math.max(0.2, (stopAt - edgeX) / 120) * delta) / 1000);
           placeCrowd(time * 1.6);
@@ -1856,12 +1869,14 @@ export abstract class BaseLevel extends Phaser.Scene {
       const warm = Math.min(1, (time - runStart) / CHASE.rampInMs);
       const grabbed = this.tug ? CHASE.tugCrowdSpeed : 1;
       edgeX += (speed() * warm * grabbed * delta) / 1000;
+      // the mob swells into the screen at a steady pace, the whole run
+      grow = Math.min(growMax, grow + (viewW * CHASE.crowdGrowPerSec * warm * grabbed * delta) / 1000);
       // shoppers caught in the mob's path get bowled over (cartoon flop, they get up once it's passed)
-      const front = edgeX + CHASE.catchMargin;
+      const fx = front();
       for (const n of this.npcs) {
-        if (!n.active || n.getData('trampled') || n.x < x1 || n.x > front) continue;
+        if (!n.active || n.getData('trampled') || n.x < x1 || n.x > fx) continue;
         n.setData('trampled', true);
-        n.getBagged(front - 20);
+        n.getBagged(fx - 20);
         n.say(Phaser.Utils.Array.GetRandom(['OW', 'I was SHOPPING', 'RUDE', 'my CART', 'for a CHICKEN?!']), 900);
       }
       const cam = this.cameras.main;
@@ -1891,7 +1906,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         if (!c.getData('ahead')) c.speed = chaserSpeed();
         c.chase(p);
         // fell back into the crowd (after they've had a moment to break out of it)
-        if (!c.done && !c.tugging && c.x < edgeX - 20 && time - (c.getData('born') as number) > 800) c.absorb();
+        if (!c.done && !c.tugging && c.x < fx - CHASE.catchMargin - 20 && time - (c.getData('born') as number) > 800) c.absorb();
       }
       const live = chasers.filter((c) => c.active && !c.done).length;
       // the ramp: one more chaser allowed at each step
@@ -1901,7 +1916,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         spawn();
         nextSpawn = time + Phaser.Math.Linear(CHASE.spawnEveryStart, CHASE.spawnEveryEnd, progress()) * Phaser.Math.FloatBetween(0.8, 1.2);
       }
-      if (p.x < edgeX + CHASE.catchMargin) return caught();
+      if (p.x < fx) return caught();
       if (p.x >= x2) finishRun();
     });
   }
