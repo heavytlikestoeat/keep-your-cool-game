@@ -49,6 +49,8 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   /** a drawn shopper (a row of the 'shoppers' sheet), when this person isn't a greybox */
   readonly kit?: string;
   private baseScale = 1;
+  /** standing back in the crowd (muddied colors) */
+  private muted = false;
   private lastX: number;
 
   constructor(scene: Phaser.Scene, x: number, floorY: number, opts: NpcOptions) {
@@ -99,11 +101,11 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
 
   /** Walk while moving (by velocity or a tween), stand still otherwise; knocked over stops the feet. */
   private animateWalk(): void {
-    if (this.state === 'dizzy' || this.texture.key !== 'shoppers') return;
+    if (this.state === 'dizzy' || (this.texture.key !== 'shoppers' && this.texture.key !== 'shoppers-muted')) return;
     const moved = Math.abs(this.x - this.lastX) > 0.05;
     this.lastX = this.x;
     if (moved) {
-      if (!this.anims.isPlaying) this.play({ key: `shopper-${this.kit}-walk`, frameRate: PICKERS.includes(this.kit!) ? 13 : 9 });
+      if (!this.anims.isPlaying) this.play({ key: `shopper-${this.kit}-walk${this.muted ? '-m' : ''}`, frameRate: PICKERS.includes(this.kit!) ? 13 : 9 });
     } else if (this.anims.isPlaying) {
       this.anims.stop();
       this.setFrame(shopperFrame(this.kit!));
@@ -230,6 +232,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   /** Back on their feet with a little hop, grumbling, then back to shopping. */
   private getUp(): void {
     if (!this.kit) return this.returnToLane();
+    this.muted = false;
     this.setTexture('shoppers', shopperFrame(this.kit));
     this.scene.tweens.add({ targets: this, y: this.homeY - 6, duration: 120, yoyo: true, ease: 'Quad.out' });
     this.say(Phaser.Utils.Array.GetRandom(['rude.', 'unbelievable', '*dusts off*', 'I have a lawyer']), 900);
@@ -279,11 +282,16 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
       this.asideDx = 0;
     }
     if (dx !== 0) this.setFlipX(dx < 0);
+    // out of the lane they're part of the background crowd: muddied colors, still solid; back in, real colors
+    this.muted = back;
+    const frame = Number(this.frame.name);
+    this.setTexture(back ? 'shoppers-muted' : 'shoppers', frame);
+    if (this.anims.isPlaying) this.anims.stop();
     this.scene.tweens.add({
       targets: this,
       x: this.x + dx,
       y: back ? this.homeY - 6 : this.homeY,
-      alpha: back ? 0.55 : 1,
+      alpha: 1,
       scale: (back ? 0.88 : 1) * this.baseScale,
       duration: ACTION.stepAsideWalkMs,
       ease: 'Sine.inOut',

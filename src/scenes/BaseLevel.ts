@@ -493,7 +493,7 @@ export abstract class BaseLevel extends Phaser.Scene {
   /** A background shopper for a crowd: one of the everyday shoppers, small, mid-step, facing either way. */
   protected crowdPerson(x: number, y: number, scale = 0.6): Phaser.GameObjects.Image {
     return this.add
-      .image(x, y, 'shoppers', shopperFrame(Phaser.Utils.Array.GetRandom(EVERYDAY)) + Phaser.Math.Between(0, 5))
+      .image(x, y, 'shoppers-muted', shopperFrame(Phaser.Utils.Array.GetRandom(EVERYDAY)) + Phaser.Math.Between(0, 5))
       .setOrigin(0.5, 1)
       .setScale(scale)
       .setFlipX(Math.random() < 0.5);
@@ -535,7 +535,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       }
       lastFrame = f;
       const pos = CART.path[fam][f];
-      const at = (p: [number, number]) => ({ x: x - 48 + (cart.flipX ? 96 - p[0] : p[0]), y: F + 1 - 64 + p[1] });
+      const at = (p: [number, number]) => ({ x: x - 48 + (cart.flipX ? 96 - p[0] : p[0]), y: F + 1 - 64 + p[1] }); // path is in the original 64-tall art; the sheet's headroom sits above it
       if (f === CART.release[fam] && pos && !thrownThisLoop) {
         thrownThisLoop = true;
         item.setVisible(false);
@@ -676,12 +676,11 @@ export abstract class BaseLevel extends Phaser.Scene {
     for (let x = x1 + 8; x < x2 - 8; x += Phaser.Math.Between(11, 17)) {
       const y = F - 24 - Phaser.Math.Between(0, 5);
       if (!this.anims.exists('back-grandma')) {
-        this.crowdPerson(x, y).setAlpha(0.6).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setDepth(0.5);
+        this.crowdPerson(x, y).setDepth(0.5);
         continue;
       }
       const who = Phaser.Utils.Array.GetRandom(EVERYDAY);
-      const c = this.add.sprite(x, y, 'crowd-back').setOrigin(0.5, 1).setScale(0.6).setFlipX(Math.random() < 0.5)
-        .setAlpha(0.7).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setDepth(0.5);
+      const c = this.add.sprite(x, y, 'crowd-back-muted').setOrigin(0.5, 1).setScale(0.6).setFlipX(Math.random() < 0.5).setDepth(0.5);
       c.play({ key: `back-${who}`, startFrame: Phaser.Math.Between(0, 3), frameRate: Phaser.Math.Between(4, 8) });
       // now and then somebody hops to be seen
       this.time.addEvent({
@@ -696,8 +695,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     // a couple of kids running laps between the crowd and the lane
     if (this.anims.exists('shopper-kid1-walk')) {
       ['kid1', 'kid2'].forEach((kid, i) => {
-        const k = this.add.sprite(i ? x2 - 40 : x1 + 40, F - 14, 'shoppers').setOrigin(0.5, 1).setScale(0.42).setAlpha(0.85).setDepth(0.55);
-        k.play({ key: `shopper-${kid}-walk`, frameRate: 16 });
+        const k = this.add.sprite(i ? x2 - 40 : x1 + 40, F - 14, 'shoppers-muted').setOrigin(0.5, 1).setScale(0.42).setDepth(0.55);
+        k.play({ key: `shopper-${kid}-walk-m`, frameRate: 16 });
         const lap = (toRight: boolean) => {
           k.setFlipX(!toRight);
           this.tweens.add({ targets: k, x: toRight ? x2 - 30 : x1 + 30, duration: Phaser.Math.Between(2600, 3600), ease: 'Linear', onComplete: () => lap(!toRight) });
@@ -803,9 +802,8 @@ export abstract class BaseLevel extends Phaser.Scene {
   /** A crowd: background shoppers you walk past, plus a few who step out into your lane and back. */
   protected crowd(x1: number, x2: number, poppers: number[]): void {
     const F = this.floorY;
-    const tints = [0xc9c3d8, 0xd8cfc3, 0xbfd3cf, 0xd8c3c3];
     for (let x = x1; x < x2; x += Phaser.Math.Between(10, 18)) {
-      this.crowdPerson(x, F - 8 - Phaser.Math.Between(0, 4), 0.62).setAlpha(0.5).setTint(Phaser.Utils.Array.GetRandom(tints)).setDepth(1);
+      this.crowdPerson(x, F - 8 - Phaser.Math.Between(0, 4), 0.62).setDepth(1);
     }
     for (const px of poppers) this.addNpc(new Popper(this, px, F, Phaser.Utils.Array.GetRandom(['npc', 'family'])));
   }
@@ -1439,8 +1437,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     const filmRows = (extrasMeta.film as string[]) ?? [];
     // the line for the kiosks
     if (this.textures.exists('shoppers')) {
-      [x1 + 14, x1 + 28, x1 + 40].forEach((qx, i) => {
-        this.crowdPerson(qx, KY - 6, 0.5).setFlipX(false).setAlpha(0.6).setDepth(0.2).setTint(CROWD_TINTS[i]);
+      [x1 + 14, x1 + 28, x1 + 40].forEach((qx) => {
+        this.crowdPerson(qx, KY - 6, 0.5).setFlipX(false).setDepth(0.2);
       });
       this.add.rectangle(x1 + 50, KY - 14, 2, 16, 0x8a8f99).setDepth(0.25);
     }

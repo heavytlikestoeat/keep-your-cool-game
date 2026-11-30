@@ -47,3 +47,5 @@ for name in ('scan', 'film'):
     sh.save(f'assets/sprites/kiosk-{name}.png')
 json.dump({'back': list(back.keys()), 'scan': list(m.get('scan', {}).keys()), 'film': list(m.get('film', {}).keys())}, open('assets/sprites/extras.json', 'w'))
 print('ok')
+import subprocess
+subprocess.run([sys.executable, 'tools/mute.py', 'assets/sprites/crowd-back.png', 'assets/sprites/crowd-back-muted.png'], check=True)

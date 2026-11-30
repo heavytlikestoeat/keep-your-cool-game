@@ -18,6 +18,8 @@ import stockersSp from '../../assets/sprites/stockers-sp.png';
 import stockersMeta from '../../assets/sprites/stockers.json';
 import ladyMeta from '../../assets/sprites/lady.json';
 import shoppersSheet from '../../assets/sprites/shoppers.png';
+import shoppersMuted from '../../assets/sprites/shoppers-muted.png';
+import crowdBackMuted from '../../assets/sprites/crowd-back-muted.png';
 import cartfamSheet from '../../assets/sprites/cartfam.png';
 import shoppersMeta from '../../assets/sprites/shoppers.json';
 import shoppersDown from '../../assets/sprites/shoppers-down.png';
@@ -59,7 +61,10 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('stockers-sp', stockersSp, { frameWidth: 64, frameHeight: 64 });
     // shoppers: four everyday people and two Shamazon order-pickers (8-frame walks), and two cart families
     this.load.spritesheet('shoppers', shoppersSheet, { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('cartfam', cartfamSheet, { frameWidth: 96, frameHeight: 64 });
+    // the same people, muddied, for the background (opaque, just not their real colors)
+    this.load.spritesheet('shoppers-muted', shoppersMuted, { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('crowd-back-muted', crowdBackMuted, { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('cartfam', cartfamSheet, { frameWidth: 96, frameHeight: shoppersMeta.cartHeight });
     this.load.spritesheet('shoppers-down', shoppersDown, { frameWidth: 64, frameHeight: 64 });
     // the shift supervisor hauling on Heavy T's scarf (Stole Paycheck green, Costmore navy)
     this.load.spritesheet('scarf-pull', scarfPull, { frameWidth: 64, frameHeight: 64 });
@@ -129,10 +134,12 @@ export class BootScene extends Phaser.Scene {
     });
     shoppersMeta.rows.forEach((who, row) => {
       const start = row * shoppersMeta.columns;
-      this.anims.create({ key: `shopper-${who}-walk`, frames: this.anims.generateFrameNumbers('shoppers', { start, end: start + shoppersMeta.lengths[row] - 1 }), frameRate: 9, repeat: -1 });
+      for (const [tex, suffix] of [['shoppers', ''], ['shoppers-muted', '-m']]) {
+        this.anims.create({ key: `shopper-${who}-walk${suffix}`, frames: this.anims.generateFrameNumbers(tex, { start, end: start + shoppersMeta.lengths[row] - 1 }), frameRate: 9, repeat: -1 });
+      }
     });
     extrasMeta.back.forEach((who, row) => {
-      this.anims.create({ key: `back-${who}`, frames: this.anims.generateFrameNumbers('crowd-back', { start: row * 4, end: row * 4 + 3 }), frameRate: 6, repeat: -1 });
+      this.anims.create({ key: `back-${who}`, frames: this.anims.generateFrameNumbers('crowd-back-muted', { start: row * 4, end: row * 4 + 3 }), frameRate: 6, repeat: -1 });
     });
     // cart families: mom loads, the toddler hoists it overhead (held a beat: the tell), and throws it
     for (let i = 0; i < shoppersMeta.carts; i++) {
