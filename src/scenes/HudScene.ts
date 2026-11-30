@@ -6,10 +6,16 @@ import type { BaseLevel } from './BaseLevel';
 
 interface TouchButton {
   key: 'left' | 'right' | 'jump' | 'down' | 'action' | 'bag';
-  zone: Phaser.Geom.Circle;
+  /** where a touch counts (bigger than the drawn button; on phones the d-pad zones fill the band) */
+  zone: { contains(x: number, y: number): boolean };
+  /** the drawn button */
+  cx: number;
+  cy: number;
   gfx: Phaser.GameObjects.Graphics;
   label: Phaser.GameObjects.Text;
   radius: number;
+  /** a toggle (crouch on phones): each tap flips it */
+  toggle?: boolean;
 }
 
 /**
@@ -45,6 +51,7 @@ export class HudScene extends Phaser.Scene {
     this.chaseEndsAt = 0;
     this.respectEndsAt = 0;
     this.flashUntil = 0;
+    this.crouchOn = false;
   }
 
   create(): void {
@@ -268,31 +275,28 @@ export class HudScene extends Phaser.Scene {
     const H = VIEW.height;
     const W = VIEW.width;
     const band = playOffset(this).x;
-    let hintX = W - 196;
-    let hintY = H - 116;
-    if (band >= 96) {
-      // a wide phone: the controls live in the bands beside the play area, off the action
-      // sized so two buttons sit side by side inside the band with a margin
-      const r = Math.min(44, (band - 20) / 4.3);
-      const L = -band / 2;
-      const R = W + band / 2;
-      const off = band * 0.22;
-      this.addButton('left', L - r * 1.15, H - 120, r, '◀');
-      this.addButton('right', L + r * 1.15, H - 120, r, '▶');
-      this.addButton('down', L, H - 120 + r * 2.1, r * 0.78, '▼');
-      this.addButton('jump', R + off, H - 120, r * 1.15, 'JUMP');
-      this.addButton('action', R - off, H - 46, r * 0.95, 'EXCUSE\nME');
-      this.addButton('bag', R - off, H - 200, r * 0.8, 'BAG');
-      hintX = R;
-      hintY = H - 250;
-    } else {
-      this.addButton('left', 55, H - 92, 44, '◀');
-      this.addButton('right', 195, H - 92, 44, '▶');
-      this.addButton('down', 125, H - 38, 32, '▼');
-      this.addButton('jump', W - 74, H - 84, 56, 'JUMP');
-      this.addButton('action', W - 196, H - 58, 44, 'EXCUSE\nME');
-      this.addButton('bag', W - 178, H - 160, 36, 'BAG');
-    }
+    // The same layout everywhere: ◀ ▶ on the left, a SNES-style diamond on the right. On a wide
+    // phone they sit in the bands beside the play area; otherwise over its bottom corners.
+    const inBands = band >= 150;
+    const leftW = inBands ? band : 260; // width of the left touch area
+    const L0 = inBands ? -band : 0;
+    const r = inBands ? Math.min(52, band * 0.21) : 44;
+    const top = H * 0.3;
+    // the whole lower area is split down the middle, so a sliding thumb never hits a dead spot
+    this.addButton('left', L0 + leftW * 0.27, H - 100, r, '◀', new Phaser.Geom.Rectangle(L0 - 40, top, leftW / 2 + 40, H - top + 40));
+    this.addButton('right', L0 + leftW * 0.73, H - 100, r, '▶', new Phaser.Geom.Rectangle(L0 + leftW / 2, top, leftW / 2, H - top + 40));
+    // bottom jump, right crouch (a toggle), left excuse me, top bag
+    const R = inBands ? W + band / 2 : W - 120;
+    const d = inBands ? Math.min(band * 0.3, 64) : 62;
+    const br = inBands ? Math.min(d * 0.62, 40) : 38;
+    const cy = H - 130;
+    this.addButton('jump', R, cy + d, br * 1.1, 'JUMP');
+    this.addButton('down', R + d, cy, br, 'CROUCH', undefined, true);
+    this.listenForToggle();
+    this.addButton('action', R - d, cy, br, 'EXCUSE\nME');
+    this.addButton('bag', R, cy - d, br, 'BAG');
+    const hintX = R;
+    const hintY = cy - d - br - 18;
     const hint = this.add
       .text(hintX, hintY, 'tap excuse me · hold to yell', { fontFamily: FONT, fontSize: '10px', color: CSS.ink, resolution: 2 })
       .setOrigin(0.5)
@@ -303,13 +307,30 @@ export class HudScene extends Phaser.Scene {
 
   private touchHint?: Phaser.GameObjects.Text;
 
-  private addButton(key: TouchButton['key'], x: number, y: number, r: number, label: string): void {
+  private addButton(key: TouchButton['key'], x: number, y: number, r: number, label: string, zone?: TouchButton['zone'], toggle = false): void {
     const gfx = this.add.graphics();
+    const small = key === 'action' || key === 'bag' || label === 'CROUCH';
     const t = this.add
-      .text(x, y, label, { fontFamily: FONT, fontSize: key === 'action' || key === 'bag' ? '12px' : '16px', fontStyle: 'bold', color: CSS.paper, align: 'center', resolution: 2 })
+      .text(x, y, label, { fontFamily: FONT, fontSize: small ? '11px' : '16px', fontStyle: 'bold', color: CSS.paper, align: 'center', resolution: 2 })
       .setOrigin(0.5);
     // hit zone is a bit bigger than the drawn button, thumbs are imprecise
-    this.buttons.push({ key, zone: new Phaser.Geom.Circle(x, y, r + 14), gfx, label: t, radius: r });
+    this.buttons.push({ key, zone: zone ?? new Phaser.Geom.Circle(x, y, r + 14), cx: x, cy: y, gfx, label: t, radius: r, toggle });
+  }
+
+  /** crouch toggle state (phones) */
+  private crouchOn = false;
+  private toggleListening = false;
+
+  /** Crouch is a toggle on phones: flip it the moment a finger lands on it. */
+  private listenForToggle(): void {
+    if (this.toggleListening) return;
+    this.toggleListening = true;
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      const cam = this.cameras.main;
+      const b = this.buttons.find((x) => x.toggle && x.zone.contains(p.x + cam.scrollX, p.y + cam.scrollY));
+      if (b) this.crouchOn = !this.crouchOn;
+    });
+    this.events.once('shutdown', () => (this.toggleListening = false));
   }
 
   update(): void {
@@ -325,13 +346,16 @@ export class HudScene extends Phaser.Scene {
         const cam = this.cameras.main;
         for (const b of this.buttons) if (b.zone.contains(p.x + cam.scrollX, p.y + cam.scrollY)) pressed[b.key] = true;
       }
+      // crouch on phones is a toggle: tap to duckwalk, tap again to stand
+      // (flipped on pointerdown, so even the quickest tap counts)
+      if (this.buttons.some((b) => b.toggle)) pressed.down = this.crouchOn;
       level.input_.touch = pressed;
       for (const b of this.buttons) {
         const down = pressed[b.key];
-        const color = b.key === 'jump' ? PALETTE.coral : b.key === 'action' ? PALETTE.blue : b.key === 'bag' ? 0x8a5a3c : PALETTE.ink;
+        const color = b.key === 'jump' ? PALETTE.coral : b.key === 'action' ? PALETTE.blue : b.key === 'bag' ? 0x8a5a3c : b.toggle ? 0x2f7d4a : PALETTE.ink;
         b.gfx.clear();
-        b.gfx.fillStyle(color, down ? 0.95 : 0.55).fillCircle(b.zone.x, b.zone.y, b.radius);
-        b.gfx.lineStyle(3, PALETTE.paper, down ? 1 : 0.6).strokeCircle(b.zone.x, b.zone.y, b.radius);
+        b.gfx.fillStyle(color, down ? 0.95 : 0.55).fillCircle(b.cx, b.cy, b.radius);
+        b.gfx.lineStyle(3, PALETTE.paper, down ? 1 : 0.6).strokeCircle(b.cx, b.cy, b.radius);
       }
     }
 
