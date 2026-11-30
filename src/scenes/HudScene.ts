@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { centerPlayArea, playOffset } from '../systems/PlayArea';
 import { VIEW, COOL, MOOD, BAG, TUG } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import type { BaseLevel } from './BaseLevel';
@@ -139,8 +140,10 @@ export class HudScene extends Phaser.Scene {
       .setVisible(false);
     this.mashBar = this.add.graphics();
 
-    if (touch) this.makeTouchControls();
-    else {
+    centerPlayArea(this, () => {
+      if (touch) this.makeTouchControls();
+    });
+    if (!touch) {
       const hint = text(VIEW.width / 2, VIEW.height - 22, '←/→ move · ↑/Space jump · ↓ duckwalk · C: tap excuse me, hold yell · X: swing the bag', 12, CSS.ink)
         .setOrigin(0.5)
         .setBackgroundColor('#F2F0EAcc')
@@ -254,21 +257,51 @@ export class HudScene extends Phaser.Scene {
   }
 
   private makeTouchControls(): void {
+    // (re)built on every resize: clear the old ones first
+    for (const b of this.buttons) {
+      b.gfx.destroy();
+      b.label.destroy();
+    }
+    this.buttons = [];
+    this.touchHint?.destroy();
     this.input.addPointer(3);
     const H = VIEW.height;
     const W = VIEW.width;
-    this.addButton('left', 55, H - 92, 44, '◀');
-    this.addButton('right', 195, H - 92, 44, '▶');
-    this.addButton('down', 125, H - 38, 32, '▼');
-    this.addButton('jump', W - 74, H - 84, 56, 'JUMP');
-    this.addButton('action', W - 196, H - 58, 44, 'EXCUSE\nME');
-    this.addButton('bag', W - 178, H - 160, 36, 'BAG');
+    const band = playOffset(this).x;
+    let hintX = W - 196;
+    let hintY = H - 116;
+    if (band >= 96) {
+      // a wide phone: the controls live in the bands beside the play area, off the action
+      // sized so two buttons sit side by side inside the band with a margin
+      const r = Math.min(44, (band - 20) / 4.3);
+      const L = -band / 2;
+      const R = W + band / 2;
+      const off = band * 0.22;
+      this.addButton('left', L - r * 1.15, H - 120, r, '◀');
+      this.addButton('right', L + r * 1.15, H - 120, r, '▶');
+      this.addButton('down', L, H - 120 + r * 2.1, r * 0.78, '▼');
+      this.addButton('jump', R + off, H - 120, r * 1.15, 'JUMP');
+      this.addButton('action', R - off, H - 46, r * 0.95, 'EXCUSE\nME');
+      this.addButton('bag', R - off, H - 200, r * 0.8, 'BAG');
+      hintX = R;
+      hintY = H - 250;
+    } else {
+      this.addButton('left', 55, H - 92, 44, '◀');
+      this.addButton('right', 195, H - 92, 44, '▶');
+      this.addButton('down', 125, H - 38, 32, '▼');
+      this.addButton('jump', W - 74, H - 84, 56, 'JUMP');
+      this.addButton('action', W - 196, H - 58, 44, 'EXCUSE\nME');
+      this.addButton('bag', W - 178, H - 160, 36, 'BAG');
+    }
     const hint = this.add
-      .text(W - 196, H - 116, 'tap excuse me · hold to yell', { fontFamily: FONT, fontSize: '10px', color: CSS.ink, resolution: 2 })
+      .text(hintX, hintY, 'tap excuse me · hold to yell', { fontFamily: FONT, fontSize: '10px', color: CSS.ink, resolution: 2 })
       .setOrigin(0.5)
       .setBackgroundColor('#F2F0EAcc');
+    this.touchHint = hint;
     this.tweens.add({ targets: hint, alpha: 0, delay: 6000, duration: 800 });
   }
+
+  private touchHint?: Phaser.GameObjects.Text;
 
   private addButton(key: TouchButton['key'], x: number, y: number, r: number, label: string): void {
     const gfx = this.add.graphics();
@@ -288,7 +321,9 @@ export class HudScene extends Phaser.Scene {
       const pressed = { left: false, right: false, jump: false, down: false, action: false, bag: false };
       for (const p of this.input.manager.pointers) {
         if (!p.isDown) continue;
-        for (const b of this.buttons) if (b.zone.contains(p.x, p.y)) pressed[b.key] = true;
+        // pointer → HUD coordinates (the HUD camera is shifted to center the play area)
+        const cam = this.cameras.main;
+        for (const b of this.buttons) if (b.zone.contains(p.x + cam.scrollX, p.y + cam.scrollY)) pressed[b.key] = true;
       }
       level.input_.touch = pressed;
       for (const b of this.buttons) {

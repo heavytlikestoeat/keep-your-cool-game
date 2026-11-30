@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { centerPlayArea } from '../systems/PlayArea';
 import { VIEW } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import { button, label } from './MenuScenes';
@@ -16,6 +17,7 @@ export class PauseScene extends Phaser.Scene {
   }
 
   create(data: { level: BaseLevel }): void {
+    centerPlayArea(this);
     const level = data.level;
     this.add.rectangle(W / 2, H / 2, W, H, PALETTE.ink, 0.72);
     label(this, W / 2, 96, 'PAUSED', 44, CSS.paper).setStroke(CSS.ink, 8);
@@ -51,6 +53,7 @@ export class TutorialScene extends Phaser.Scene {
   }
 
   create(data: { level: BaseLevel; card: TutorialCard }): void {
+    centerPlayArea(this);
     const { level, card } = data;
     const touch = this.sys.game.device.input.touch;
     this.add.rectangle(W / 2, H / 2, W, H, PALETTE.ink, 0.45);

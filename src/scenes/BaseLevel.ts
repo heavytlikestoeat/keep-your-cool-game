@@ -4,6 +4,7 @@ import { CSS, FONT, PALETTE } from '../config/palette';
 import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
 import type { TutorialCard } from './OverlayScenes';
 import { InputState } from '../systems/InputState';
+import { levelViewport } from '../systems/PlayArea';
 import { Player, type PlayerAction } from '../entities/Player';
 import { AppShopper, FreezerOpener, Npc, NpcGroup, Popper, Shuffler, SpaceHolder } from '../entities/Npc';
 import { Staff, type ChaseResult } from '../entities/Staff';
@@ -136,6 +137,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, this.worldWidth, this.worldHeight + 64);
     this.cameras.main.setBounds(0, 0, this.worldWidth, this.worldHeight);
     this.cameras.main.setZoom(VIEW.zoom);
+    levelViewport(this);
     this.cameras.main.setRoundPixels(true);
 
     const cp = this.resumeFrom;

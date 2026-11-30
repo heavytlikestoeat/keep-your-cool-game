@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { centerPlayArea } from '../systems/PlayArea';
 import type { Checkpoint } from './BaseLevel';
 import { VIEW } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
@@ -36,6 +37,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    centerPlayArea(this);
     this.cameras.main.setBackgroundColor(PALETTE.blue);
     label(this, W / 2, 96, 'KEEP YOUR COOL', 56, CSS.coral).setStroke(CSS.ink, 10);
     label(this, W / 2, 150, 'a Heavy T Likes to Eat game', 18, CSS.paper, 'italic');
@@ -69,6 +71,7 @@ export class SnapScene extends Phaser.Scene {
   }
 
   create(data: { levelKey: string; startCool: number; attempt: number; checkpoint?: Checkpoint }): void {
+    centerPlayArea(this);
     this.cameras.main.setBackgroundColor(0x2a2a2e);
 
     // overhead cutaway: Heavy T sprawled on the Costmore floor
@@ -138,6 +141,7 @@ export class JumpScene extends Phaser.Scene {
   }
 
   create(): void {
+    centerPlayArea(this);
     this.cameras.main.setBackgroundColor(PALETTE.blue);
     label(this, W / 2, 44, 'JUMP TO', 30, CSS.coral).setStroke(CSS.ink, 6);
     JUMPS.forEach((j, i) => {
@@ -158,6 +162,7 @@ export class ResultsScene extends Phaser.Scene {
   }
 
   create(r: LevelResult): void {
+    centerPlayArea(this);
     this.add.rectangle(W / 2, H / 2, W, H, PALETTE.paper, 0.94);
     label(this, W / 2, 46, r.levelName.toUpperCase(), 18, CSS.blue);
     label(this, W / 2, 98, r.tier, 54, r.tier === 'Heavy Hitter' ? CSS.coral : CSS.ink).setStroke(CSS.paper, 4);

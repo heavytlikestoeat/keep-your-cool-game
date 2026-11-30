@@ -16,7 +16,8 @@ import { PauseScene, TutorialScene } from './scenes/OverlayScenes';
   pixelArt: true,
   roundPixels: true,
   scale: {
-    mode: Phaser.Scale.FIT,
+    // fill the screen; the play area stays 768×432 in the middle (see systems/PlayArea)
+    mode: Phaser.Scale.EXPAND,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   input: { activePointers: 4 },
