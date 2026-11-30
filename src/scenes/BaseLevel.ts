@@ -1685,7 +1685,9 @@ export abstract class BaseLevel extends Phaser.Scene {
     const spawn = () => {
       const ahead = progress() > 0.2 && Math.random() < CHASE.fromAheadShare;
       // late in the run, some launch out of the crowd in a big flying leap that lands them closer to you
-      const leaper = !ahead && progress() >= CHASE.leapFrom && Math.random() < CHASE.leapShare;
+      // (but never over a prop you've knocked over: they have to run out and trip on it)
+      const trapAhead = this.chaseProps.some((pr) => pr.getData('down') && !pr.getData('spent') && pr.x > front() - 10 && pr.x < front() + CHASE.leapReach);
+      const leaper = !ahead && !trapAhead && progress() >= CHASE.leapFrom && Math.random() < CHASE.leapShare;
       const x = ahead ? edgeX + viewW + 24 : leaper ? front() : front() - CHASE.catchMargin - 10;
       const c = new ChickenChaser(this, x, leaper ? F - 30 : F, ahead ? 70 : chaserSpeed());
       if (leaper) c.leap(CHASE.leapSpeed, CHASE.leapJump);
