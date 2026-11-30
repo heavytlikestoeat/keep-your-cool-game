@@ -9,6 +9,8 @@ const tugUrl = extraArt['../../assets/sprites/heavy-t-tug.png'];
 const slipUrl = extraArt['../../assets/sprites/heavy-t-slip.png'];
 const shiverUrl = extraArt['../../assets/sprites/heavy-t-shiver.png'];
 // props
+import ladySheet from '../../assets/sprites/lady.png';
+import ladyMeta from '../../assets/sprites/lady.json';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
 const directoryUrl = propArt['../../assets/sprites/directory.png'];
 const meltUrl = extraArt['../../assets/sprites/heavy-t-melt.png'];
@@ -30,6 +32,8 @@ export class BootScene extends Phaser.Scene {
     if (tugUrl) this.load.spritesheet('heavyt-tug', tugUrl, { frameWidth: 64, frameHeight: 64 });
     if (slipUrl) this.load.spritesheet('heavyt-slip', slipUrl, { frameWidth: 64, frameHeight: 64 });
     if (shiverUrl) this.load.spritesheet('heavyt-shiver', shiverUrl, { frameWidth: 48, frameHeight: 64 });
+    // the Lady in the Big Sunglasses (self-checkout mini-boss)
+    this.load.spritesheet('lady', ladySheet, { frameWidth: ladyMeta.frameWidth, frameHeight: ladyMeta.frameHeight });
     if (directoryUrl) this.load.image('directory', directoryUrl);
   }
 
@@ -54,6 +58,15 @@ export class BootScene extends Phaser.Scene {
 
   /** Heavy T's animations, from the PixelLab sprite sheet (tags in heavy-t.json). */
   private makeHeavyTAnims(): void {
+    {
+      const t = ladyMeta.tags as Record<string, number[]>;
+      const fr = (k: string, from = 0) => this.anims.generateFrameNumbers('lady', { start: t[k][0] + from, end: t[k][1] });
+      this.anims.create({ key: 'lady-idle', frames: fr('idle'), frameRate: 6, repeat: -1, yoyo: true });
+      this.anims.create({ key: 'lady-walk', frames: fr('walk'), frameRate: 10, repeat: -1 });
+      // the first frames of the run are her winding up; loop the full-speed ones
+      this.anims.create({ key: 'lady-run', frames: fr('run', 3), frameRate: 12, repeat: -1 });
+      this.anims.create({ key: 'lady-point', frames: fr('point'), frameRate: 14, repeat: 0 });
+    }
     if (this.textures.exists('heavyt-shiver')) {
       this.anims.create({ key: 'heavyt-shiver', frames: this.anims.generateFrameNumbers('heavyt-shiver'), frameRate: 14, repeat: -1 });
     }

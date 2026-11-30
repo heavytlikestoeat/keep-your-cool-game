@@ -228,7 +228,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.charge.clear();
   }
 
-  /** Bounced off something soft (the Red Hat Lady's hat). */
+  /** Bounced off something soft (the Sunglasses Lady's big hair). */
   bounce(vy: number): void {
     this.body_.setVelocityY(vy);
   }

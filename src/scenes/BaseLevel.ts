@@ -9,6 +9,7 @@ import { Player, type PlayerAction } from '../entities/Player';
 import { AppShopper, FreezerOpener, Npc, NpcGroup, Popper, Shuffler, SpaceHolder } from '../entities/Npc';
 import { Staff, type ChaseResult } from '../entities/Staff';
 import { ChickenChaser } from '../entities/ChickenChaser';
+import ladyMeta from '../../assets/sprites/lady.json';
 import { saveBest, tierFor } from '../systems/Progress';
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -62,6 +63,8 @@ interface CheckpointSign {
   lit: boolean;
 }
 /** Muted shirt colors for crowds. */
+/** single-frame poses on the lady sheet (see assets/sprites/lady.json) */
+const LADY_FRAMES = { flat: (ladyMeta.tags as Record<string, number[]>).flat[0], guard: (ladyMeta.tags as Record<string, number[]>).guard[0] };
 const CROWD_TINTS = [0xc9c3d8, 0xd8cfc3, 0xbfd3cf, 0xd8c3c3, 0xe6d3a3, 0xb8c8e0, 0xe0b8c8];
 /** Where the "you are here" star sits on the directory sign, from its bottom center. */
 const DIRECTORY_STAR = { x: 4, y: 33 };
@@ -926,14 +929,14 @@ export abstract class BaseLevel extends Phaser.Scene {
     });
   }
 
-  // ---------- the Red Hat Lady: self-checkout ----------
+  // ---------- the Lady in the Big Sunglasses: self-checkout ----------
 
   /**
    * Self-checkout, the Level 1 mini-boss. You never fight her. A short cutscene, then the screen
    * locks: hold C at your kiosk to scan your items while she dashes around ranting (touching her costs
    * Cool). Twice an "unexpected item" locks your kiosk until a clerk comes to override it. Each item
    * scanned fills one segment of the Viral meter (her health bar) and brings out more phones; on the
-   * last item she goes viral and storms out. Landing on her hat blinds her for a moment.
+   * last item she goes viral and storms out. Landing on her big hair flattens her blowout: she's busy fixing it for a moment.
    */
   protected selfCheckout(x1: number, items: string[]): void {
     const F = this.floorY;
@@ -955,10 +958,11 @@ export abstract class BaseLevel extends Phaser.Scene {
       const phone = this.add.image(bx + 6, F - 46, 'phone').setDepth(0.45).setVisible(false);
       return { w, phone };
     });
-    const lady = this.physics.add.image(x1 + 300, F, 'redhat').setOrigin(0.5, 1).setDepth(6);
+    const lady = this.physics.add.sprite(x1 + 300, F, 'lady').setOrigin(0.5, 1).setDepth(6).play('lady-idle');
+    lady.setFlipX(true); // she starts facing the kiosks (left)
     const lb = lady.body as Phaser.Physics.Arcade.Body;
     // only her body is solid; the top of the crown doesn't count, so a normal jump clears her
-    lb.setAllowGravity(false).setImmovable(true).setSize(22, 38).setOffset(4, 12);
+    lb.setAllowGravity(false).setImmovable(true).setSize(22, 44).setOffset(21, 18);
     const walls = [x1 - 4, x2 + 4].map((wx) => {
       const r = this.add.rectangle(wx, F - 108, 8, 216, 0x000000, 0);
       this.solids.add(r);
@@ -988,7 +992,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     // the tell: she stops, stomps and points before every dash
     let windupUntil = 0;
     let windupTarget = 0;
-    // fighting back: land on the hat and it jams down over her eyes
+    // fighting back: land on her big hair and it flattens; she's busy fluffing it back up
     let blindUntil = 0;
     let guardUntil = 0;
     let retortAt = 0;
@@ -1003,8 +1007,8 @@ export abstract class BaseLevel extends Phaser.Scene {
       const p = this.player;
       p.bounce(-300);
       if (this.time.now < guardUntil || blind()) {
-        // she's holding her hat down now: you just bounce off
-        retort(['Not AGAIN.', 'I am HOLDING it, thank you.', 'Touch the hat. I DARE you.']);
+        // she's guarding her hair with both hands now: you just bounce off
+        retort(['Not the HAIR.', 'Hands OFF the hair.', 'I JUST had this done.']);
         return;
       }
       // she gets over it faster the closer you are to done
@@ -1018,11 +1022,11 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.tweens.add({ targets: lady, angle: { from: -7, to: 7 }, duration: 180, yoyo: true, repeat: Math.max(0, Math.floor(blindMs / 360) - 1), onComplete: () => lady.setAngle(0) });
       this.floatText(lady.x, lady.y - 50, '?!', CSS.coral);
       retortAt = 0;
-      retort(['WHO turned off the LIGHTS?', 'I CAN\'T SEE. I can\'t see!', 'Is this a ROBBERY?']);
+      retort(['MY BLOWOUT!', 'Do you know what this COST?', 'I had a FOUR o\'clock!']);
       this.time.delayedCall(blindMs, () => {
         if (phase !== 'fight') return;
         retortAt = 0;
-        retort(['Oh, you are DONE.', 'Now I\'m ANGRY.', 'I saw that. I SAW that.']);
+        retort(['Oh, you are DONE.', 'I\'m calling CORPORATE.', 'I saw that. I SAW that.']);
         ladyNext = this.time.now + 300;
       });
     };
@@ -1039,7 +1043,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.physics.add.overlap(this.player, lady, () => {
         if (phase !== 'fight') return;
         const pb = this.player.body as Phaser.Physics.Arcade.Body;
-        // coming down on the brim: a stomp, not a bump
+        // coming down on her hair: a stomp, not a bump
         if (pb.velocity.y > 0 && pb.bottom <= lb.top + 10) return stomp();
         if (blind()) return;
         if (this.player.hurt(lady.x)) {
@@ -1062,7 +1066,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       walls.forEach((r) => ((r.body as Phaser.Physics.Arcade.StaticBody).enable = true));
       this.ladySays(lady, 'WHY. IS IT. BEEPING.');
       this.tweens.add({ targets: lady, x: lady.x + 3, duration: 60, yoyo: true, repeat: 6 });
-      this.time.delayedCall(1400, () => this.events.emit('cast-intro', 'The Lady in the Red Hat', 'Has never once been wrong. Ask her.'));
+      this.time.delayedCall(1400, () => this.events.emit('cast-intro', 'The Lady in the Big Sunglasses', 'Has never once been wrong. Ask her.'));
       this.time.delayedCall(3200, () => {
         this.ladySays(lady, 'YOU. Are you STAFF?');
         p.frozen = false;
@@ -1085,8 +1089,24 @@ export abstract class BaseLevel extends Phaser.Scene {
       });
     });
 
+    // her pose follows what she's doing
+    const pose = (time: number) => {
+      const play = (k: string) => lady.anims.currentAnim?.key !== k && lady.play(k);
+      if (blind()) {
+        lady.anims.stop();
+        lady.setFrame(LADY_FRAMES.flat);
+      } else if (ladyDashing) play('lady-run');
+      else if (windupUntil) {
+        if (lady.anims.currentAnim?.key !== 'lady-point') lady.play('lady-point');
+      } else if (time < guardUntil) {
+        lady.anims.stop();
+        lady.setFrame(LADY_FRAMES.guard);
+      } else play('lady-idle');
+    };
+
     this.tickers.push((time, delta) => {
       if (phase !== 'fight' || this.finished) return;
+      pose(time);
       const p = this.player;
       const progress = scanned / total;
       // --- her: rant, dash somewhere (more and more often at you), rant again; faster as you scan ---
@@ -1182,15 +1202,15 @@ export abstract class BaseLevel extends Phaser.Scene {
     });
   }
 
-  private ladySays(lady: Phaser.GameObjects.Image, text: string): void {
+  private ladySays(lady: Phaser.GameObjects.Sprite, text: string): void {
     // one bubble at a time: a new line replaces the last
     (lady.getData('bubble') as Phaser.GameObjects.Text | undefined)?.destroy();
     const b = this.add
-      .text(lady.x, lady.y - 54, text, { fontFamily: FONT, fontSize: '8px', fontStyle: 'bold', color: '#D7263D', backgroundColor: '#F2F0EA', padding: { x: 2, y: 1 }, resolution: 4 })
+      .text(lady.x, lady.y - 64, text, { fontFamily: FONT, fontSize: '8px', fontStyle: 'bold', color: '#D7263D', backgroundColor: '#F2F0EA', padding: { x: 2, y: 1 }, resolution: 4 })
       .setOrigin(0.5, 1)
       .setDepth(55);
     lady.setData('bubble', b);
-    const follow = this.time.addEvent({ delay: 16, loop: true, callback: () => b.active && b.setPosition(lady.x, lady.y - 54) });
+    const follow = this.time.addEvent({ delay: 16, loop: true, callback: () => b.active && b.setPosition(lady.x, lady.y - 64) });
     this.time.delayedCall(1300, () => {
       follow.remove(false);
       b.destroy();
@@ -1199,7 +1219,7 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   /** Last item scanned: she goes viral and storms out; Heavy T takes his receipt and walks out. */
   private selfCheckoutDone(
-    lady: Phaser.Physics.Arcade.Image,
+    lady: Phaser.Physics.Arcade.Sprite,
     lb: Phaser.Physics.Arcade.Body,
     walls: Phaser.GameObjects.Rectangle[],
     ring: Phaser.GameObjects.Graphics,
@@ -1221,7 +1241,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.ladySays(lady, 'Stop FILMING me!');
     this.time.delayedCall(1200, () => {
       this.ladySays(lady, 'I will be leaving a REVIEW');
-      lady.setFlipX(false);
+      lady.setFlipX(false).play('lady-walk');
       this.tweens.add({ targets: lady, x: lady.x + 420, duration: 1400, ease: 'Quad.easeIn', onComplete: () => lady.destroy() });
     });
     this.time.delayedCall(2700, () => {

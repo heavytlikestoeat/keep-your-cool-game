@@ -13,7 +13,7 @@ const SP_GREEN_CSS = '#2F7D4A';
  *
  *   1. Stole Paycheck lot (0–900): the spot stealer (excuse me / yell tutorial), potholes (jump tutorial)
  *   2. Stole Paycheck (900–6520): produce, four aisles with end caps, the bag lesson, the butcher
- *      counter round, self-checkout (the Red Hat Lady mini-boss)
+ *      counter round, self-checkout (the Lady in the Big Sunglasses, mini-boss)
  *   3. Costmore lot (6520–10460): the car-at-the-camera intro, two long parked rows (backers at the
  *      ends, a space holder in the middle), aisles with one car at a time, potholes, the gas station
  *   4. Costmore (10460–17310): the membership checker (duckwalk tutorial), the TV wall and the Wide
@@ -180,7 +180,7 @@ export class Level1Scene extends BaseLevel {
     this.addPickup('ingredient', 5590, 128);
     this.addPickup('coupon', 5770, F - 52);
 
-    // self-checkout: the Red Hat Lady (mini-boss). Checkpoint right before her cutscene.
+    // self-checkout: the Lady in the Big Sunglasses (mini-boss). Checkpoint right before her cutscene.
     this.checkpoint(6040);
     this.selfCheckout(6070, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles']);
     this.add.rectangle(6512, F - 30, 16, 60, SP_GREEN).setDepth(1);

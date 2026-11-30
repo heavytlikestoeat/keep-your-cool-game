@@ -127,7 +127,7 @@ const JUMPS: { name: string; x: number; chaseSkip?: number }[] = [
   { name: 'Stole Paycheck lot', x: 40 },
   { name: 'Stole Paycheck store', x: 962 },
   { name: 'Butcher counter', x: 3972 },
-  { name: 'Red Hat Lady', x: 6052 },
+  { name: 'Sunglasses Lady', x: 6052 },
   { name: 'Costmore lot', x: 6822 },
   { name: 'Costmore store', x: 10502 },
   { name: 'Freezers + trains', x: 14162 },
