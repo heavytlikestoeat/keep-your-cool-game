@@ -25,6 +25,17 @@ export class ChickenChaser extends Staff {
 
   /** until when they're down after tripping over something you knocked over */
   downUntil = 0;
+  /** mid-leap out of the crowd: keep flying until they land */
+  private leapingSince = 0;
+
+  /** Launch out of the crowd in a big flying leap toward Heavy T. */
+  leap(vx: number, vy: number): void {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setVelocity(vx, vy);
+    this.leapingSince = this.time();
+    this.setFlipX(vx < 0);
+    this.say(Phaser.Utils.Array.GetRandom(['CHICKEEEN', 'I played college ball', 'MOVE', 'outta my WAY']), 1000);
+  }
 
   /** Tripped over a mop bucket or the flowers: down for a moment, stars, then back up. Nobody's hurt. */
   trip(ms: number): void {
@@ -60,6 +71,14 @@ export class ChickenChaser extends Staff {
       return;
     }
     const body = this.body as Phaser.Physics.Arcade.Body;
+    if (this.leapingSince) {
+      // still in the air from the leap: let it carry them
+      if (body.blocked.down && this.time() - this.leapingSince > 150) this.leapingSince = 0;
+      else {
+        this.bubble?.setPosition(this.x, this.y - 50);
+        return;
+      }
+    }
     const dx = target.x - this.x;
     const dir = Math.sign(dx) || 1;
     body.setVelocityX(dir * this.speed);

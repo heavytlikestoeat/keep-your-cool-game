@@ -104,17 +104,18 @@ export const CHASE = {
   /** a new chaser every this many ms, from the start of the run to the end */
   spawnEveryStart: 6500,
   spawnEveryEnd: 1300,
-  /** most chasers on screen at once: one early, two from `midAt`, four from `lateAt` (the chaos) */
-  maxChasersEarly: 1,
-  maxChasersMid: 2,
-  maxChasersLate: 4,
-  midAt: 0.25,
+  /** the ramp: most chasers on screen at once goes 1, 2, 3, 4 at these points in the run */
+  maxChasers: [1, 2, 3, 4],
+  rampAt: [0.2, 0.45, 0.7],
+  /** from here on the chasers are a touch faster than Heavy T (and some leap out of the crowd) */
   lateAt: 0.62,
   /** share of chasers who come at you from up ahead instead of from behind */
   fromAheadShare: 0,
-  /** in the last stretch, this share of chasers vault over the shelves and land this far behind you */
-  shortcutShare: 0.6,
-  shortcutBehind: [70, 120] as [number, number],
+  /** from `leapFrom` on, this share of chasers launch out of the crowd in a flying leap (lands ~200 px out) */
+  leapFrom: 0.55,
+  leapShare: 0.5,
+  leapSpeed: 250,
+  leapJump: -380,
   /** knock over a prop (C or X when you're next to it): the first chaser who runs into it goes down
    * for a moment. One prop, one chaser; the crowd doesn't slow down */
   propReach: 40,
