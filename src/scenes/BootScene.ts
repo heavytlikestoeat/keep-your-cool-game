@@ -31,6 +31,9 @@ import extrasMeta from '../../assets/sprites/extras.json';
 import phoneHand0 from '../../assets/sprites/phone-hand-0.png';
 import phoneHand1 from '../../assets/sprites/phone-hand-1.png';
 import cybertruck from '../../assets/sprites/cybertruck.png';
+import chasersSheet from '../../assets/sprites/chasers.png';
+import chasersMuted from '../../assets/sprites/chasers-muted.png';
+import chasersMeta from '../../assets/sprites/chasers.json';
 import butcherSheet from '../../assets/sprites/butcher.png';
 import butcherMeta from '../../assets/sprites/butcher.json';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
@@ -76,6 +79,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('crowd-back', crowdBack, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('kiosk-scan', kioskScan, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('kiosk-film', kioskFilm, { frameWidth: 64, frameHeight: 64 });
+    // chicken chasers: three people in skin-tone/outfit variants (rows), staff-style moves; muted for the mob
+    this.load.spritesheet('chasers', chasersSheet, { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('chasers-muted', chasersMuted, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('butcher-sp', butcherSheet, { frameWidth: butcherMeta.frameWidth, frameHeight: butcherMeta.frameHeight });
     this.load.spritesheet('lady', ladySheet, { frameWidth: ladyMeta.frameWidth, frameHeight: ladyMeta.frameHeight });
     if (directoryUrl) this.load.image('directory', directoryUrl);
@@ -149,6 +155,18 @@ export class BootScene extends Phaser.Scene {
         key: `cartfam-${i}`,
         frames: Array.from({ length: n }, (_, f) => ({ key: 'cartfam', frame: i * n + f, duration: hold.includes(f) ? CART.holdMs : CART.frameMs })),
         repeat: -1,
+      });
+    }
+    {
+      const t = chasersMeta.tags as Record<string, number[]>;
+      const rates: Record<string, [number, number]> = { idle: [1, -1], run: [13, -1], grab: [10, -1], stum: [12, 0], look: [6, 0] };
+      chasersMeta.rows.forEach((who, row) => {
+        const at = (i: number) => row * chasersMeta.columns + i;
+        for (const [move, [a, b]] of Object.entries(t)) {
+          const [rate, repeat] = rates[move];
+          this.anims.create({ key: `chasers-${who}-${move}`, frames: this.anims.generateFrameNumbers('chasers', { start: at(a), end: at(b) }), frameRate: rate, repeat, yoyo: move === 'grab' });
+        }
+        this.anims.create({ key: `chasers-m-${who}-run`, frames: this.anims.generateFrameNumbers('chasers-muted', { start: at(t.run[0]), end: at(t.run[1]) }), frameRate: 13, repeat: -1 });
       });
     }
     {

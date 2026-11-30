@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { CHASE, PLAYER } from '../config/tuning';
 import { Staff } from './Staff';
+import chasersMeta from '../../assets/sprites/chasers.json';
 
 /**
  * A shopper who wants your rotisserie chicken. Runs at Heavy T (faster than the crowd behind him),
@@ -11,9 +12,9 @@ import { Staff } from './Staff';
 export class ChickenChaser extends Staff {
   speed: number;
 
-  constructor(scene: Phaser.Scene, x: number, floorY: number, speed: number, tint: number) {
-    super(scene, x, floorY, Phaser.Utils.Array.GetRandom(['MY CHICKEN', 'THAT ONE IS MINE', 'CHICKEN!!', 'Sir. SIR. The bird.']), 'npc');
-    this.setTint(tint);
+  constructor(scene: Phaser.Scene, x: number, floorY: number, speed: number, who?: string) {
+    const drawn = scene.textures.exists('chasers');
+    super(scene, x, floorY, Phaser.Utils.Array.GetRandom(['MY CHICKEN', 'THAT ONE IS MINE', 'CHICKEN!!', 'Sir. SIR. The bird.']), drawn ? 'chasers' : 'npc', drawn ? (who ?? Phaser.Utils.Array.GetRandom(chasersMeta.rows)) : undefined);
     this.speed = speed;
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(true).setGravityY(PLAYER.gravity);
@@ -43,7 +44,8 @@ export class ChickenChaser extends Staff {
     this.downUntil = this.time() + ms;
     (this.body as Phaser.Physics.Arcade.Body).setVelocityX(0);
     this.say(Phaser.Utils.Array.GetRandom(['WHOA', 'who put THAT there', 'my KNEE— I mean I\'m fine']), 1100);
-    this.scene.tweens.add({ targets: this, angle: this.flipX ? 80 : -80, duration: 200, yoyo: true, hold: ms - 400 });
+    if (this.kit) this.move('stum');
+    else this.scene.tweens.add({ targets: this, angle: this.flipX ? 80 : -80, duration: 200, yoyo: true, hold: ms - 400 });
     for (let i = 0; i < 3; i++) {
       const star = this.scene.add.star(this.x, this.y - 30, 5, 2, 4, 0xf2c230).setDepth(30).setStrokeStyle(1, 0x1f2340);
       this.scene.tweens.addCounter({
@@ -82,6 +84,7 @@ export class ChickenChaser extends Staff {
     const dx = target.x - this.x;
     const dir = Math.sign(dx) || 1;
     body.setVelocityX(dir * this.speed);
+    this.move('run');
     this.setFlipX(dir < 0);
     const onGround = body.blocked.down;
     // something in the way, or Heavy T is up on something just ahead: jump

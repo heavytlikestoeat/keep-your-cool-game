@@ -10,6 +10,7 @@ import { EVERYDAY, shopperFrame, AppShopper, FreezerOpener, Npc, NpcGroup, Poppe
 import { Staff, type ChaseResult } from '../entities/Staff';
 import { ChickenChaser } from '../entities/ChickenChaser';
 import phoneMeta from '../../assets/sprites/phone-hand.json';
+import chasersMeta from '../../assets/sprites/chasers.json';
 import extrasMeta from '../../assets/sprites/extras.json';
 import ladyMeta from '../../assets/sprites/lady.json';
 import stockersMeta from '../../assets/sprites/stockers.json';
@@ -1640,14 +1641,15 @@ export abstract class BaseLevel extends Phaser.Scene {
     let runStart = 0;
     const chasers: ChickenChaser[] = [];
     // the crowd: shoppers and carts packed at the left edge of the screen
+    // the mob: chasers in muddied colors, running in place; the ones who break out come at you in full color
     const crowd = Array.from({ length: 12 }, (_, i) => {
-      const key = i % 3 === 2 ? 'parent-cart' : i % 2 ? 'family' : 'npc';
-      return this.add
-        .image(0, F, key)
-        .setOrigin(0.5, 1)
-        .setDepth(12)
-        .setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS))
-        .setVisible(false);
+      if (!this.textures.exists('chasers-muted')) {
+        const key = i % 3 === 2 ? 'parent-cart' : i % 2 ? 'family' : 'npc';
+        return this.add.sprite(0, F, key).setOrigin(0.5, 1).setDepth(12).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setVisible(false);
+      }
+      const who = chasersMeta.rows[i % chasersMeta.rows.length];
+      return this.add.sprite(0, F, 'chasers-muted').setOrigin(0.5, 1).setDepth(12).setVisible(false)
+        .play({ key: `chasers-m-${who}-run`, startFrame: i % 8, frameRate: 12 + (i % 3) });
     });
     const crowdShade = this.add.rectangle(0, F - 80, 60, 160, 0x1a2238, 0.18).setOrigin(1, 0.5).setDepth(11.9).setVisible(false);
     const placeCrowd = (time: number) => {
@@ -1669,7 +1671,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       // late in the run, some launch out of the crowd in a big flying leap that lands them closer to you
       const leaper = !ahead && progress() >= CHASE.leapFrom && Math.random() < CHASE.leapShare;
       const x = ahead ? edgeX + viewW + 24 : leaper ? edgeX + CHASE.catchMargin : edgeX - 10;
-      const c = new ChickenChaser(this, x, leaper ? F - 30 : F, ahead ? 70 : chaserSpeed(), Phaser.Utils.Array.GetRandom(CROWD_TINTS));
+      const c = new ChickenChaser(this, x, leaper ? F - 30 : F, ahead ? 70 : chaserSpeed());
       if (leaper) c.leap(CHASE.leapSpeed, CHASE.leapJump);
       c.setData('ahead', ahead).setData('born', this.time.now);
       chasers.push(c);

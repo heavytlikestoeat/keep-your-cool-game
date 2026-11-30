@@ -1,0 +1,196 @@
+{
+ "people": {
+  "mom": {
+   "run": [
+    "zkqb89",
+    "smrbhv",
+    "5xlfq2",
+    "ee6jqv",
+    "3atww1",
+    "fcbqk0",
+    "8m1b3z",
+    "s51r31"
+   ],
+   "grab": [
+    "fax31j",
+    "dr05pc",
+    "pykrn7",
+    "t5luhf",
+    "z27t30",
+    "vfofke"
+   ],
+   "stum": [
+    "dwxj4j",
+    "2va45d",
+    "7c0uhx",
+    "pperww",
+    "i5ay44",
+    "pgyesu"
+   ],
+   "look": [
+    "24yzwv",
+    "j2hjms",
+    "h03dnb",
+    "79atxs"
+   ],
+   "variants": [
+    {
+     "name": "a"
+    },
+    {
+     "name": "b",
+     "skin": [
+      132,
+      82,
+      56
+     ],
+     "hue": 0.45,
+     "hair": [
+      40,
+      28,
+      22
+     ]
+    },
+    {
+     "name": "c",
+     "skin": [
+      196,
+      138,
+      98
+     ],
+     "hue": 0.25,
+     "hair": [
+      110,
+      62,
+      34
+     ]
+    }
+   ],
+   "hairBand": [
+    0.08,
+    0.14
+   ],
+   "keepHues": [
+    [
+     0.08,
+     0.14
+    ]
+   ],
+   "satMin": 0.12
+  },
+  "dad": {
+   "run": [
+    "r8y2rg",
+    "vtotfh",
+    "or4gci",
+    "2w5eo0",
+    "4bodh1",
+    "o5mvr0",
+    "bo0gbl",
+    "7i9hkm"
+   ],
+   "grab": [
+    "39p0r4",
+    "0i2he2",
+    "i3gjkn",
+    "cib1mg",
+    "r0t67p",
+    "xigjbb"
+   ],
+   "stum": [
+    "qlgfad",
+    "kktzfp",
+    "3ck1mz",
+    "0qk5z1",
+    "02srsx",
+    "8g1g5u"
+   ],
+   "look": [
+    "b6ziux",
+    "cy963a",
+    "1xnjd9",
+    "mkc4ja"
+   ],
+   "variants": [
+    {
+     "name": "a"
+    },
+    {
+     "name": "b",
+     "skin": [
+      232,
+      172,
+      135
+     ],
+     "hue": 0.33
+    },
+    {
+     "name": "c",
+     "skin": [
+      188,
+      128,
+      88
+     ],
+     "hue": 0.6
+    }
+   ]
+  },
+  "grandpa": {
+   "run": [
+    "itzew0",
+    "90pv6f",
+    "xohbho",
+    "b1f6da",
+    "j1dywk",
+    "ncwey6",
+    "cmca4s",
+    "jh0q0i"
+   ],
+   "grab": [
+    "ej3qym",
+    "a1gmgo",
+    "9ahhic",
+    "27juov",
+    "5mg3qz",
+    "zzmrza"
+   ],
+   "stum": [
+    "0h65no",
+    "v32k3p",
+    "3gdq3f",
+    "150ab5",
+    "2zzgtk",
+    "etsn4c"
+   ],
+   "look": [
+    "3hs76t",
+    "6etv03",
+    "og4jtb",
+    "hjzqix"
+   ],
+   "variants": [
+    {
+     "name": "a"
+    },
+    {
+     "name": "b",
+     "skin": [
+      116,
+      70,
+      46
+     ],
+     "hue": 0.3
+    },
+    {
+     "name": "c",
+     "skin": [
+      240,
+      190,
+      160
+     ],
+     "hue": 0.6
+    }
+   ]
+  }
+ }
+}

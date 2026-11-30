@@ -38,6 +38,7 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
   constructor(scene: Phaser.Scene, x: number, floorY: number, opening = 'SIR! SIR!!', texture = 'staff', who?: string) {
     super(scene, x, floorY, texture);
     if (texture.startsWith('staff-')) this.kit = `${texture}-${who ?? Phaser.Utils.Array.GetRandom(['a', 'b', 'd'])}`;
+    else if (texture === 'chasers' && who) this.kit = `chasers-${who}`;
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setOrigin(0.5, 1).setDepth(9);
