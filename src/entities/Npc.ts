@@ -6,7 +6,9 @@ import { PALETTE, FONT } from '../config/palette';
 export const EVERYDAY = ['grandma', 'dad', 'list', 'shorts'];
 export const PICKERS = ['picker', 'picker2'];
 export const KIDS = ['kid1', 'kid2'];
-const SHOPPER_ROWS = [...EVERYDAY, ...PICKERS, ...KIDS];
+/** one-off characters that live on the same sheet (the parking-lot tech bro) */
+export const SPECIALS = ['bro'];
+const SHOPPER_ROWS = [...EVERYDAY, ...PICKERS, ...KIDS, ...SPECIALS];
 /** the kids are drawn on the same canvas as the grown-ups; this brings them down to kid height */
 const KID_SCALE = 0.68;
 /** The sheet frame of a shopper standing still (their first walk frame). */
@@ -21,6 +23,8 @@ export interface NpcOptions {
   speed: number;
   ignoresYell?: boolean;
   label?: string;
+  /** pick this drawn shopper instead of a random one */
+  kit?: string;
 }
 
 /**
@@ -54,7 +58,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     if (scene.textures.exists('shoppers')) {
       const pool = opts.texture === 'appshopper' ? PICKERS : opts.texture === 'npc-kid' ? KIDS : opts.texture === 'npc' || opts.texture === 'family' ? EVERYDAY : undefined;
       if (pool) {
-        this.kit = Phaser.Utils.Array.GetRandom(pool);
+        this.kit = opts.kit && (pool.includes(opts.kit) || SPECIALS.includes(opts.kit)) ? opts.kit : Phaser.Utils.Array.GetRandom(pool);
         this.setTexture('shoppers', shopperFrame(this.kit));
         if (pool === KIDS) this.baseScale = KID_SCALE;
         this.setScale(this.baseScale);
@@ -95,9 +99,10 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
 
   /** Walk while moving (by velocity or a tween), stand still otherwise; knocked over stops the feet. */
   private animateWalk(): void {
+    if (this.state === 'dizzy' || this.texture.key !== 'shoppers') return;
     const moved = Math.abs(this.x - this.lastX) > 0.05;
     this.lastX = this.x;
-    if (moved && this.state !== 'dizzy') {
+    if (moved) {
       if (!this.anims.isPlaying) this.play({ key: `shopper-${this.kit}-walk`, frameRate: PICKERS.includes(this.kit!) ? 13 : 9 });
     } else if (this.anims.isPlaying) {
       this.anims.stop();
@@ -169,10 +174,66 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     this.clearTimers();
     this.state = 'dizzy';
     const dir = this.x >= fromX ? 1 : -1;
-    this.scene.tweens.add({ targets: this, x: this.x + dir * 16, angle: dir * 82, duration: 180, ease: 'Quad.out' });
     this.say(Phaser.Utils.Array.GetRandom(['OOF!', 'my CART!', 'whoa!', '@#!']), 1000, PALETTE.coral);
+    if (this.kit && this.scene.textures.exists('shoppers-down')) return this.flop(dir);
+    this.scene.tweens.add({ targets: this, x: this.x + dir * 16, angle: dir * 82, duration: 180, ease: 'Quad.out' });
     this.fade(true);
     this.later(BAG.knockedDownMs, () => this.returnToLane());
+  }
+
+  /**
+   * Knocked off their feet: a short arc away from the bag, tipping over in the air, then they land
+   * flat on the floor in a heap (their own knocked-down pose), bounce once, and lie there seeing stars.
+   * Cartoon only: nobody's hurt, they get up and carry on.
+   */
+  private flop(dir: number): void {
+    const scene = this.scene;
+    const F = this.homeY;
+    this.anims.stop();
+    this.asideDx = 0;
+    this.setAlpha(1).setDepth(4).setFlipX(dir < 0);
+    const startX = this.x;
+    const landX = Phaser.Math.Clamp(startX + dir * BAG.flopDistance, this.minX - 40, this.maxX + 40);
+    scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: BAG.flopAirMs,
+      onUpdate: (tw) => {
+        const t = tw.getValue() ?? 0;
+        this.x = startX + (landX - startX) * t;
+        this.y = F - Math.sin(t * Math.PI) * BAG.flopHeight;
+        this.angle = dir * 90 * Phaser.Math.Easing.Quadratic.In(t);
+      },
+      onComplete: () => {
+        if (this.state !== 'dizzy') return;
+        // on the floor: the lying-down pose, a little bounce, a puff of dust, stars
+        this.angle = 0;
+        this.setTexture('shoppers-down', SHOPPER_ROWS.indexOf(this.kit!)).setFlipX(dir < 0);
+        this.y = F;
+        scene.tweens.add({ targets: this, y: F - 4, duration: 90, yoyo: true, ease: 'Quad.out' });
+        scene.tweens.add({ targets: this, scaleY: this.baseScale * 0.85, duration: 70, yoyo: true });
+        for (let i = 0; i < 5; i++) {
+          const d = scene.add.circle(this.x + Phaser.Math.Between(-18, 18), F - 2, Phaser.Math.Between(2, 4), 0xd8d2c4, 0.9).setDepth(4.5);
+          scene.tweens.add({ targets: d, y: d.y - Phaser.Math.Between(4, 10), x: d.x + Phaser.Math.Between(-8, 8), alpha: 0, scale: 1.8, duration: 450, onComplete: () => d.destroy() });
+        }
+        const stars = scene.add.text(this.x + dir * 12, F - 22 * this.baseScale, '★ ✦ ★', { fontFamily: FONT, fontSize: '8px', color: '#E8B23A', resolution: 4 }).setOrigin(0.5).setDepth(6);
+        scene.tweens.add({ targets: stars, angle: 360, duration: 900, repeat: -1 });
+        scene.tweens.add({ targets: stars, x: stars.x + 3, duration: 300, yoyo: true, repeat: -1 });
+        this.later(BAG.knockedDownMs, () => {
+          stars.destroy();
+          this.getUp();
+        });
+      },
+    });
+  }
+
+  /** Back on their feet with a little hop, grumbling, then back to shopping. */
+  private getUp(): void {
+    if (!this.kit) return this.returnToLane();
+    this.setTexture('shoppers', shopperFrame(this.kit));
+    this.scene.tweens.add({ targets: this, y: this.homeY - 6, duration: 120, yoyo: true, ease: 'Quad.out' });
+    this.say(Phaser.Utils.Array.GetRandom(['rude.', 'unbelievable', '*dusts off*', 'I have a lawyer']), 900);
+    this.returnToLane();
   }
 
   /** While Heavy T has everyone's respect, people jump out of his way. */
@@ -196,14 +257,38 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     this.fade(false);
   }
 
+  /** how far a drawn shopper walked sideways to get out of the lane (they walk back the same way) */
+  private asideDx = 0;
+
   private fade(back: boolean): void {
+    // greybox people just slide into the background lane
+    if (!this.kit) {
+      this.scene.tweens.add({ targets: this, alpha: back ? 0.4 : 1, scale: (back ? 0.85 : 1) * this.baseScale, y: back ? this.homeY - 6 : this.homeY, duration: 180 });
+      this.setDepth(back ? 1 : 5);
+      return;
+    }
+    // drawn shoppers take a couple of real steps: sideways, away from Heavy T, and up into the back lane
+    const px = (this.scene as Phaser.Scene & { player?: { x: number } }).player?.x ?? this.x - 1;
+    let dx = 0;
+    if (back) {
+      const away = this.x >= px ? 1 : -1;
+      dx = Phaser.Math.Clamp(this.x + away * ACTION.stepAsideDx, this.minX - 20, this.maxX + 20) - this.x;
+      this.asideDx = dx;
+    } else {
+      dx = -this.asideDx;
+      this.asideDx = 0;
+    }
+    if (dx !== 0) this.setFlipX(dx < 0);
     this.scene.tweens.add({
       targets: this,
-      alpha: back ? 0.4 : 1,
-      scale: (back ? 0.85 : 1) * this.baseScale,
+      x: this.x + dx,
       y: back ? this.homeY - 6 : this.homeY,
-      duration: 180,
+      alpha: back ? 0.55 : 1,
+      scale: (back ? 0.88 : 1) * this.baseScale,
+      duration: ACTION.stepAsideWalkMs,
+      ease: 'Sine.inOut',
     });
+    // they're out of your way as soon as they start moving; drawn behind you once they're there
     this.setDepth(back ? 1 : 5);
   }
 
@@ -242,8 +327,8 @@ export class Popper extends Npc {
  * steps back into the crowd somewhere else. You navigate around them while things get thrown.
  */
 export class Shuffler extends Npc {
-  constructor(scene: Phaser.Scene, x: number, floorY: number, minX: number, maxX: number, texture = 'npc') {
-    super(scene, x, floorY, { texture, minX, maxX, speed: 0 });
+  constructor(scene: Phaser.Scene, x: number, floorY: number, minX: number, maxX: number, texture = 'npc', kit?: string) {
+    super(scene, x, floorY, { texture, minX, maxX, speed: 0, kit });
     this.scene.time.delayedCall(Phaser.Math.Between(10, 1200), () => this.stepAside());
   }
 

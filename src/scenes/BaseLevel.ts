@@ -9,6 +9,8 @@ import { Player, type PlayerAction } from '../entities/Player';
 import { EVERYDAY, shopperFrame, AppShopper, FreezerOpener, Npc, NpcGroup, Popper, Shuffler, SpaceHolder } from '../entities/Npc';
 import { Staff, type ChaseResult } from '../entities/Staff';
 import { ChickenChaser } from '../entities/ChickenChaser';
+import phoneMeta from '../../assets/sprites/phone-hand.json';
+import extrasMeta from '../../assets/sprites/extras.json';
 import ladyMeta from '../../assets/sprites/lady.json';
 import stockersMeta from '../../assets/sprites/stockers.json';
 import { saveBest, tierFor } from '../systems/Progress';
@@ -489,7 +491,7 @@ export abstract class BaseLevel extends Phaser.Scene {
   /** A background shopper for a crowd: one of the everyday shoppers, small, mid-step, facing either way. */
   protected crowdPerson(x: number, y: number, scale = 0.6): Phaser.GameObjects.Image {
     return this.add
-      .image(x, y, 'shoppers', shopperFrame(Phaser.Utils.Array.GetRandom(EVERYDAY)) + Phaser.Math.Between(0, 7))
+      .image(x, y, 'shoppers', shopperFrame(Phaser.Utils.Array.GetRandom(EVERYDAY)) + Phaser.Math.Between(0, 5))
       .setOrigin(0.5, 1)
       .setScale(scale)
       .setFlipX(Math.random() < 0.5);
@@ -627,14 +629,45 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('meat-caught', laugh));
     }
     // middle layer: the crowd, with people who step out
+    // the crowd at the case: backs to us, waving, hopping and reaching for the butcher's attention
     for (let x = x1 + 8; x < x2 - 8; x += Phaser.Math.Between(11, 17)) {
-      this.crowdPerson(x, F - 24 - Phaser.Math.Between(0, 5)).setAlpha(0.6).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setDepth(0.5);
+      const y = F - 24 - Phaser.Math.Between(0, 5);
+      if (!this.anims.exists('back-grandma')) {
+        this.crowdPerson(x, y).setAlpha(0.6).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setDepth(0.5);
+        continue;
+      }
+      const who = Phaser.Utils.Array.GetRandom(EVERYDAY);
+      const c = this.add.sprite(x, y, 'crowd-back').setOrigin(0.5, 1).setScale(0.6).setFlipX(Math.random() < 0.5)
+        .setAlpha(0.7).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS)).setDepth(0.5);
+      c.play({ key: `back-${who}`, startFrame: Phaser.Math.Between(0, 3), frameRate: Phaser.Math.Between(4, 8) });
+      // now and then somebody hops to be seen
+      this.time.addEvent({
+        delay: Phaser.Math.Between(900, 2600),
+        loop: true,
+        callback: () => {
+          if (Math.random() < 0.45) this.tweens.add({ targets: c, y: y - Phaser.Math.Between(3, 6), duration: 120, yoyo: true, ease: 'Quad.out' });
+          else if (Math.random() < 0.3) this.tweens.add({ targets: c, x: x + Phaser.Math.Between(-4, 4), duration: 300, ease: 'Sine.inOut' });
+        },
+      });
     }
+    // a couple of kids running laps between the crowd and the lane
+    if (this.anims.exists('shopper-kid1-walk')) {
+      ['kid1', 'kid2'].forEach((kid, i) => {
+        const k = this.add.sprite(i ? x2 - 40 : x1 + 40, F - 14, 'shoppers').setOrigin(0.5, 1).setScale(0.42).setAlpha(0.85).setDepth(0.55);
+        k.play({ key: `shopper-${kid}-walk`, frameRate: 16 });
+        const lap = (toRight: boolean) => {
+          k.setFlipX(!toRight);
+          this.tweens.add({ targets: k, x: toRight ? x2 - 30 : x1 + 30, duration: Phaser.Math.Between(2600, 3600), ease: 'Linear', onComplete: () => lap(!toRight) });
+        };
+        lap(i === 0);
+      });
+    }
+    // the ones who step out into your lane: all different people
     const n = opts.shufflers ?? 4;
+    const kits = Phaser.Utils.Array.Shuffle([...EVERYDAY]);
     for (let i = 0; i < n; i++) {
       const sx = x1 + 50 + ((W - 100) * i) / Math.max(1, n - 1);
-      this.addNpc(new Shuffler(this, sx, F, x1 + 24, x2 - 24, Phaser.Utils.Array.GetRandom(['npc', 'family'])))
-        .setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS));
+      this.addNpc(new Shuffler(this, sx, F, x1 + 24, x2 - 24, 'npc', kits[i % kits.length]));
     }
     // the goods exist from the start (so a checkpoint remembers what you caught), hidden behind the counter
     const goods = opts.items.map((it) => {
@@ -739,47 +772,86 @@ export abstract class BaseLevel extends Phaser.Scene {
    */
   protected spotStealer(triggerX: number, parkX: number, onMeet?: () => void): void {
     const F = this.floorY;
-    const car = this.add.image(parkX + 300, F - 14, 'car').setOrigin(0.5, 1).setDepth(0.6).setScale(0.9).setFlipX(true).setVisible(false);
+    // a tech bro's stainless-steel wedge on square wheels (drawn like it came out of MS Paint)
+    const truck = this.squareWheelTruck(parkX + 320, F - 14);
+    truck.root.setVisible(false);
     this.once(() => this.player.x >= triggerX && this.player.x < parkX - 60, () => {
-      // stop and watch: he pulls in, gets out, and comes at you, with room to spare
+      // stop and watch: he bounces in, gets out, and comes at you, with room to spare
       const p = this.player;
       p.frozen = true;
       p.setVelocity(0, 0);
-      car.setVisible(true);
-      this.tweens.add({
-        targets: car,
-        x: parkX,
-        duration: 1200,
-        ease: 'Quad.easeOut',
-        onComplete: () => {
-          // the door opens, he gets out and steps into your lane
-          const door = this.add.rectangle(parkX - 8, F - 32, 14, 12, 0x6f8fb8).setDepth(0.7).setStrokeStyle(1, PALETTE.ink);
-          this.tweens.add({ targets: door, x: parkX - 22, duration: 200 });
-          const driver = this.addNpc(new Npc(this, parkX - 30, F, { texture: 'npc', minX: parkX - 70, maxX: parkX - 30, speed: 0 }));
-          driver.setTint(0xe0a080).setFlipX(true).setAlpha(0).setY(F - 12).setScale(0.85);
-          this.tweens.add({
-            targets: driver,
-            alpha: 1,
-            y: F,
-            scale: 1,
-            x: parkX - 46,
-            duration: 500,
-            onComplete: () => {
-              door.destroy();
-              driver.say("Hey, that's MY spot!", 2200, PALETTE.coral);
-              this.time.delayedCall(900, () => {
-                if (!this.finished) p.frozen = false;
-              });
-              driver.speed = 22; // pacing, fuming
-              this.time.delayedCall(2600, () => driver.state === 'walk' && driver.say('I was CIRCLING.', 1400));
-              this.once(() => Math.abs(this.player.x - driver.x) < 90, () => onMeet?.());
-            },
-          });
-        },
+      truck.root.setVisible(true);
+      truck.driveTo(parkX, 1700, () => {
+        // the door opens, he gets out and steps into your lane, no cart, no basket, just his phone
+        const door = this.add.rectangle(parkX - 4, F - 40, 16, 14, 0xb9bcc2).setDepth(0.7).setStrokeStyle(1, PALETTE.ink);
+        this.tweens.add({ targets: door, x: parkX - 20, duration: 200 });
+        const driver = this.addNpc(new Npc(this, parkX - 30, F, { texture: 'npc', kit: 'bro', minX: parkX - 70, maxX: parkX - 30, speed: 0 }));
+        driver.setFlipX(true).setAlpha(0).setY(F - 12).setScale(0.85);
+        this.tweens.add({
+          targets: driver,
+          alpha: 1,
+          y: F,
+          scale: 1,
+          x: parkX - 46,
+          duration: 500,
+          onComplete: () => {
+            door.destroy();
+            driver.say("Bro. That's MY spot.", 2200, PALETTE.coral);
+            this.time.delayedCall(900, () => {
+              if (!this.finished) p.frozen = false;
+            });
+            driver.speed = 22; // pacing, fuming
+            this.time.delayedCall(2600, () => driver.state === 'walk' && driver.say('My app SAID it was open.', 1400));
+            this.once(() => Math.abs(this.player.x - driver.x) < 90, () => onMeet?.());
+          },
+        });
       });
     });
   }
 
+  /**
+   * The cyber truck parody: a flat steel wedge with two square wheels. Square wheels don't roll, they
+   * flop corner to corner, so the whole truck bobs up and down and rocks as it drives.
+   */
+  protected squareWheelTruck(x: number, groundY: number): { root: Phaser.GameObjects.Container; driveTo: (toX: number, ms: number, done: () => void) => void } {
+    const wheelHalf = 8;
+    const body = this.add.image(0, 6, 'cybertruck').setOrigin(0.5, 1).setFlipX(true); // faces left: it pulls in from the right
+    const wheels = [38, -31].map((wx) => this.add.image(wx, -wheelHalf, 'sq-wheel'));
+    const root = this.add.container(x, groundY, [body, ...wheels]).setDepth(0.6).setScale(0.85);
+    // how high a square wheel lifts its axle at a given turn: corners up, flats down
+    const lift = (a: number) => wheelHalf * (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a))) - wheelHalf;
+    const driveTo = (toX: number, ms: number, done: () => void) => {
+      const fromX = root.x;
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        duration: ms,
+        ease: 'Quad.easeOut',
+        onUpdate: (tw) => {
+          const t = tw.getValue() ?? 0;
+          root.x = fromX + (toX - fromX) * t;
+          const turn = (fromX - root.x) / wheelHalf; // rolling left
+          const front = lift(-turn);
+          const back = lift(-turn + Math.PI / 4);
+          wheels[0].setAngle(Phaser.Math.RadToDeg(-turn));
+          wheels[1].setAngle(Phaser.Math.RadToDeg(-turn + Math.PI / 4));
+          // the body rides on both axles: up and down with the average, tipping with the difference
+          body.y = 6 - (front + back) / 2;
+          body.setAngle((back - front) * 1.2);
+          wheels[0].y = -wheelHalf - front;
+          wheels[1].y = -wheelHalf - back;
+        },
+        onComplete: () => {
+          wheels.forEach((w) => w.setAngle(0).setY(-wheelHalf));
+          body.setAngle(0).setY(6);
+          // one last clunk as it settles onto a flat side
+          this.tweens.add({ targets: body, y: 4, duration: 90, yoyo: true });
+          done();
+        },
+      });
+    };
+    return { root, driveTo };
+  }
 
   // ---------- parking lots ----------
 
@@ -1025,20 +1097,15 @@ export abstract class BaseLevel extends Phaser.Scene {
     const kioskX = x1 + 196;
     const total = items.length;
     const lockAt = [Math.floor(total / 2), total - 1];
-    // the kiosks (yours glows), bystanders at the back who will pull out phones
-    for (const kx of [x1 + 70, x1 + 133, kioskX, x1 + 259, x1 + 322]) this.add.image(kx, F, 'kiosk').setOrigin(0.5, 1).setDepth(2);
-    const mine = this.add.rectangle(kioskX, F - 36, 14, 12, 0x9fe8ff).setDepth(2.1);
-    const marker = this.sign(kioskX, F - 72, '▼ YOUR KIOSK', 7, CSS.coral, '#F2F0EAdd').setDepth(8);
-    this.tweens.add({ targets: marker, y: marker.y - 3, duration: 500, yoyo: true, repeat: -1 });
-    const screen = this.add.text(kioskX, F - 54, '', { fontFamily: FONT, fontSize: '6px', fontStyle: 'bold', color: CSS.paper, backgroundColor: '#1A2238', padding: { x: 2, y: 1 }, resolution: 4, align: 'center' }).setOrigin(0.5, 1).setDepth(9).setVisible(false);
+    // your kiosk: big, bright and up front, so nobody needs a sign to know which one is yours
+    const KS = { x: 1.45, y: 1.25 };
+    this.add.image(kioskX, F, 'kiosk').setOrigin(0.5, 1).setScale(KS.x, KS.y).setDepth(2);
+    const mine = this.add.rectangle(kioskX, F - 44, 14, 10, 0x9fe8ff).setDepth(2.1);
+    const screen = this.add.text(kioskX, F - 60, '', { fontFamily: FONT, fontSize: '6px', fontStyle: 'bold', color: CSS.paper, backgroundColor: '#1A2238', padding: { x: 2, y: 1 }, resolution: 4, align: 'center' }).setOrigin(0.5, 1).setDepth(9).setVisible(false);
     this.sign((x1 + x2) / 2, F - 126, 'SELF-CHECKOUT · 1 attendant for 40 machines', 9, CSS.coral);
-    const watchers = Array.from({ length: 8 }, (_, i) => {
-      const bx = x1 + 30 + i * 46;
-      const w = this.crowdPerson(bx, F - 22, 0.58).setAlpha(0.55).setDepth(0.4).setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS));
-      const phone = this.add.image(bx + 6, F - 46, 'phone').setDepth(0.45).setVisible(false);
-      return { w, phone };
-    });
+    const cast = this.kioskCrowd(x1, x2, F);
     const lady = this.physics.add.sprite(x1 + 300, F, 'lady').setOrigin(0.5, 1).setDepth(6).setScale(LADY.scale).play('lady-idle');
+    (this as unknown as { debugFilm?: (n: number) => void }).debugFilm = (n) => cast.film(n, lady);
     lady.setFlipX(true); // she starts facing the kiosks (left)
     const lb = lady.body as Phaser.Physics.Arcade.Body;
     // only her body is solid; the top of the crown doesn't count, so a normal jump clears her
@@ -1116,8 +1183,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     // the viral meter is her health bar: it fills one even step per item you scan
     const updateViral = () => {
       viral = scanned / total;
-      const showing = Math.round(viral * watchers.length);
-      watchers.forEach((b, i) => b.phone.setVisible(i < showing));
+      // one more phone comes out for every item: the crowd closes in around her
+      for (let n = cast.filming; n < Math.round(viral * 8); n++) cast.film(n, lady);
       report();
     };
     this.once(() => !!this.player, () => {
@@ -1312,6 +1379,150 @@ export abstract class BaseLevel extends Phaser.Scene {
   }
 
   /** Last item scanned: she goes viral and storms out; Heavy T takes his receipt and walks out. */
+  /**
+   * The self-checkout crowd. Four small kiosks at the back, each with a shopper scanning (backs to us),
+   * and a short line waiting. As the Viral meter fills, people turn around one at a time to film her:
+   * far left, far right, a phone in the foreground (BitchTok), someone between the right kiosks, middle
+   * left, middle right, another foreground phone (Boomerbook), someone between the left kiosks. Each
+   * phone follows her as she moves, so it reads as a circle closing in rather than a lineup.
+   */
+  private kioskCrowd(x1: number, x2: number, F: number): { readonly filming: number; film: (n: number, lady: Phaser.GameObjects.Sprite) => void } {
+    const bgKiosks = [x1 + 70, x1 + 133, x1 + 259, x1 + 322];
+    const KY = F - 18; // the back row stands a little up the screen
+    const scanRows = (extrasMeta.scan as string[]) ?? [];
+    const filmRows = (extrasMeta.film as string[]) ?? [];
+    // the line for the kiosks
+    if (this.textures.exists('shoppers')) {
+      [x1 + 14, x1 + 28, x1 + 40].forEach((qx, i) => {
+        this.crowdPerson(qx, KY - 6, 0.5).setFlipX(false).setAlpha(0.6).setDepth(0.2).setTint(CROWD_TINTS[i]);
+      });
+      this.add.rectangle(x1 + 50, KY - 14, 2, 16, 0x8a8f99).setDepth(0.25);
+    }
+    const scanners = bgKiosks.map((kx, i) => {
+      this.add.image(kx, KY - 2, 'kiosk').setOrigin(0.5, 1).setScale(0.72).setTint(0xb9bcc6).setDepth(0.3);
+      const light = this.add.rectangle(kx + 5, KY - 31, 2, 2, 0x5fd38a).setDepth(0.31).setAlpha(0);
+      const who = scanRows[i];
+      const p = this.textures.exists('kiosk-scan') && who
+        ? this.add.sprite(kx, KY + 4, 'kiosk-scan', i).setOrigin(0.5, 1).setScale(0.58).setDepth(0.35)
+        : this.crowdPerson(kx, KY + 4, 0.58).setDepth(0.35);
+      // scanning: a little lift of the item, a beep, again
+      const beep = this.time.addEvent({
+        delay: Phaser.Math.Between(700, 1100),
+        loop: true,
+        callback: () => {
+          this.tweens.add({ targets: p, y: KY + 2, duration: 140, yoyo: true });
+          this.tweens.add({ targets: light, alpha: 1, duration: 80, yoyo: true, hold: 120 });
+        },
+      });
+      return { p, kx, who, beep };
+    });
+    // who films, in order (n = 0..7)
+    const plan: ({ kind: 'kiosk'; i: number } | { kind: 'between'; x: number; who: string } | { kind: 'phone'; side: 'left' | 'right'; app: string })[] = [
+      { kind: 'kiosk', i: 0 },
+      { kind: 'kiosk', i: 3 },
+      { kind: 'phone', side: 'left', app: 'BitchTok' },
+      { kind: 'between', x: (bgKiosks[2] + bgKiosks[3]) / 2, who: 'picker' },
+      { kind: 'kiosk', i: 1 },
+      { kind: 'kiosk', i: 2 },
+      { kind: 'phone', side: 'right', app: 'Boomerbook' },
+      { kind: 'between', x: (bgKiosks[0] + bgKiosks[1]) / 2, who: 'picker2' },
+    ];
+    let filming = 0;
+    const followers: (() => void)[] = [];
+    let following = false;
+    const filmFrame = (who: string) => filmRows.indexOf(who);
+    // a filmer keeps their phone on her: they face her, and lean a hair toward wherever she is
+    const follow = (sprite: Phaser.GameObjects.Image, lady: Phaser.GameObjects.Sprite, baseX: number) => () => {
+      if (!sprite.active || !lady.active) return;
+      sprite.setFlipX(lady.x < sprite.x);
+      sprite.x = Phaser.Math.Linear(sprite.x, baseX + Phaser.Math.Clamp((lady.x - baseX) * 0.04, -3, 3), 0.1);
+      sprite.angle = Phaser.Math.Clamp((lady.x - baseX) * 0.02, -4, 4);
+    };
+    const film = (n: number, lady: Phaser.GameObjects.Sprite) => {
+      if (n !== filming || n >= plan.length) return;
+      filming++;
+      if (!following) {
+        following = true;
+        const tick = () => followers.forEach((f) => f());
+        this.events.on('postupdate', tick);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('postupdate', tick));
+      }
+      const step = plan[n];
+      if (step.kind === 'kiosk') {
+        const s = scanners[step.i];
+        s.beep.remove(false);
+        // they turn around (a quick flip) and the phone comes up
+        this.tweens.add({
+          targets: s.p,
+          scaleX: 0,
+          duration: 110,
+          onComplete: () => {
+            const f = s.who ? filmFrame(s.who) : -1;
+            if (f >= 0 && s.p instanceof Phaser.GameObjects.Sprite) s.p.setTexture('kiosk-film', f);
+            s.p.setY(KY + 2);
+            this.tweens.add({ targets: s.p, scaleX: 0.58, duration: 110, onComplete: () => followers.push(follow(s.p, lady, s.kx)) });
+            this.floatText(s.kx, KY - 42, '*filming*', CSS.ink);
+          },
+        });
+      } else if (step.kind === 'between') {
+        const f = filmFrame(step.who);
+        const p = f >= 0 ? this.add.sprite(step.x, KY - 6, 'kiosk-film', f) : this.crowdPerson(step.x, KY - 6, 0.58);
+        p.setOrigin(0.5, 1).setScale(0.58).setDepth(0.33).setAlpha(0);
+        this.tweens.add({ targets: p, alpha: 1, y: KY + 2, duration: 300, onComplete: () => followers.push(follow(p, lady, step.x)) });
+        this.floatText(step.x, KY - 42, '*filming*', CSS.ink);
+      } else {
+        followers.push(this.foregroundPhone(step.side === 'left' ? x1 + 44 : x2 - 44, F, step.app, lady, step.side === 'left' ? 0 : 1));
+      }
+    };
+    return {
+      get filming() {
+        return filming;
+      },
+      film,
+    };
+  }
+
+  /**
+   * A phone held up in the foreground, close to the camera: you see a hand and the screen, and on the
+   * screen she's live on some app, likes climbing. It drifts a little to keep her in frame.
+   */
+  private foregroundPhone(x: number, F: number, app: string, lady: Phaser.GameObjects.Sprite, which: 0 | 1): () => void {
+    const S = 1.4;
+    const key = `phone-hand-${which}`;
+    const scr = (phoneMeta as Record<string, { x: number; y: number; w: number; h: number }>)[String(which)];
+    const art = this.textures.get(key).getSourceImage() as { width: number; height: number };
+    // rest with the screen just above the floor line, the hand running off the bottom of the screen
+    const restY = F - 26 + (art.height - scr.y) * S;
+    const hand = this.add.image(x, restY + 140, key).setOrigin(0.5, 1).setDepth(30).setScale(S);
+    const sw = scr.w * S;
+    const sh = scr.h * S;
+    const off = { x: (scr.x - art.width / 2) * S, y: -(art.height - scr.y) * S };
+    const bg = this.add.rectangle(0, 0, sw, sh, 0xf2f0ea).setDepth(30.1);
+    const mini = this.add.sprite(0, 0, 'lady').setScale(0.36).setOrigin(0.5, 1).setDepth(30.2);
+    const mask = this.make.graphics({}, false);
+    mini.setMask(mask.createGeometryMask());
+    const head = this.add.text(0, 0, app, { fontFamily: FONT, fontSize: app.length > 8 ? '3.5px' : '4.5px', fontStyle: 'bold', color: app === 'BitchTok' ? '#E8456B' : '#3B5998', resolution: 4 }).setOrigin(0.5, 0).setDepth(30.3);
+    const live = this.add.text(0, 0, '● LIVE', { fontFamily: FONT, fontSize: '4px', color: '#E23B3B', resolution: 4 }).setOrigin(0, 0).setDepth(30.3);
+    let likes = Phaser.Math.Between(40, 300);
+    const likeText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '4px', color: '#1A2238', resolution: 4 }).setOrigin(1, 1).setDepth(30.3);
+    this.tweens.add({ targets: hand, y: restY, duration: 380, ease: 'Back.easeOut' });
+    this.time.addEvent({ delay: 180, loop: true, callback: () => (likes += Phaser.Math.Between(3, 40)) });
+    return () => {
+      if (!hand.active) return;
+      // keep her in frame: the phone drifts toward her, a little
+      hand.x = Phaser.Math.Linear(hand.x, x + Phaser.Math.Clamp((lady.x - x) * 0.12, -16, 16), 0.08);
+      const cx = hand.x + off.x;
+      const cy = hand.y + off.y;
+      bg.setPosition(cx, cy);
+      mask.clear().fillStyle(0xffffff).fillRect(cx - sw / 2, cy - sh / 2, sw, sh);
+      // the shot: her, live, mirroring every move
+      mini.setFrame(lady.frame.name).setFlipX(lady.flipX).setAngle(lady.angle).setPosition(cx + Phaser.Math.Clamp((lady.x - hand.x) * 0.1, -sw / 4, sw / 4), cy + sh / 2 - 6);
+      head.setPosition(cx, cy - sh / 2 + 1);
+      live.setPosition(cx - sw / 2 + 1, cy - sh / 2 + 8);
+      likeText.setText(`♥${likes.toLocaleString()}`).setPosition(cx + sw / 2 - 1, cy + sh / 2 - 1);
+    };
+  }
+
   private selfCheckoutDone(
     lady: Phaser.Physics.Arcade.Sprite,
     lb: Phaser.Physics.Arcade.Body,
@@ -2503,15 +2714,32 @@ export abstract class BaseLevel extends Phaser.Scene {
     const dir = Math.sign(t.staff.x - this.player.x) || 1;
     // the backup is always the shift supervisor, clipboard and all
     const backup = new Staff(this, this.player.x - dir * 200, this.floorY, "I'm gonna need you to let go of the bag.", this.staffSheet(), 'c');
-    backup.tugging = true; // walks in on a tween, not chasing
-    backup.setFlipX(dir < 0 ? false : true);
+    backup.tugging = true; // runs in on a tween, not chasing
+    // he comes from the other side, running toward Heavy T (the sprites face right)
+    const towardRight = dir > 0; // he starts on the far side and moves in the direction of dir
+    backup.setFlipX(!towardRight);
+    backup.move('run');
     this.tweens.add({
       targets: backup,
-      x: this.player.x - dir * 28,
+      x: this.player.x - dir * 30,
       duration: 650,
       ease: 'Quad.easeOut',
       onComplete: () => {
-        backup.move('grab');
+        // he grabs the scarf and hauls on it; the scarf stretches between them
+        if (this.textures.exists('scarf-pull')) {
+          backup.anims.stop();
+          backup.setTexture('scarf-pull', this.staffSheet() === 'staff-cm' ? 1 : 0).setFlipX(!towardRight);
+          const scarf = this.add.graphics().setDepth(backup.depth + 0.1);
+          const draw = () => {
+            if (!scarf.active) return;
+            const p = this.player;
+            const hx = backup.x + (towardRight ? 30 : -30);
+            scarf.clear().lineStyle(3, 0xe0703a).lineBetween(p.x - dir * 2, p.y - 40, hx, backup.y - 38);
+          };
+          this.events.on('postupdate', draw);
+          this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('postupdate', draw));
+          this.tweens.add({ targets: backup, x: backup.x - dir * 4, angle: towardRight ? -5 : 5, duration: 140, yoyo: true, repeat: -1 });
+        } else backup.move('grab');
         t.staff.win();
         this.tug = undefined;
         this.events.emit('tug-end', 'backup');

@@ -46,6 +46,8 @@ export const PLAYER = {
 };
 
 export const ACTION = {
+  stepAsideDx: 14, // how far a drawn shopper walks sideways to clear the lane
+  stepAsideWalkMs: 420, // how long those steps take
   yellHoldMs: 300, // hold the action button this long → yell fires
   excuseReach: 60, // px in front of Heavy T: you have to be close
   excuseMaxPeople: 2, // a polite ask moves at most two people (two of the Wide Family)
@@ -127,6 +129,9 @@ export const CHASE = {
 };
 
 export const BAG = {
+  flopDistance: 26, // how far a bagged shopper flies before landing
+  flopHeight: 14, // how high the arc goes
+  flopAirMs: 340, // time in the air
   reach: 64, // px in front of Heavy T
   cooldownMs: 700,
   knockedDownMs: 3200, // people you hit stay down this long

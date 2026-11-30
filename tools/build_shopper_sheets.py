@@ -25,5 +25,5 @@ for r, keys in enumerate(carts.values()):
     for c, k in enumerate(keys):
         cs.alpha_composite(frame(k), (c * 96, r * 64))
 cs.save('assets/sprites/cartfam.png')
-json.dump({'rows': list(people.keys()), 'columns': 8, 'carts': len(carts)}, open('assets/sprites/shoppers.json', 'w'))
+json.dump({'rows': list(people.keys()), 'columns': 8, 'lengths': [len(k) for k in people.values()], 'carts': len(carts)}, open('assets/sprites/shoppers.json', 'w'))
 print('ok', list(people.keys()))

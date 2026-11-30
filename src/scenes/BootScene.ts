@@ -19,6 +19,15 @@ import ladyMeta from '../../assets/sprites/lady.json';
 import shoppersSheet from '../../assets/sprites/shoppers.png';
 import cartfamSheet from '../../assets/sprites/cartfam.png';
 import shoppersMeta from '../../assets/sprites/shoppers.json';
+import shoppersDown from '../../assets/sprites/shoppers-down.png';
+import scarfPull from '../../assets/sprites/scarf-pull.png';
+import crowdBack from '../../assets/sprites/crowd-back.png';
+import kioskScan from '../../assets/sprites/kiosk-scan.png';
+import kioskFilm from '../../assets/sprites/kiosk-film.png';
+import extrasMeta from '../../assets/sprites/extras.json';
+import phoneHand0 from '../../assets/sprites/phone-hand-0.png';
+import phoneHand1 from '../../assets/sprites/phone-hand-1.png';
+import cybertruck from '../../assets/sprites/cybertruck.png';
 import butcherSheet from '../../assets/sprites/butcher.png';
 import butcherMeta from '../../assets/sprites/butcher.json';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
@@ -50,6 +59,17 @@ export class BootScene extends Phaser.Scene {
     // shoppers: four everyday people and two Shamazon order-pickers (8-frame walks), and two cart families
     this.load.spritesheet('shoppers', shoppersSheet, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('cartfam', cartfamSheet, { frameWidth: 96, frameHeight: 64 });
+    this.load.spritesheet('shoppers-down', shoppersDown, { frameWidth: 64, frameHeight: 64 });
+    // the shift supervisor hauling on Heavy T's scarf (Stole Paycheck green, Costmore navy)
+    this.load.spritesheet('scarf-pull', scarfPull, { frameWidth: 64, frameHeight: 64 });
+    this.load.image('cybertruck', cybertruck);
+    // phones held up in the foreground at the self-checkout
+    this.load.image('phone-hand-0', phoneHand0);
+    this.load.image('phone-hand-1', phoneHand1);
+    // the butcher crowd (backs to us, waving) and the self-checkout shoppers (scanning, then filming)
+    this.load.spritesheet('crowd-back', crowdBack, { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('kiosk-scan', kioskScan, { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('kiosk-film', kioskFilm, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('butcher-sp', butcherSheet, { frameWidth: butcherMeta.frameWidth, frameHeight: butcherMeta.frameHeight });
     this.load.spritesheet('lady', ladySheet, { frameWidth: ladyMeta.frameWidth, frameHeight: ladyMeta.frameHeight });
     if (directoryUrl) this.load.image('directory', directoryUrl);
@@ -108,7 +128,10 @@ export class BootScene extends Phaser.Scene {
     });
     shoppersMeta.rows.forEach((who, row) => {
       const start = row * shoppersMeta.columns;
-      this.anims.create({ key: `shopper-${who}-walk`, frames: this.anims.generateFrameNumbers('shoppers', { start, end: start + 7 }), frameRate: 9, repeat: -1 });
+      this.anims.create({ key: `shopper-${who}-walk`, frames: this.anims.generateFrameNumbers('shoppers', { start, end: start + shoppersMeta.lengths[row] - 1 }), frameRate: 9, repeat: -1 });
+    });
+    extrasMeta.back.forEach((who, row) => {
+      this.anims.create({ key: `back-${who}`, frames: this.anims.generateFrameNumbers('crowd-back', { start: row * 4, end: row * 4 + 3 }), frameRate: 6, repeat: -1 });
     });
     for (let i = 0; i < shoppersMeta.carts; i++) {
       this.anims.create({ key: `cartfam-${i}`, frames: this.anims.generateFrameNumbers('cartfam', { start: i * 8, end: i * 8 + 7 }), frameRate: 7, repeat: -1 });
@@ -317,6 +340,13 @@ export class BootScene extends Phaser.Scene {
         g.fillStyle(hat).fillRect(3, 0, 18, 5);
         g.fillStyle(ink).fillRect(9, 9, 2, 2).fillRect(14, 9, 2, 2);
       });
+    // a square wheel for the tech bro's truck: black tire, flat gray hubcap, all corners
+    tex('sq-wheel', 16, 16, (g) => {
+      g.fillStyle(ink).fillRect(0, 0, 16, 16);
+      g.fillStyle(0x2b2e33).fillRect(1, 1, 14, 14);
+      g.fillStyle(0x9aa0a8).fillRect(5, 5, 6, 6);
+      g.fillStyle(ink).fillRect(7, 7, 2, 2);
+    });
     worker('stocker', 0x4f8a5b, 0x2f5d3a, 0x2f5d3a); // Stole Paycheck green
     worker('butcher', 0xffffff, 0xc94b4b, 0xffffff);
     worker('greeter', 0x3a4c7e, 0x2c3a63, 0xec5840); // Costmore navy, red cap
