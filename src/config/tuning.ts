@@ -111,6 +111,8 @@ export const CHASE = {
   lateAt: 0.62,
   /** share of chasers who come at you from up ahead instead of from behind */
   fromAheadShare: 0,
+  /** after you make it, the crowd piles up this far past the start of the registers */
+  crowdStopPastRegisters: 110,
   /** from `leapFrom` on, this share of chasers launch out of the crowd in a flying leap (lands ~200 px out) */
   leapFrom: 0.55,
   leapShare: 0.5,
@@ -163,6 +165,8 @@ export const MOOD = {
 };
 
 export const LINES = {
+  /** the crowd at the registers after you get away with the last chicken (cartoon swearing only) */
+  crowdHeckle: ['UNBELIEVABLE', 'that was the LAST one', 'I hope it\'s DRY', '#$%&!', 'OMG are you KIDDING', 'enjoy your SAD chicken', 'WTF', '@#$%', 'I\'m telling the MANAGER', 'it\'s FOUR ninety nine, CHILL'],
   excuse: {
     polite: ['Excuse me, please!', 'Ahem.', 'Pardon me!', 'Sorry, just squeezing by!'],
     short: ['Excuse me.', 'Scuse me.', 'Coming through.'],

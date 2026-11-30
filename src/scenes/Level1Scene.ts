@@ -406,7 +406,6 @@ export class Level1Scene extends BaseLevel {
     this.chaseProp(R + 3060, 'mop-bucket');
     this.block(R + 3150, 34, 24, pallet);
     this.block(R + 3300, 26, 22, cart, 'CART');
-    this.chaseProp(R + 3380, 'flowers');
     this.block(R + 3460, 80, 28, chest, 'FREEZER');
     this.addPickup('coupon', R + 3460, F - 44);
     // the home stretch: the crowd is at full speed now
@@ -415,7 +414,6 @@ export class Level1Scene extends BaseLevel {
     this.block(R + 3860, 34, 44, stack);
     this.block(R + 4010, 34, 20, pallet);
     this.block(R + 4060, 34, 38, pallet);
-    this.chaseProp(R + 4170, 'mop-bucket');
     this.block(R + 4260, 26, 22, cart, 'CART');
     this.block(R + 4380, 70, 28, chest, 'REALLY THE LAST FREEZER');
 

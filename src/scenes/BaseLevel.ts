@@ -1260,7 +1260,9 @@ export abstract class BaseLevel extends Phaser.Scene {
     const bird = this.add.image(x1 + 20, F - 30, 'chicken').setDepth(2.3);
     this.sign(x2, F - 112, 'REGISTERS', 12, CSS.ink);
 
-    let phase: 'waiting' | 'intro' | 'run' | 'done' = 'waiting';
+    let phase: 'waiting' | 'intro' | 'run' | 'outro' | 'done' = 'waiting';
+    let outroAt = 0;
+    let nextHeckle = 0;
     let edgeX = 0;
     let nextSpawn = 0;
     let runStart = 0;
@@ -1277,7 +1279,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     });
     const crowdShade = this.add.rectangle(0, F - 80, 60, 160, 0x1a2238, 0.18).setOrigin(1, 0.5).setDepth(11.9).setVisible(false);
     const placeCrowd = (time: number) => {
-      crowdShade.setPosition(edgeX + CHASE.catchMargin, F - 80).setVisible(true);
+      crowdShade.setPosition(edgeX + CHASE.catchMargin, F - 80).setVisible(phase === 'run' || phase === 'intro');
       // a packed wall of shoppers and carts, its front at the catch line
       crowd.forEach((c, i) => {
         const bob = Math.abs(Math.sin(time / 110 + i * 1.7)) * 3;
@@ -1326,11 +1328,12 @@ export abstract class BaseLevel extends Phaser.Scene {
     };
 
     const finishRun = () => {
-      phase = 'done';
+      // the crowd keeps surging up to the registers; the camera eases over to follow you
+      phase = 'outro';
+      outroAt = this.time.now;
+      this.tweens.add({ targets: crowdShade, alpha: 0, duration: 800 });
       this.bossReact = undefined;
       held.destroy();
-      crowd.forEach((c) => this.tweens.add({ targets: c, alpha: 0, duration: 600 }));
-      this.tweens.add({ targets: crowdShade, alpha: 0, duration: 600 });
       chasers.forEach((c) => {
         if (!c.done) {
           c.say(Phaser.Utils.Array.GetRandom(['...fine.', 'there\'s more in the BACK, right?', 'I\'ll get a ham']), 1400);
@@ -1339,7 +1342,6 @@ export abstract class BaseLevel extends Phaser.Scene {
       });
       this.events.emit('banner', 'Made it. One (1) chicken.', true);
       this.playerSays('Receipt: one (1) chicken. $4.99.', PALETTE.blue);
-      this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
     };
 
     // the chicken in Heavy T's arms (placeholder until the sprint sprite holds it)
@@ -1411,6 +1413,27 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.tickers.push((time, delta) => {
       const p = this.player;
       if (held.visible) held.setPosition(p.x + p.facing * 9, p.y - 30).setFlipX(p.facing < 0);
+      if (phase === 'outro') {
+        const cam = this.cameras.main;
+        // the crowd surges on, slowing, until it piles up among the registers (in view at the receipt check)
+        const stopAt = x2 + CHASE.crowdStopPastRegisters - CHASE.catchMargin;
+        edgeX = Math.min(stopAt, edgeX + (speed() * Math.max(0.2, (stopAt - edgeX) / 120) * delta) / 1000);
+        placeCrowd(time * 1.6);
+        // the camera eases from the crowd's pace onto Heavy T, then follows him
+        const target = Phaser.Math.Clamp(p.x, cam.midPoint.x, p.x + 60);
+        const mid = Phaser.Math.Linear(cam.midPoint.x, target, Math.min(1, delta / 260));
+        cam.centerOn(mid, cam.midPoint.y);
+        if (time - outroAt > 1500 && Math.abs(mid - p.x) < 6) cam.startFollow(p, true, 0.1, 0.1, 0, 0);
+        // once you're through the registers, they let you have it
+        if (p.x > x2 + 80 && time > nextHeckle) {
+          const who = Phaser.Utils.Array.GetRandom(crowd);
+          const hx = Math.max(who.x + Phaser.Math.Between(-6, 14), cam.worldView.left + 40);
+          this.floatText(hx, F - 58 - Phaser.Math.Between(0, 16), Phaser.Utils.Array.GetRandom(LINES.crowdHeckle), Phaser.Utils.Array.GetRandom([CSS.coral, CSS.ink]));
+          nextHeckle = time + Phaser.Math.Between(450, 800);
+        }
+        if (time - outroAt > 12000) phase = 'done';
+        return;
+      }
       if (phase !== 'run' || this.finished) return;
       // the crowd gets going over the first second or so
       const warm = Math.min(1, (time - runStart) / CHASE.rampInMs);
