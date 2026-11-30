@@ -41,7 +41,8 @@ export class TitleScene extends Phaser.Scene {
     label(this, W / 2, 150, 'a Heavy T Likes to Eat game', 18, CSS.paper, 'italic');
     label(this, W / 2, 196, 'Get ready for the holidays without losing it.', 18, CSS.paper, 'normal');
     this.add.sprite(W / 2, 264, 'heavyt').setScale(1.6).play('heavyt-idle');
-    button(this, W / 2, 340, 'Level 1: Bulk Run', () => this.start());
+    button(this, W / 2 - 110, 340, 'Level 1: Bulk Run', () => this.start());
+    button(this, W / 2 + 110, 340, 'Jump to…', () => this.scene.start('Jump'), PALETTE.blue);
     label(this, W / 2, 400, 'greybox build · Heavy T sprite v2 · tuning in progress', 12, '#C9D1E8', 'normal');
     this.input.keyboard?.once('keydown-SPACE', () => this.start());
     this.input.keyboard?.once('keydown-ENTER', () => this.start());
@@ -115,6 +116,39 @@ export class SnapScene extends Phaser.Scene {
       }, PALETTE.blue);
       this.input.keyboard?.once('keydown-SPACE', retry);
     });
+  }
+}
+
+/** Playtesting: start Level 1 at any section (the checkpoint signs). */
+const JUMPS: { name: string; x: number; chaseSkip?: number }[] = [
+  { name: 'Stole Paycheck lot', x: 40 },
+  { name: 'Stole Paycheck store', x: 962 },
+  { name: 'Butcher counter', x: 3972 },
+  { name: 'Red Hat Lady', x: 6052 },
+  { name: 'Costmore lot', x: 6822 },
+  { name: 'Costmore store', x: 10502 },
+  { name: 'Freezers + trains', x: 14162 },
+  { name: 'Chicken chase', x: 17272 },
+  { name: 'Chase: last stretch', x: 17272, chaseSkip: 0.72 },
+];
+
+export class JumpScene extends Phaser.Scene {
+  constructor() {
+    super('Jump');
+  }
+
+  create(): void {
+    this.cameras.main.setBackgroundColor(PALETTE.blue);
+    label(this, W / 2, 44, 'JUMP TO', 30, CSS.coral).setStroke(CSS.ink, 6);
+    JUMPS.forEach((j, i) => {
+      const col = i < 5 ? 0 : 1;
+      const row = i < 5 ? i : i - 5;
+      button(this, W / 2 + (col ? 165 : -165), 104 + row * 60, j.name, () => {
+        tryFullscreen(this);
+        this.scene.start('Level1', { attempt: 1, startX: j.x, chaseSkip: j.chaseSkip });
+      }, j.chaseSkip ? PALETTE.blue : PALETTE.coral);
+    });
+    button(this, W / 2 + 165, 104 + 4 * 60, '← Back', () => this.scene.start('Title'), PALETTE.blue);
   }
 }
 

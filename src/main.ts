@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { VIEW } from './config/tuning';
 import { PALETTE } from './config/palette';
 import { BootScene } from './scenes/BootScene';
-import { TitleScene, SnapScene, ResultsScene } from './scenes/MenuScenes';
+import { TitleScene, SnapScene, ResultsScene, JumpScene } from './scenes/MenuScenes';
 import { Level1Scene } from './scenes/Level1Scene';
 import { HudScene } from './scenes/HudScene';
 import { PauseScene, TutorialScene } from './scenes/OverlayScenes';
@@ -24,5 +24,5 @@ import { PauseScene, TutorialScene } from './scenes/OverlayScenes';
     default: 'arcade',
     arcade: { gravity: { x: 0, y: 0 }, debug: new URLSearchParams(location.search).has('debug') },
   },
-  scene: [BootScene, TitleScene, Level1Scene, HudScene, SnapScene, ResultsScene, PauseScene, TutorialScene],
+  scene: [BootScene, TitleScene, JumpScene, Level1Scene, HudScene, SnapScene, ResultsScene, PauseScene, TutorialScene],
 });

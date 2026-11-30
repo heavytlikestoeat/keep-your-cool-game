@@ -23,6 +23,8 @@ export interface Checkpoint {
   points: number;
   /** ids of one-time pickups already taken, so they don't come back */
   collected: number[];
+  /** practice: a retry drops you back into the chicken chase this far in */
+  chaseSkip?: number;
 }
 
 export interface LevelStartData {
@@ -30,6 +32,10 @@ export interface LevelStartData {
   attempt?: number;
   /** restart here after a snap */
   checkpoint?: Checkpoint;
+  /** "Jump to" from the title screen: start at this x (a checkpoint sign) */
+  startX?: number;
+  /** "Jump to" the chicken chase's last stretch: skip this share of the run */
+  chaseSkip?: number;
 }
 
 export interface LevelResult {
@@ -101,6 +107,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.startCool = data.startCool ?? (devCool > 0 ? devCool : COOL.start);
     this.attempt = data.attempt ?? 1;
     this.resumeFrom = data.checkpoint;
+    this.jumpX = data.startX;
+    this.chaseSkip = data.chaseSkip ?? (Number(new URLSearchParams(location.search).get('chase')) || 0);
     this.lastCheckpoint = data.checkpoint;
     this.collected = new Set(data.checkpoint?.collected ?? []);
     this.pickupSeq = 0;
@@ -142,10 +150,14 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.buildLevel();
 
     // dev shortcut: ?x=2400 starts Heavy T further into the level
-    const startX = this.resumeFrom?.x ?? (Number(new URLSearchParams(location.search).get('x')) || 40);
+    const startX = this.resumeFrom?.x ?? this.jumpX ?? (Number(new URLSearchParams(location.search).get('x')) || 40);
     // checkpoints you already passed are already lit
     for (const c of this.checkpoints) if (c.x <= startX) this.lightCheckpoint(c, false);
     this.player = new Player(this, startX, this.floorY);
+    // jumped in from the title screen: a snap brings you back here, not to the start of the level
+    if (this.jumpX !== undefined && !this.resumeFrom) {
+      this.lastCheckpoint = { x: startX, cool: this.cool.value, elapsedMs: 0, ingredients: 0, points: 0, collected: [], chaseSkip: this.chaseSkip || undefined };
+    }
     this.physics.add.collider(this.player, this.solids);
     this.physics.add.overlap(this.player, this.pickups, (_p, obj) => this.collect(obj as Phaser.Physics.Arcade.Image));
     this.physics.add.overlap(this.player, this.hazards, (_p, obj) => this.hitHazard(obj as Phaser.GameObjects.GameObject));
@@ -1366,7 +1378,8 @@ export abstract class BaseLevel extends Phaser.Scene {
         phase = 'run';
         runStart = this.time.now;
         // dev shortcut: ?chase=0.9 skips ahead to that far into the run
-        const skip = Number(new URLSearchParams(location.search).get('chase'));
+        // "Jump to" the last stretch (first try only; a retry starts the chase from the top)
+        const skip = this.resumeFrom ? (this.resumeFrom.chaseSkip ?? 0) : this.chaseSkip;
         if (skip > 0) {
           edgeX = x1 + (x2 - x1) * skip - viewW / 2;
           p.setPosition(edgeX + CHASE.startLead, F - 40);
@@ -2270,6 +2283,8 @@ export abstract class BaseLevel extends Phaser.Scene {
   tug?: { staff: Staff; startedAt: number; mashes: number; presses: number[]; nextDrainAt: number; ending: boolean; noBackup?: boolean; need: number };
   private nextVogueAt = 0;
   private resumeFrom?: Checkpoint;
+  private jumpX?: number;
+  private chaseSkip = 0;
   /** the checkpoint a snap sends you back to (none yet = the start of the level) */
   private lastCheckpoint?: Checkpoint;
   private checkpoints: CheckpointSign[] = [];
