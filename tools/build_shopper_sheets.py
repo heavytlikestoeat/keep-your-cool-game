@@ -20,10 +20,11 @@ for r, (who, keys) in enumerate(people.items()):
         sheet.alpha_composite(cell, (c * 64, r * 64))
 sheet.save('assets/sprites/shoppers.png')
 carts = json.load(open('art/shoppers/carts.json'))
-cs = Image.new('RGBA', (96 * 8, 64 * len(carts)))
+cartLen = max(len(k) for k in carts.values())
+cs = Image.new('RGBA', (96 * cartLen, 64 * len(carts)))
 for r, keys in enumerate(carts.values()):
     for c, k in enumerate(keys):
         cs.alpha_composite(frame(k), (c * 96, r * 64))
 cs.save('assets/sprites/cartfam.png')
-json.dump({'rows': list(people.keys()), 'columns': 8, 'lengths': [len(k) for k in people.values()], 'carts': len(carts)}, open('assets/sprites/shoppers.json', 'w'))
+json.dump({'rows': list(people.keys()), 'columns': 8, 'lengths': [len(k) for k in people.values()], 'carts': len(carts), 'cartFrames': cartLen}, open('assets/sprites/shoppers.json', 'w'))
 print('ok', list(people.keys()))

@@ -149,6 +149,24 @@ export const COUNTER = {
   releaseMs: 300, // from the start of his wind-up to the meat leaving his hand
 };
 
+/**
+ * The cart baby. Mom puts something in the cart, the toddler hoists that same thing overhead and
+ * throws it at you. Positions are where the item sits in each frame of the 96×64 cart art, for the
+ * family as drawn (family 0 throws right, family 1 throws left; the game mirrors to face you).
+ */
+export const CART = {
+  frameMs: 95,
+  holdMs: 230, // the overhead hold before the throw: your warning
+  range: 260, // they only get going when you're this close
+  items: ['kale', 'box', 'can', 'fruit-s'],
+  holdFrames: [[8, 9], [8, 9]],
+  release: [10, 11],
+  path: [
+    [[64, 4], [64, 4], [64, 8], [66, 19], [64, 36], [62, 38], [60, 30], [60, 24], [54, 14], [56, 16], [74, 36], null, null, null, [66, 3], [67, 2]],
+    [[16, 2], [16, 4], [17, 6], [17, 14], [24, 40], [26, 42], [24, 24], [22, 20], [28, 16], [30, 18], [18, 22], [12, 31], null, null, null, [22, 7]],
+  ] as ([number, number] | null)[][],
+};
+
 export const CHECKPOINT = {
   // you restart with the Cool you had when you reached the checkpoint, but never less than this,
   // so a checkpoint reached on fumes doesn't become a loop you can't get out of

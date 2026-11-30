@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CART } from '../config/tuning';
 import { PALETTE } from '../config/palette';
 import heavyTSheet from '../../assets/sprites/heavy-t.png';
 import heavyTMeta from '../../assets/sprites/heavy-t.json';
@@ -133,8 +134,15 @@ export class BootScene extends Phaser.Scene {
     extrasMeta.back.forEach((who, row) => {
       this.anims.create({ key: `back-${who}`, frames: this.anims.generateFrameNumbers('crowd-back', { start: row * 4, end: row * 4 + 3 }), frameRate: 6, repeat: -1 });
     });
+    // cart families: mom loads, the toddler hoists it overhead (held a beat: the tell), and throws it
     for (let i = 0; i < shoppersMeta.carts; i++) {
-      this.anims.create({ key: `cartfam-${i}`, frames: this.anims.generateFrameNumbers('cartfam', { start: i * 8, end: i * 8 + 7 }), frameRate: 7, repeat: -1 });
+      const n = shoppersMeta.cartFrames;
+      const hold = CART.holdFrames[i] ?? [];
+      this.anims.create({
+        key: `cartfam-${i}`,
+        frames: Array.from({ length: n }, (_, f) => ({ key: 'cartfam', frame: i * n + f, duration: hold.includes(f) ? CART.holdMs : CART.frameMs })),
+        repeat: -1,
+      });
     }
     {
       // the Stole Paycheck butcher: a jolly waddle, a wind-up and lob, a belly laugh

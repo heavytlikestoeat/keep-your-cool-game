@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BAG } from '../config/tuning';
 import { CSS, FONT } from '../config/palette';
 
-export type ChaseResult = 'caught' | 'escaped' | 'lost' | 'timeout' | 'outside';
+export type ChaseResult = 'caught' | 'escaped' | 'lost' | 'timeout' | 'outside' | 'offduty';
 
 /**
  * Store staff, sent after you when you swing the bag.
@@ -128,6 +128,12 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
     this.finish('escaped');
   }
 
+  /** You walked into somebody else's scene (a counter rush, the self-checkout): they let it go. */
+  standDown(): void {
+    if (this.done || this.tugging) return;
+    this.finish('offduty');
+  }
+
   /** The tug ended in a meltdown: they just stand there holding the bag. */
   win(): void {
     this.tugging = false;
@@ -136,7 +142,7 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
 
   protected finish(result: ChaseResult): void {
     this.done = true;
-    const line = { lost: 'Ugh. Not paid enough.', timeout: 'Shift\'s over.', caught: '', escaped: '', outside: 'And STAY out.' }[result];
+    const line = { lost: 'Ugh. Not paid enough.', timeout: 'Shift\'s over.', caught: '', escaped: '', outside: 'And STAY out.', offduty: 'Not my department.' }[result];
     if (line) this.say(line, 1400);
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setVelocityX(0);

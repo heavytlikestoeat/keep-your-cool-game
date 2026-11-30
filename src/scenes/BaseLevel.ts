@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ACTION, BAG, CHASE, CHECKPOINT, CHILL, COOL, COUNTER, LADY, LINES, MOOD, PLAYER, SCORE, TUG, VIEW } from '../config/tuning';
+import { ACTION, BAG, CART, CHASE, CHECKPOINT, CHILL, COOL, COUNTER, LADY, LINES, MOOD, PLAYER, SCORE, TUG, VIEW } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
 import type { TutorialCard } from './OverlayScenes';
@@ -132,6 +132,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.respectUntil = 0;
     this.staff = undefined;
     this.tug = undefined;
+    this.inSetPiece = false;
+    this.cartFamilies = 0;
     this.slipZone = undefined;
     this.nextVogueAt = 0;
     this.bossReact = undefined;
@@ -497,19 +499,59 @@ export abstract class BaseLevel extends Phaser.Scene {
       .setFlipX(Math.random() < 0.5);
   }
 
-  /** A parent loading a cart (harmless) while the baby in the seat throws it all back out at you. */
+  /**
+   * A parent loading a cart (harmless) while the toddler in the seat throws it all back out at you.
+   * Whatever mom puts in the cart is exactly what the kid hoists overhead and throws: you see it go in,
+   * you see it go up, you know it's coming.
+   */
   protected cartBaby(x: number): void {
     const F = this.floorY;
-    // two families take turns: mom behind the cart (baby on the right), or mom on the right (baby on the left)
     const fam = this.cartFamilies++ % 2;
-    const babyX = x + (fam === 0 ? 6 : -8);
-    if (this.anims.exists(`cartfam-${fam}`)) this.add.sprite(x, F + 1, 'cartfam', fam * 8).setOrigin(0.5, 1).setDepth(4).play(`cartfam-${fam}`);
-    else this.add.image(x, F, 'parent-cart').setOrigin(0.5, 1).setDepth(4);
-    const lines = ['NO KALE.', 'BLEH!', 'mine', 'yeet'];
-    const bubble = () => {
-      if (Math.random() < 0.4) this.floatText(babyX, F - 50, Phaser.Utils.Array.GetRandom(lines), CSS.coral);
+    if (!this.anims.exists(`cartfam-${fam}`)) {
+      this.add.image(x, F, 'parent-cart').setOrigin(0.5, 1).setDepth(4);
+      this.thrower(x + 6, F - 34, CART.items);
+      return;
+    }
+    const cart = this.add.sprite(x, F + 1, 'cartfam', fam * 16).setOrigin(0.5, 1).setDepth(4).play(`cartfam-${fam}`);
+    const throwsRight = fam === 0; // as drawn
+    const item = this.add.image(0, 0, CART.items[0]).setDepth(4.1).setVisible(false);
+    const lines = ['NO KALE.', 'BLEH!', 'mine', 'yeet', 'WHEEE'];
+    let lastFrame = -1;
+    let thrownThisLoop = false;
+    const tick = () => {
+      if (!cart.active) return;
+      // only while you're close; otherwise mom just stands there reaching for the shelf
+      const near = this.near(x, CART.range);
+      if (!near && cart.anims.isPlaying) cart.anims.pause();
+      if (near && cart.anims.isPaused) cart.anims.resume();
+      const f = cart.anims.currentFrame?.index ? cart.anims.currentFrame.index - 1 : 0;
+      if (f === lastFrame) return;
+      // a new loop: turn so the kid throws toward you, and mom grabs something new off the shelf
+      if (f < lastFrame) thrownThisLoop = false;
+      const appear = CART.path[fam].findIndex((p, i) => p && i > CART.release[fam] + 1);
+      if (f === appear || lastFrame === -1) {
+        item.setTexture(Phaser.Utils.Array.GetRandom(CART.items));
+        cart.setFlipX(throwsRight ? this.player.x < x : this.player.x > x);
+      }
+      lastFrame = f;
+      const pos = CART.path[fam][f];
+      const at = (p: [number, number]) => ({ x: x - 48 + (cart.flipX ? 96 - p[0] : p[0]), y: F + 1 - 64 + p[1] });
+      if (f === CART.release[fam] && pos && !thrownThisLoop) {
+        thrownThisLoop = true;
+        item.setVisible(false);
+        const from = at(pos);
+        const vx = Phaser.Math.Clamp((this.player.x - from.x) / 0.8, -230, 230);
+        this.spawnThing(from.x, from.y, item.texture.key, vx, -250, { spin: true });
+        if (Math.random() < 0.4) this.floatText(from.x, F - 52, Phaser.Utils.Array.GetRandom(lines), CSS.coral);
+        return;
+      }
+      if (!pos) return void item.setVisible(false);
+      const p = at(pos);
+      // in the cart basket it sits behind the wire; in a hand it's in front
+      item.setVisible(true).setPosition(p.x, p.y).setDepth(f === 4 || f === 5 ? 3.9 : 4.1);
     };
-    this.thrower(babyX, F - 34, ['kale', 'box', 'can', 'fruit-s'], { says: bubble });
+    this.events.on('postupdate', tick);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('postupdate', tick));
   }
   private cartFamilies = 0;
 
@@ -554,6 +596,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     let locked = false;
     this.once(() => this.player.x >= x1 + 40 && this.player.x < x2 - 60, () => {
       locked = true;
+      this.enterSetPiece(false); // this one teaches the chase, so new ones are fine
       const cam = this.cameras.main;
       cam.stopFollow();
       cam.pan((x1 + x2) / 2, cam.midPoint.y, 500, 'Sine.easeInOut');
@@ -688,6 +731,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     // only when you walk in (a checkpoint or dev shortcut past it shouldn't drag the camera back)
     this.once(() => this.player.x >= x1 + 40 && this.player.x < x2 - 40, () => {
       locked = true;
+      this.enterSetPiece();
       const cam = this.cameras.main;
       cam.stopFollow();
       cam.pan(mid, cam.midPoint.y, 500, 'Sine.easeInOut');
@@ -709,6 +753,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         // everything's out: a few seconds to grab what's on the floor, then the screen opens up again
         this.time.delayedCall(3500 + (drawn ? RELEASE_MS : 0), () => {
           locked = false;
+          this.leaveSetPiece();
           walls.forEach((r) => (r.body as Phaser.Physics.Arcade.StaticBody).enable = false);
           this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
           this.events.emit('round-end');
@@ -1205,6 +1250,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     // cutscene: walk in, the screen locks, she's at the machines losing it
     this.once(() => this.player.x >= x1 + 30 && this.player.x < x2 - 60, () => {
       phase = 'intro';
+      this.enterSetPiece();
       const p = this.player;
       p.frozen = true;
       p.setVelocity(0, 0);
@@ -1551,6 +1597,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     });
     this.time.delayedCall(2700, () => {
       this.events.emit('boss-end', 'She went viral. 2.3M views.');
+      this.leaveSetPiece();
       walls.forEach((r) => ((r.body as Phaser.Physics.Arcade.StaticBody).enable = false));
       this.playerSays('Receipt: $212.40. Worth it.', PALETTE.blue);
       this.cameras.main.startFollow(p, true, 0.12, 0.12, 0, 0);
@@ -1680,6 +1727,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       const p = this.player;
       p.frozen = true;
       p.setVelocity(0, 0);
+      this.enterSetPiece();
       const cam = this.cameras.main;
       cam.stopFollow();
       // Heavy T starts well ahead of the crowd
@@ -2610,7 +2658,21 @@ export abstract class BaseLevel extends Phaser.Scene {
   /** where the Costmore half of a level starts (Level 1 sets it) */
   protected costmoreFrom = Infinity;
 
+  /**
+   * Entering a locked set piece (a counter rush, the self-checkout, the chicken chase): whoever was
+   * chasing you lets it go, and nobody new comes after you until the screen opens up again.
+   */
+  protected enterSetPiece(blockChases = true): void {
+    if (!this.tug) this.staff?.standDown();
+    if (blockChases) this.inSetPiece = true;
+  }
+  protected leaveSetPiece(): void {
+    this.inSetPiece = false;
+  }
+  private inSetPiece = false;
+
   private startChase(): void {
+    if (this.inSetPiece) return; // nobody follows you into a set piece
     if (this.staff && !this.staff.done) return; // already after you
     if (this.isOutdoors(this.player.x)) return; // no staff out in the lot
     const cam = this.cameras.main;
