@@ -34,6 +34,9 @@ export class Level1Scene extends BaseLevel {
     super('Level1');
   }
 
+  // staff wear Costmore navy from the Costmore lot on
+  protected costmoreFrom = 6520;
+
   protected buildLevel(): void {
     // the parking lots: no store staff out here, and cars stay in the lot
     this.outdoor(0, 900);

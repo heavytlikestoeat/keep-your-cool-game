@@ -10,6 +10,9 @@ const slipUrl = extraArt['../../assets/sprites/heavy-t-slip.png'];
 const shiverUrl = extraArt['../../assets/sprites/heavy-t-shiver.png'];
 // props
 import ladySheet from '../../assets/sprites/lady.png';
+import staffSp from '../../assets/sprites/staff-sp.png';
+import staffCm from '../../assets/sprites/staff-cm.png';
+import staffMeta from '../../assets/sprites/staff.json';
 import ladyMeta from '../../assets/sprites/lady.json';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
 const directoryUrl = propArt['../../assets/sprites/directory.png'];
@@ -33,6 +36,9 @@ export class BootScene extends Phaser.Scene {
     if (slipUrl) this.load.spritesheet('heavyt-slip', slipUrl, { frameWidth: 64, frameHeight: 64 });
     if (shiverUrl) this.load.spritesheet('heavyt-shiver', shiverUrl, { frameWidth: 48, frameHeight: 64 });
     // the Lady in the Big Sunglasses (self-checkout mini-boss)
+    // store staff: four people, Stole Paycheck green and Costmore navy (rows a-d)
+    this.load.spritesheet('staff-sp', staffSp, { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('staff-cm', staffCm, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('lady', ladySheet, { frameWidth: ladyMeta.frameWidth, frameHeight: ladyMeta.frameHeight });
     if (directoryUrl) this.load.image('directory', directoryUrl);
   }
@@ -58,6 +64,25 @@ export class BootScene extends Phaser.Scene {
 
   /** Heavy T's animations, from the PixelLab sprite sheet (tags in heavy-t.json). */
   private makeHeavyTAnims(): void {
+    {
+      // staff: <sheet>-<who>-<move>, e.g. staff-sp-a-run
+      const tags = staffMeta.tags as Record<string, Record<string, number[]>>;
+      const rates: Record<string, [number, number]> = { idle: [1, -1], run: [12, -1], grab: [10, -1], stum: [12, 0], look: [6, -1] };
+      for (const sheet of ['staff-sp', 'staff-cm']) {
+        ['a', 'b', 'c', 'd'].forEach((who, row) => {
+          for (const [move, [a, b]] of Object.entries(tags[who])) {
+            const [rate, repeat] = rates[move];
+            this.anims.create({
+              key: `${sheet}-${who}-${move}`,
+              frames: this.anims.generateFrameNumbers(sheet, { start: row * staffMeta.columns + a, end: row * staffMeta.columns + b }),
+              frameRate: rate,
+              repeat,
+              yoyo: move === 'look' || move === 'grab',
+            });
+          }
+        });
+      }
+    }
     {
       const t = ladyMeta.tags as Record<string, number[]>;
       const fr = (k: string, from = 0) => this.anims.generateFrameNumbers('lady', { start: t[k][0] + from, end: t[k][1] });

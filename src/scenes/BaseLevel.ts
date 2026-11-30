@@ -2298,6 +2298,13 @@ export abstract class BaseLevel extends Phaser.Scene {
     return [lo, hi];
   }
 
+  /** Which store's staff: Stole Paycheck green, or Costmore navy. Levels can override. */
+  protected staffSheet(): string {
+    return this.player.x < this.costmoreFrom ? 'staff-sp' : 'staff-cm';
+  }
+  /** where the Costmore half of a level starts (Level 1 sets it) */
+  protected costmoreFrom = Infinity;
+
   private startChase(): void {
     if (this.staff && !this.staff.done) return; // already after you
     if (this.isOutdoors(this.player.x)) return; // no staff out in the lot
@@ -2305,7 +2312,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     const fromLeft = this.player.facing > 0; // they come from behind you
     const x = fromLeft ? cam.worldView.left - 140 : cam.worldView.right + 140; // a head start: you hear them before they reach you
     const bounds = this.storeBounds(this.player.x);
-    const staff = new Staff(this, Phaser.Math.Clamp(x, bounds[0] + 10, bounds[1] - 10), this.floorY);
+    const staff = new Staff(this, Phaser.Math.Clamp(x, bounds[0] + 10, bounds[1] - 10), this.floorY, 'SIR! SIR!!', this.staffSheet());
     staff.bounds = bounds;
     this.staff = staff;
     this.physics.add.overlap(this.player, staff, () => {
@@ -2400,7 +2407,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     const t = this.tug!;
     t.ending = true;
     const dir = Math.sign(t.staff.x - this.player.x) || 1;
-    const backup = new Staff(this, this.player.x - dir * 200, this.floorY, "I'll get the other strap!");
+    // the backup is always the shift supervisor, clipboard and all
+    const backup = new Staff(this, this.player.x - dir * 200, this.floorY, "I'm gonna need you to let go of the bag.", this.staffSheet(), 'c');
     backup.tugging = true; // walks in on a tween, not chasing
     backup.setFlipX(dir < 0 ? false : true);
     this.tweens.add({
@@ -2409,7 +2417,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       duration: 650,
       ease: 'Quad.easeOut',
       onComplete: () => {
-        backup.setAngle(-dir * 12);
+        backup.move('grab');
         t.staff.win();
         this.tug = undefined;
         this.events.emit('tug-end', 'backup');

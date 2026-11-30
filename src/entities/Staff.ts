@@ -28,14 +28,25 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
     stumble: ['WHOA—', 'okay okay OKAY', 'not paid enough for this'],
   };
 
-  constructor(scene: Phaser.Scene, x: number, floorY: number, opening = 'SIR! SIR!!', texture = 'staff') {
+  /** animation prefix when this is one of the real staff sprites, e.g. 'staff-sp-a' */
+  protected kit?: string;
+
+  /**
+   * `texture` 'staff-sp' / 'staff-cm' picks a real staffer (Stole Paycheck green, Costmore navy);
+   * `who` is a-d (ponytail, buzz cut, supervisor, braids). Anything else is a placeholder look.
+   */
+  constructor(scene: Phaser.Scene, x: number, floorY: number, opening = 'SIR! SIR!!', texture = 'staff', who?: string) {
     super(scene, x, floorY, texture);
+    if (texture.startsWith('staff-')) this.kit = `${texture}-${who ?? Phaser.Utils.Array.GetRandom(['a', 'b', 'd'])}`;
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setOrigin(0.5, 1).setDepth(9);
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
-    body.setSize(18, 40).setOffset(3, 6);
+    if (this.kit) {
+      body.setSize(18, 44).setOffset(23, 20);
+      this.play(`${this.kit}-run`);
+    } else body.setSize(18, 40).setOffset(3, 6);
     this.say(opening, 1200);
   }
 
@@ -76,6 +87,7 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
       }
     }
     this.setFlipX(body.velocity.x < 0);
+    if (this.kit) this.move(hidden && Math.abs(body.velocity.x) < 1 ? 'look' : Math.abs(body.velocity.x) > 1 ? 'run' : 'idle');
     if (this.elapsedMs >= BAG.staffChaseMs) this.finish('timeout');
     if (this.bubble) this.bubble.setPosition(this.x, this.y - 50);
   }
@@ -87,7 +99,8 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
     body.setVelocity(0, 0);
     this.x = atX;
     this.setFlipX(dir < 0);
-    this.setAngle(dir * 12); // leaning back, pulling
+    if (this.kit) this.move('grab');
+    else this.setAngle(dir * 12); // leaning back, pulling
     this.say(Phaser.Utils.Array.GetRandom(this.lines.grab), 1600);
   }
 
@@ -95,7 +108,10 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
   stumble(dir: number): void {
     this.tugging = false;
     this.say(Phaser.Utils.Array.GetRandom(this.lines.stumble), 1400);
-    this.scene.tweens.add({ targets: this, x: this.x + dir * 26, angle: dir * 80, duration: 380, ease: 'Quad.easeOut' });
+    if (this.kit) {
+      this.move('stum');
+      this.scene.tweens.add({ targets: this, x: this.x + dir * 26, duration: 380, ease: 'Quad.easeOut' });
+    } else this.scene.tweens.add({ targets: this, x: this.x + dir * 26, angle: dir * 80, duration: 380, ease: 'Quad.easeOut' });
     for (let i = 0; i < 3; i++) {
       const star = this.scene.add.star(this.x, this.y - 30, 5, 2, 4, 0xf2c230).setDepth(30).setStrokeStyle(1, 0x1f2340);
       this.scene.tweens.addCounter({
@@ -136,6 +152,13 @@ export class Staff extends Phaser.Physics.Arcade.Sprite {
         this.destroy();
       },
     });
+  }
+
+  /** Play one of this staffer's moves (idle, run, grab, stum, look), if it isn't playing already. */
+  move(m: string): void {
+    if (!this.kit) return;
+    const key = `${this.kit}-${m}`;
+    if (this.anims.currentAnim?.key !== key) this.play(key);
   }
 
   protected time(): number {
