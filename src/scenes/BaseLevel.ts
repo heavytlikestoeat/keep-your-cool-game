@@ -1264,7 +1264,6 @@ export abstract class BaseLevel extends Phaser.Scene {
     let edgeX = 0;
     let nextSpawn = 0;
     let runStart = 0;
-    let slowUntil = 0;
     const chasers: ChickenChaser[] = [];
     // the crowd: shoppers and carts packed at the left edge of the screen
     const crowd = Array.from({ length: 12 }, (_, i) => {
@@ -1313,8 +1312,6 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.cameras.main.shake(120, 0.004);
       this.floatText(prop.x, F - 50, Phaser.Utils.Array.GetRandom(['CLEANUP ON AISLE 9', 'oops', '*crash*']), CSS.coral);
       (prop.getData('hint') as Phaser.GameObjects.Text).destroy();
-      slowUntil = this.time.now + CHASE.propSlowMs;
-      this.floatText(edgeX + 40, F - 70, Phaser.Utils.Array.GetRandom(['WATCH YOUR STEP', 'is that WATER', 'single file!']), CSS.ink);
     };
 
     const caught = () => {
@@ -1415,8 +1412,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       // the crowd gets going over the first second or so
       const warm = Math.min(1, (time - runStart) / CHASE.rampInMs);
       const grabbed = this.tug ? CHASE.tugCrowdSpeed : 1;
-      const cleanup = time < slowUntil ? CHASE.propCrowdSpeed : 1;
-      edgeX += (speed() * warm * Math.min(grabbed, cleanup) * delta) / 1000;
+      edgeX += (speed() * warm * grabbed * delta) / 1000;
       const cam = this.cameras.main;
       cam.centerOn(edgeX + viewW / 2, cam.midPoint.y);
       placeCrowd(time);
@@ -1435,8 +1431,9 @@ export abstract class BaseLevel extends Phaser.Scene {
       for (const c of chasers) {
         if (!c.active) continue;
         for (const pr of this.chaseProps) {
-          if (pr.getData('down') && !c.getData('tripped-' + pr.x) && Math.abs(c.x - pr.x) < 14 && c.y > F - 12) {
-            c.setData('tripped-' + pr.x, true);
+          // a knocked-over prop stops one chaser: the first one to run into it
+          if (pr.getData('down') && !pr.getData('spent') && Math.abs(c.x - pr.x) < 14 && c.y > F - 12) {
+            pr.setData('spent', true);
             c.trip(CHASE.propTripMs);
           }
         }

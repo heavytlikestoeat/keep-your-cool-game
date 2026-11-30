@@ -108,11 +108,9 @@ export const CHASE = {
   lateAt: 0.4,
   /** share of chasers who come at you from up ahead instead of from behind */
   fromAheadShare: 0,
-  /** knock over a prop (C or X when you're next to it): the crowd slows to this for this long, and
-   * any chaser who runs into it goes down for a moment */
+  /** knock over a prop (C or X when you're next to it): the first chaser who runs into it goes down
+   * for a moment. One prop, one chaser; the crowd doesn't slow down */
   propReach: 40,
-  propCrowdSpeed: 0.35,
-  propSlowMs: 2500,
   propTripMs: 1600,
 };
 
