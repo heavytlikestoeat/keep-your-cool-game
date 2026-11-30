@@ -1288,12 +1288,19 @@ export abstract class BaseLevel extends Phaser.Scene {
 
     const progress = () => Phaser.Math.Clamp((edgeX + viewW / 2 - x1) / (x2 - x1), 0, 1);
     const speed = () => Phaser.Math.Linear(CHASE.speedStart, CHASE.speedEnd, Math.pow(progress(), CHASE.speedCurve));
-    const chaserSpeed = () => Math.min(speed() + CHASE.chaserBoost, CHASE.chaserMaxSpeed);
+    const chaserSpeed = () => Math.min(speed() + CHASE.chaserBoost + (progress() >= CHASE.lateAt ? 20 : 0), progress() >= CHASE.lateAt ? CHASE.chaserMaxSpeedLate : CHASE.chaserMaxSpeed);
 
     const spawn = () => {
       const ahead = progress() > 0.2 && Math.random() < CHASE.fromAheadShare;
-      const x = ahead ? edgeX + viewW + 24 : edgeX - 10;
-      const c = new ChickenChaser(this, x, F, ahead ? 70 : chaserSpeed(), Phaser.Utils.Array.GetRandom(CROWD_TINTS));
+      // late in the run, some cut through from the next aisle: over the shelves, landing right behind you
+      const p = this.player;
+      const shortcut = !ahead && progress() >= CHASE.lateAt && Math.random() < CHASE.shortcutShare && p.x - edgeX > 150;
+      const x = ahead ? edgeX + viewW + 24 : shortcut ? p.x - Phaser.Math.Between(CHASE.shortcutBehind[0], CHASE.shortcutBehind[1]) : edgeX - 10;
+      const c = new ChickenChaser(this, x, shortcut ? F - 120 : F, ahead ? 70 : chaserSpeed(), Phaser.Utils.Array.GetRandom(CROWD_TINTS));
+      if (shortcut) {
+        c.say(Phaser.Utils.Array.GetRandom(['SHORTCUT', 'through the CEREAL', 'I know this store']), 1000);
+        this.floatText(x, F - 132, '!', CSS.coral);
+      }
       c.setData('ahead', ahead).setData('born', this.time.now);
       chasers.push(c);
       this.physics.add.collider(c, this.solids);
@@ -1443,7 +1450,8 @@ export abstract class BaseLevel extends Phaser.Scene {
         if (!c.done && !c.tugging && c.x < edgeX - 20 && time - (c.getData('born') as number) > 800) c.absorb();
       }
       const live = chasers.filter((c) => c.active && !c.done).length;
-      const cap = progress() >= CHASE.lateAt ? CHASE.maxChasersLate : CHASE.maxChasersEarly;
+      const prog = progress();
+      const cap = prog >= CHASE.lateAt ? CHASE.maxChasersLate : prog >= CHASE.midAt ? CHASE.maxChasersMid : CHASE.maxChasersEarly;
       if (time >= nextSpawn && live < cap) {
         spawn();
         nextSpawn = time + Phaser.Math.Linear(CHASE.spawnEveryStart, CHASE.spawnEveryEnd, progress()) * Phaser.Math.FloatBetween(0.8, 1.2);

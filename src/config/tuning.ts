@@ -83,7 +83,7 @@ export const LADY = {
 export const CHASE = {
   /** how fast the crowd (the left edge of the screen) moves, from the start of the run to the end */
   speedStart: 95,
-  speedEnd: 142,
+  speedEnd: 146,
   /** >1 = the crowd saves its speed-up for the end */
   speedCurve: 1.8,
   /** how far ahead of the crowd Heavy T starts, and how long the crowd takes to get up to speed */
@@ -93,7 +93,9 @@ export const CHASE = {
   catchMargin: 26,
   /** chasers run a bit faster than the crowd, but never as fast as Heavy T: you can always pull away */
   chaserBoost: 25,
-  chaserMaxSpeed: 140,
+  chaserMaxSpeed: 144,
+  /** in the last stretch they're a touch faster than Heavy T: knock things over or get grabbed */
+  chaserMaxSpeedLate: 158,
   chaserJump: -330,
   /** mashes to yank the chicken back (fewer than the bag: the crowd is already closing in) */
   escapeMashes: 8,
@@ -101,13 +103,18 @@ export const CHASE = {
   tugCrowdSpeed: 0.6,
   /** a new chaser every this many ms, from the start of the run to the end */
   spawnEveryStart: 6500,
-  spawnEveryEnd: 3000,
-  /** most chasers on screen at once: one early, two once you're this far in */
+  spawnEveryEnd: 1300,
+  /** most chasers on screen at once: one early, two from `midAt`, four from `lateAt` (the chaos) */
   maxChasersEarly: 1,
-  maxChasersLate: 2,
-  lateAt: 0.4,
+  maxChasersMid: 2,
+  maxChasersLate: 4,
+  midAt: 0.25,
+  lateAt: 0.62,
   /** share of chasers who come at you from up ahead instead of from behind */
   fromAheadShare: 0,
+  /** in the last stretch, this share of chasers vault over the shelves and land this far behind you */
+  shortcutShare: 0.6,
+  shortcutBehind: [70, 120] as [number, number],
   /** knock over a prop (C or X when you're next to it): the first chaser who runs into it goes down
    * for a moment. One prop, one chaser; the crowd doesn't slow down */
   propReach: 40,
