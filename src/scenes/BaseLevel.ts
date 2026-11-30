@@ -557,9 +557,11 @@ export abstract class BaseLevel extends Phaser.Scene {
   private cartFamilies = 0;
 
   /** The bad-sample server: throws sugar-free eggnog and kale shots. Dodge them. */
-  protected badSampleServer(x: number, text = 'sugar-free eggnog\n(sorry)'): void {
+  protected badSampleServer(x: number, text = 'sugar-free eggnog\n(sorry)', lady?: 'sampler1' | 'sampler2'): void {
     const F = this.floorY;
-    this.add.image(x, F - 18, 'npc').setOrigin(0.5, 1).setDepth(2).setTint(0xe8b4c8);
+    // one of the sample ladies, smiling through it (placeholder shopper if the art isn't loaded)
+    if (lady && this.anims.exists(`${lady}-idle`)) this.add.sprite(x, F - 14, `${lady}-sp`, 0).setOrigin(0.5, 1).setDepth(2).play(`${lady}-idle`);
+    else this.add.image(x, F - 18, 'npc').setOrigin(0.5, 1).setDepth(2).setTint(0xe8b4c8);
     this.station(x, text);
     for (let i = 0; i < 3; i++) this.add.image(x - 10 + i * 10, F - 36, 'sample').setTint(PALETTE.gross).setDepth(5);
     this.thrower(x, F - 44, ['sample'], { cost: COOL.grossSample, reason: 'grossSample', every: [1200, 1800], range: 220, tint: PALETTE.gross });
@@ -669,8 +671,8 @@ export abstract class BaseLevel extends Phaser.Scene {
       const laugh = () => {
         if (worker instanceof Phaser.GameObjects.Sprite && worker.anims.currentAnim?.key === `${opts.worker}-idle`) act(`${opts.worker}-laugh`);
       };
-      this.events.on('meat-caught', laugh);
-      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('meat-caught', laugh));
+      this.events.on('counter-caught', laugh);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('counter-caught', laugh));
     }
     // middle layer: the crowd, with people who step out
     // the crowd at the case: backs to us, waving, hopping and reaching for the butcher's attention
@@ -2576,13 +2578,14 @@ export abstract class BaseLevel extends Phaser.Scene {
         break;
       case 'goodSample':
         this.addPoints(SCORE.goodSample, 'tasty');
+        this.events.emit('counter-caught');
         break;
       case 'coupon':
         this.addPoints(SCORE.coupon);
         break;
       case 'meat':
         this.addPoints(SCORE.meat, 'nice catch');
-        this.events.emit('meat-caught');
+        this.events.emit('counter-caught');
         break;
       case 'grossSample':
         this.cool.apply(COOL.grossSample, 'grossSample');

@@ -294,7 +294,7 @@ export class Level1Scene extends BaseLevel {
     this.checkpoint(C + 2170);
     this.counterRound(C + 2200, {
       title: 'FREE SAMPLES',
-      worker: 'npc',
+      worker: 'sampler1',
       tint: 0xec5840,
       items: [
         { kind: 'goodSample', key: 'sample', call: 'CHEESECAKE BITES!' },
@@ -307,13 +307,13 @@ export class Level1Scene extends BaseLevel {
     this.checkpoint(C + 2620);
     this.shelves(C + 2640, C + 3100, 0x8fbf9a);
     this.sign(C + 2860, F - 112, 'AISLE 14: PAPER TOWELS (A YEAR OF THEM)', 8, CSS.ink);
-    this.badSampleServer(C + 2760);
+    this.badSampleServer(C + 2760, undefined, 'sampler2');
     this.addGroup((onCreate) => new NpcGroup(this, C + 2900, F, C + 2840, C + 3090, onCreate));
     this.addPickup('coffee', C + 3020, F - 56);
     this.endCap(C + 3140, 'ROTISSERIE CHICKEN\nTHIS WAY →', 'stack', 'it is always this way');
     this.shelves(C + 3200, C + 3660, 0xbf8fb5);
     this.sign(C + 3420, F - 112, 'AISLE 15: SNACK BARS FOR A SMALL ARMY', 8, CSS.ink);
-    this.badSampleServer(C + 3300, 'kale shots!\n(why)');
+    this.badSampleServer(C + 3300, 'kale shots!\n(why)', 'sampler1');
     this.addGroup((onCreate) => new NpcGroup(this, C + 3460, F, C + 3380, C + 3640, onCreate));
     this.platform(C + 3420, 140, 70);
     this.addPickup('ingredient', C + 3455, 128);
@@ -341,7 +341,7 @@ export class Level1Scene extends BaseLevel {
     this.checkpoint(C + 6290);
     this.counterRound(C + 6310, {
       title: 'FREE SAMPLES · LAST CALL',
-      worker: 'npc',
+      worker: 'sampler2',
       tint: 0xec5840,
       items: [
         { kind: 'goodSample', key: 'sample', call: 'MINI QUICHE!' },

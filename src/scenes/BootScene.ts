@@ -38,6 +38,9 @@ import cartRunner from '../../assets/sprites/cartrunner.png';
 import cartRunnerMuted from '../../assets/sprites/cartrunner-muted.png';
 import butcherSheet from '../../assets/sprites/butcher.png';
 import butcherMeta from '../../assets/sprites/butcher.json';
+import sampler1Sheet from '../../assets/sprites/sampler1.png';
+import sampler2Sheet from '../../assets/sprites/sampler2.png';
+import samplersMeta from '../../assets/sprites/samplers.json';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
 const directoryUrl = propArt['../../assets/sprites/directory.png'];
 const meltUrl = extraArt['../../assets/sprites/heavy-t-melt.png'];
@@ -88,6 +91,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('cartrunner', cartRunner, { frameWidth: 96, frameHeight: 64 });
     this.load.spritesheet('cartrunner-muted', cartRunnerMuted, { frameWidth: 96, frameHeight: 64 });
     this.load.spritesheet('butcher-sp', butcherSheet, { frameWidth: butcherMeta.frameWidth, frameHeight: butcherMeta.frameHeight });
+    // the Costmore sample ladies (1: the tray lady, 2: the sample-cup lady)
+    this.load.spritesheet('sampler1-sp', sampler1Sheet, { frameWidth: samplersMeta.frameWidth, frameHeight: samplersMeta.frameHeight });
+    this.load.spritesheet('sampler2-sp', sampler2Sheet, { frameWidth: samplersMeta.frameWidth, frameHeight: samplersMeta.frameHeight });
     this.load.spritesheet('lady', ladySheet, { frameWidth: ladyMeta.frameWidth, frameHeight: ladyMeta.frameHeight });
     if (directoryUrl) this.load.image('directory', directoryUrl);
   }
@@ -187,6 +193,16 @@ export class BootScene extends Phaser.Scene {
       this.anims.create({ key: 'butcher-idle', frames: fr('idle'), frameRate: 7, repeat: -1, yoyo: true });
       this.anims.create({ key: 'butcher-throw', frames: fr('throw'), frameRate: 14 });
       this.anims.create({ key: 'butcher-laugh', frames: fr('laugh'), frameRate: 10, repeat: 1, yoyo: true });
+    }
+    {
+      // the Costmore sample ladies: same three moves as the butcher (they run the sample counters the same way)
+      const t = samplersMeta.tags as Record<string, number[]>;
+      for (const who of ['sampler1', 'sampler2']) {
+        const fr = (k: string) => this.anims.generateFrameNumbers(`${who}-sp`, { start: t[k][0], end: t[k][1] });
+        this.anims.create({ key: `${who}-idle`, frames: fr('idle'), frameRate: 7, repeat: -1, yoyo: true });
+        this.anims.create({ key: `${who}-throw`, frames: fr('throw'), frameRate: 14 });
+        this.anims.create({ key: `${who}-laugh`, frames: fr('laugh'), frameRate: 10, repeat: 1, yoyo: true });
+      }
     }
     {
       const t = ladyMeta.tags as Record<string, number[]>;
