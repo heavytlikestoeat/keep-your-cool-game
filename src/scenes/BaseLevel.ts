@@ -905,8 +905,8 @@ export abstract class BaseLevel extends Phaser.Scene {
       items: { kind: PickupKind; key: string; call: string }[];
       shufflers?: number;
       tint?: number;
-      /** painted art for the counter: the cases across the front, the tiled backsplash, two boards on it (the title hangs in the level's own hanging layer) */
-      dressed?: { cases: string[]; tile: string; boards: [string, string] };
+      /** painted art for the counter: the wall behind (full height, framed), two boards on it, and the cases (the title hangs in the level's own hanging layer); `stock` fills the cases */
+      dressed?: { wall: string; cases: string[]; glass: string; boards: [string, string]; stock?: (caseX: number[], caseTop: number, depth: number) => void };
     },
   ): void {
     const F = this.floorY;
@@ -914,16 +914,27 @@ export abstract class BaseLevel extends Phaser.Scene {
     const x2 = x1 + W;
     const mid = (x1 + x2) / 2;
     // back layer: a long counter across the screen, the worker pacing behind it
-    const dressed = opts.dressed && [...opts.dressed.cases, opts.dressed.tile, ...opts.dressed.boards].every((k) => this.textures.exists(k)) ? opts.dressed : undefined;
+    const dressed = opts.dressed && [...opts.dressed.cases, opts.dressed.wall, opts.dressed.glass, ...opts.dressed.boards].every((k) => this.textures.exists(k)) ? opts.dressed : undefined;
     if (dressed) {
-      // the tiled wall behind him, the boards on it, and the cases across the front (they hide his legs)
-      this.add.tileSprite(x1 + 10, F - 152, W - 20, 62, dressed.tile).setOrigin(0, 0).setDepth(0.042); // behind the lamps and the hanging sign
+      // the butcher's own wall, top to the floor line, framed at both ends (behind the lamps and the hanging sign)
+      this.add.image(x1 + 6, 34, dressed.wall).setOrigin(0, 0).setDepth(0.042);
       this.add.image(x1 + 22, F - 146, dressed.boards[0]).setOrigin(0, 0).setDepth(0.043);
       this.add.image(x2 - 22, F - 146, dressed.boards[1]).setOrigin(1, 0).setDepth(0.043);
+      // the cases stand on the floor in front of him (they hide his legs); what's in them goes between
+      // the case and its glass
       const ws = dressed.cases.map((k) => this.textures.get(k).getSourceImage().width);
-      const total = ws.reduce((a, b) => a + b, 0) + 4 * (ws.length - 1);
-      let cx = mid - total / 2;
-      dressed.cases.forEach((k, i) => { this.add.image(Math.round(cx), F - 52, k).setOrigin(0, 1).setDepth(0.2); cx += ws[i] + 4; });
+      const ch = this.textures.get(dressed.cases[0]).getSourceImage().height;
+      const total = ws.reduce((a, b) => a + b, 0) + 3 * (ws.length - 1);
+      const base = F - 16, top = base - ch;
+      let cx = Math.round(mid - total / 2);
+      const xs: number[] = [];
+      dressed.cases.forEach((k, i) => {
+        xs.push(cx);
+        this.add.image(cx, base, k).setOrigin(0, 1).setDepth(0.195);
+        this.add.image(cx, base, dressed.glass).setOrigin(0, 1).setDepth(0.2);
+        cx += ws[i] + 3;
+      });
+      dressed.stock?.(xs, top, 0.197);
     } else {
       this.add.rectangle(mid, F - 86, W - 24, 10, opts.tint ?? 0xb5473a).setDepth(0.2);
       this.add.rectangle(mid, F - 70, W - 24, 24, 0xf2f0ea).setDepth(0.2).setStrokeStyle(1, PALETTE.ink);
@@ -957,7 +968,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     // middle layer: the crowd, with people who step out
     // the crowd at the case: backs to us, waving, hopping and reaching for the butcher's attention
     for (let x = x1 + 8; x < x2 - 8; x += Phaser.Math.Between(11, 17)) {
-      const y = F - 24 - Phaser.Math.Between(0, 5);
+      const y = (dressed ? F - 8 : F - 24) - Phaser.Math.Between(0, 5); // standing on the floor in front of the cases
       if (!this.anims.exists('back-grandma')) {
         this.crowdPerson(x, y).setDepth(0.5);
         continue;
@@ -978,7 +989,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     // a couple of kids running laps between the crowd and the lane
     if (this.anims.exists('shopper-kid1-walk')) {
       ['kid1', 'kid2'].forEach((kid, i) => {
-        const k = this.add.sprite(i ? x2 - 40 : x1 + 40, F - 14, 'shoppers-muted').setOrigin(0.5, 1).setScale(0.42).setDepth(0.55);
+        const k = this.add.sprite(i ? x2 - 40 : x1 + 40, dressed ? F - 2 : F - 14, 'shoppers-muted').setOrigin(0.5, 1).setScale(0.42).setDepth(0.55);
         k.play({ key: `shopper-${kid}-walk-m`, frameRate: 16 });
         const lap = (toRight: boolean) => {
           k.setFlipX(!toRight);
@@ -2735,7 +2746,12 @@ export abstract class BaseLevel extends Phaser.Scene {
   protected wetFloor(x: number): void {
     const F = this.floorY;
     const zone = this.addHazard(x, F, 28, 3, 0x9fd3f0).setData('slip', true);
-    const sign = this.add.image(x + 22, F, 'aframe').setOrigin(0.5, 1).setDepth(6);
+    // the puddle, and the yellow A-frame that's supposed to warn you
+    if (this.textures.exists('puddle')) {
+      zone.setAlpha(0);
+      this.add.image(x, F - 1, 'puddle').setOrigin(0.5, 0.5).setDepth(3);
+    }
+    const sign = this.add.image(x + 22, F, this.textures.exists('aframe-up') ? 'aframe-up' : 'aframe').setOrigin(0.5, 1).setDepth(6);
     zone.setData('aframe', sign);
   }
 
@@ -2979,7 +2995,17 @@ export abstract class BaseLevel extends Phaser.Scene {
         const aframe = zone.getData('aframe') as Phaser.GameObjects.Image | undefined;
         if (aframe && !aframe.getData('down')) {
           aframe.setData('down', true);
-          this.tweens.add({ targets: aframe, angle: this.player.facing * 90, duration: 260, ease: 'Bounce.easeOut' });
+          if (this.textures.exists('aframe-down')) {
+            // knocked flat: it tips over, lands, rattles
+            const dir = this.player.facing;
+            this.tweens.add({
+              targets: aframe, angle: dir * 70, duration: 140, ease: 'Quad.in',
+              onComplete: () => {
+                aframe.setTexture('aframe-down').setAngle(0).setFlipX(dir < 0).setX(aframe.x + dir * 6);
+                this.tweens.add({ targets: aframe, y: aframe.y - 3, duration: 90, yoyo: true, repeat: 1, ease: 'Quad.out' });
+              },
+            });
+          } else this.tweens.add({ targets: aframe, angle: this.player.facing * 90, duration: 260, ease: 'Bounce.easeOut' });
         }
         this.cool.apply(COOL.slip, 'slip');
         this.cleanSince = 0;

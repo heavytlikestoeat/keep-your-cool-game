@@ -44,6 +44,9 @@ import samplersMeta from '../../assets/sprites/samplers.json';
 import wfCart from '../../assets/sprites/wf-cart.png';
 import checkersSheet from '../../assets/sprites/checkers.png';
 import potholeArt from '../../assets/sprites/pothole.png';
+import puddleArt from '../../assets/sprites/puddle.png';
+import aframeUpArt from '../../assets/sprites/aframe-up.png';
+import aframeDownArt from '../../assets/sprites/aframe-down.png';
 // painted background plates (assets/backdrops/<key>.png), loaded under their file name
 const backdropArt = import.meta.glob('../../assets/backdrops/*.png', { eager: true, import: 'default' }) as Record<string, string>;
 import checkersMeta from '../../assets/sprites/checkers.json';
@@ -119,6 +122,9 @@ export class BootScene extends Phaser.Scene {
     const trainUrl = backdropArt['../../assets/backdrops/l-train.png'];
     if (trainUrl) this.load.spritesheet('l-train-sheet', trainUrl, { frameWidth: 372, frameHeight: 26 });
     this.load.image('pothole', potholeArt);
+    this.load.image('puddle', puddleArt);
+    this.load.image('aframe-up', aframeUpArt);
+    this.load.image('aframe-down', aframeDownArt);
     // Costmore's door people (membership checker, receipt checker) and Heavy T waving his receipt
     this.load.spritesheet('checkers', checkersSheet, { frameWidth: checkersMeta.frameWidth, frameHeight: checkersMeta.frameHeight });
     this.load.spritesheet('heavy-t-receipt', heavyReceipt, { frameWidth: 96, frameHeight: 96 });

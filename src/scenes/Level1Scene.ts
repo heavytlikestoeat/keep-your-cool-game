@@ -201,7 +201,7 @@ export class Level1Scene extends BaseLevel {
     this.counterRound(5010, {
       title: 'BUTCHER COUNTER',
       worker: 'butcher',
-      dressed: hall ? { cases: ['butcher-case-0', 'butcher-case-1', 'butcher-case-2'], tile: 'butcher-tile', boards: ['butcher-board-l', 'butcher-board-r'] } : undefined,
+      dressed: hall ? { wall: 'butcher-wall', cases: ['butcher-case-poultry', 'butcher-case-meat', 'butcher-case-fish'], glass: 'butcher-case-glass', boards: ['butcher-board-l', 'butcher-board-r'], stock: (xs, top, d) => this.butcherStock(xs, top, d) } : undefined,
       items: [
         { kind: 'meat', key: 'meat-rib', call: 'PRIME RIB!' },
         { kind: 'meat', key: 'meat-turkey', call: 'TURKEY!' },
@@ -663,6 +663,79 @@ export class Level1Scene extends BaseLevel {
       }
     const corners = this.add.graphics().setDepth(0.0215); // where the walls meet: a corner in shadow
     this.turnWalls = { x1, x2, brick, front, end, corners, brickClip, frontClip, ghosts };
+  }
+
+  /**
+   * What's in the butcher's cases, alive where it can be. Poultry: farm fresh eggs, a hen laying more
+   * of them, and a hen who has just noticed the whole chickens next to her. Beef and pork: steaks,
+   * roasts, chops, ribs. Fish: live, tails going, and an octopus pushing at the glass to get out.
+   */
+  private butcherStock(xs: number[], top: number, depth: number): void {
+    const bed = top + 36; // where things sit, inside the glass
+    const put = (key: string, x: number, sc = 0.6, y = bed, d = depth) =>
+      this.textures.exists(key) ? this.add.image(Math.round(x), y, key).setOrigin(0.5, 1).setScale(sc).setDepth(d) : undefined;
+    const [px, mx, fx] = xs;
+    // poultry: two cartons of eggs, the laying hen, the hen who sees what's next to her, two whole chickens
+    put('bc-eggs', px + 14); put('bc-eggs', px + 32);
+    const layer = put('bc-hen', px + 52, 0.62, bed - 1);
+    const scared = put('bc-hen', px + 74, 0.62, bed - 1);
+    put('bc-whole-chicken', px + 94); put('bc-whole-chicken', px + 108, 0.58);
+    if (layer) {
+      const laid: Phaser.GameObjects.Image[] = [];
+      const lay = () => {
+        layer.setTexture('bc-hen-lay');
+        this.tweens.add({ targets: layer, x: layer.x + 0.8, duration: 70, yoyo: true, repeat: 5 });
+        this.time.delayedCall(900, () => {
+          layer.setTexture('bc-hen');
+          if (laid.length >= 3) laid.shift()?.destroy();
+          const egg = put('bc-egg', layer.x - 9 - laid.length * 3, 0.32, bed - 2, depth + 0.0005);
+          if (egg) {
+            laid.push(egg);
+            this.tweens.add({ targets: egg, y: egg.y - 4, duration: 120, yoyo: true, ease: 'Quad.out' });
+          }
+          this.time.delayedCall(Phaser.Math.Between(3500, 6500), lay);
+        });
+      };
+      this.time.delayedCall(2000, lay);
+    }
+    if (scared) {
+      const panic = () => {
+        // looks over at the whole chickens... and gets it
+        scared.setTexture('bc-hen-panic').setFlipX(true);
+        this.tweens.add({ targets: scared, x: scared.x + 1.2, duration: 50, yoyo: true, repeat: 9 });
+        const bang = this.add.text(scared.x + 2, top + 2, '!', { fontFamily: 'monospace', fontSize: '10px', color: '#e0302a', stroke: '#ffffff', strokeThickness: 2 }).setOrigin(0.5, 0).setDepth(depth + 0.002).setResolution(4);
+        const sweat = this.add.circle(scared.x - 6, top + 14, 1.5, 0x7ec8f0).setDepth(depth + 0.002);
+        this.tweens.add({ targets: sweat, y: sweat.y + 8, alpha: 0, duration: 700, onComplete: () => sweat.destroy() });
+        this.tweens.add({ targets: bang, y: bang.y - 3, duration: 160, yoyo: true, repeat: 2, onComplete: () => bang.destroy() });
+        this.time.delayedCall(1200, () => scared.setTexture('bc-hen').setFlipX(false));
+        this.time.delayedCall(Phaser.Math.Between(3000, 5500), panic);
+      };
+      this.time.delayedCall(3200, panic);
+    }
+    // beef and pork
+    ['bc-ribeye', 'bc-roast', 'bc-chops', 'bc-ribs', 'bc-ribeye', 'bc-chops'].forEach((k, i) => put(k, mx + 12 + i * 18.5));
+    // fish: live ones flipping their tails, the cold case's regulars, an octopus at the glass
+    const fish = [put('bc-trout', fx + 16, 0.62, bed - 3), put('bc-fish2', fx + 40, 0.55, bed - 2), put('bc-trout', fx + 62, 0.58, bed - 3)];
+    put('bc-salmon', fx + 84, 0.55); put('bc-shrimp', fx + 104, 0.52); put('bc-crab', fx + 30, 0.42, bed);
+    fish.forEach((f, i) => {
+      if (!f) return;
+      const flop = () => {
+        this.tweens.add({ targets: f, angle: { from: -12, to: 12 }, duration: 70, yoyo: true, repeat: Phaser.Math.Between(3, 7), onComplete: () => f.setAngle(0) });
+        this.tweens.add({ targets: f, y: f.y - 2, duration: 90, yoyo: true, repeat: 1 });
+        this.time.delayedCall(Phaser.Math.Between(1200, 3200), flop);
+      };
+      this.time.delayedCall(600 + i * 500, flop);
+    });
+    const octo = put('bc-octopus', fx + 74, 0.78, bed + 2, depth + 0.001);
+    if (octo) {
+      const push = () => {
+        // flattens itself against the glass, shoves, slides over a little, tries again
+        this.tweens.add({ targets: octo, scaleX: 0.9, scaleY: 0.86, duration: 260, yoyo: true, hold: 220, ease: 'Sine.inOut' });
+        this.tweens.add({ targets: octo, x: Phaser.Math.Clamp(octo.x + Phaser.Math.Between(-6, 6), fx + 60, fx + 96), duration: 600, ease: 'Sine.inOut' });
+        this.time.delayedCall(Phaser.Math.Between(1400, 2600), push);
+      };
+      this.time.delayedCall(1000, push);
+    }
   }
 
   /** The produce and bakery seen back the way you came (the middle of the aisle 1 turn), as one texture. */
