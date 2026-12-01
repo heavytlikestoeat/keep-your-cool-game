@@ -643,8 +643,10 @@ export class Level1Scene extends BaseLevel {
     if (this.textures.exists('win-letters'))
       for (let k = 0, x = wx0 + tile / 2; x < wx0 + (x2 - x1) * 0.55 + VW * 3; k++, x += tile)
         if (k % 4 === 2) front.push({ im: this.add.image(Math.round(x), 52, 'win-letters').setOrigin(0.5, 0).setScrollFactor(0.55, 1).setDepth(0.021).setMask(frontMask).setVisible(false), f: 0.55, x0: Math.round(x) });
-    // the store's end wall: what you face halfway round
-    const end = this.add.image(0, 0, this.textures.exists('bg-sp-endwall') ? 'bg-sp-endwall' : 'bg-sp-brick').setOrigin(0, 0).setDepth(0.02).setVisible(false);
+    // what you face halfway round: back the way you came, the produce and the bakery (built from the
+    // same pieces as the real thing). The EMPLOYEES ONLY end wall (bg-sp-endwall) is saved for the turn
+    // after the butcher counter.
+    const end = this.add.image(0, 0, this.behindYou()).setOrigin(0, 0).setDepth(0.02).setVisible(false);
     // motion blur, the old way: faint trailing copies of each wall, spread by how fast you're turning
     const ghosts: { im: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; of: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; k: number }[] = [];
     const blurOf = [brick, end, ...front.filter((o) => o.im instanceof Phaser.GameObjects.TileSprite && ['bg-sp-windows', 'bg-neighborhood'].includes(o.im.texture.key)).map((o) => o.im)];
@@ -659,6 +661,34 @@ export class Level1Scene extends BaseLevel {
       }
     const corners = this.add.graphics().setDepth(0.0215); // where the walls meet: a corner in shadow
     this.turnWalls = { x1, x2, brick, front, end, corners, brickClip, frontClip, ghosts };
+  }
+
+  /** The produce and bakery seen back the way you came (the middle of the aisle 1 turn), as one texture. */
+  private behindYou(): string {
+    const KEY = 'bg-sp-behind';
+    if (this.textures.exists(KEY)) return KEY;
+    const need = ['cool-fruit-0', 'cool-greens-0', 'bake-rack-0', 'bake-case-0'];
+    if (!need.every((k) => this.textures.exists(k))) return this.textures.exists('bg-sp-endwall') ? 'bg-sp-endwall' : 'bg-sp-brick';
+    const w = (k: string) => this.textures.get(k).getSourceImage().width, h = (k: string) => this.textures.get(k).getSourceImage().height;
+    // produce on the left, the bakery on the right (it's the end that meets the brick behind aisle 1)
+    const row: [string, number][] = [];
+    let x = 2;
+    for (const k of ['cool-fruit-0', 'cool-greens-0']) { row.push([k, x]); x += w(k) + 6; }
+    x += 8;
+    const bakeryAt = x;
+    for (const k of ['bake-rack-0', 'bake-case-0']) { row.push([k, x]); x += w(k) + 6; }
+    const W = x - 4, H = this.worldHeight, BASE = 176;
+    const rt = this.make.renderTexture({ width: W, height: H }, false);
+    for (let bx = 0; bx < W; bx += w('bg-sp-brick')) rt.draw('bg-sp-brick', bx, 0);
+    for (const [k, kx] of row) rt.draw(k, kx, BASE - h(k));
+    // the back row in front of them, a little darker: a scale and barrels in produce, bread in the bakery
+    const back: [string, number][] = [['back-scale', 60], ['back-bread-0', bakeryAt + 40], ['back-scale', 150]];
+    for (const [k, kx] of back) if (this.textures.exists(k)) rt.draw(k, kx, H - 34 - h(k), 1, 0xc9b8a6);
+    // the section signs hanging over them
+    for (const [k, cx] of [['sign-produce', bakeryAt / 2], ['sign-bakery', (bakeryAt + W) / 2]] as [string, number][])
+      if (this.textures.exists(k)) rt.draw(k, Math.round(cx - w(k) / 2), 24);
+    rt.saveTexture(KEY);
+    return KEY;
   }
 
   /** How far round the end cap you've come: 0 in the aisle before it, 180 in the aisle after. */
