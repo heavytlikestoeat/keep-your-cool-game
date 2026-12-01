@@ -42,6 +42,9 @@ import sampler1Sheet from '../../assets/sprites/sampler1.png';
 import sampler2Sheet from '../../assets/sprites/sampler2.png';
 import samplersMeta from '../../assets/sprites/samplers.json';
 import wfCart from '../../assets/sprites/wf-cart.png';
+import checkersSheet from '../../assets/sprites/checkers.png';
+import checkersMeta from '../../assets/sprites/checkers.json';
+import heavyReceipt from '../../assets/sprites/heavy-t-receipt.png';
 import wfCart2 from '../../assets/sprites/wf-cart2.png';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
 const directoryUrl = propArt['../../assets/sprites/directory.png'];
@@ -99,6 +102,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('lady', ladySheet, { frameWidth: ladyMeta.frameWidth, frameHeight: ladyMeta.frameHeight });
     if (directoryUrl) this.load.image('directory', directoryUrl);
     this.load.image('wf-cart', wfCart);
+    // Costmore's door people (membership checker, receipt checker) and Heavy T waving his receipt
+    this.load.spritesheet('checkers', checkersSheet, { frameWidth: checkersMeta.frameWidth, frameHeight: checkersMeta.frameHeight });
+    this.load.spritesheet('heavy-t-receipt', heavyReceipt, { frameWidth: 96, frameHeight: 96 });
     this.load.image('wf-cart2', wfCart2);
   }
 
@@ -197,6 +203,23 @@ export class BootScene extends Phaser.Scene {
       this.anims.create({ key: 'butcher-idle', frames: fr('idle'), frameRate: 7, repeat: -1, yoyo: true });
       this.anims.create({ key: 'butcher-throw', frames: fr('throw'), frameRate: 14 });
       this.anims.create({ key: 'butcher-laugh', frames: fr('laugh'), frameRate: 10, repeat: 1, yoyo: true });
+    }
+    {
+      // the door people: checker-door-idle/stop, checker-receipt-idle/mark; Heavy T's receipt wave
+      const tags = checkersMeta.tags as Record<string, Record<string, number[]>>;
+      (['door', 'receipt'] as const).forEach((who, row) => {
+        for (const [move, [a, b]] of Object.entries(tags[who])) {
+          const idle = move === 'idle';
+          this.anims.create({
+            key: `checker-${who}-${move}`,
+            frames: this.anims.generateFrameNumbers('checkers', { start: row * checkersMeta.columns + a, end: row * checkersMeta.columns + b }),
+            frameRate: idle ? 5 : 12,
+            repeat: idle ? -1 : 0,
+            yoyo: idle,
+          });
+        }
+      });
+      this.anims.create({ key: 'heavy-t-receipt', frames: this.anims.generateFrameNumbers('heavy-t-receipt'), frameRate: 10, repeat: -1 });
     }
     {
       // the Costmore sample ladies: same three moves as the butcher (they run the sample counters the same way)

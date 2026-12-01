@@ -1,0 +1,6 @@
+{
+ "_rows": "door = the membership checker (silver bob, cat-eye glasses, on a stool); receipt = the receipt checker (curly mop, braces, giant highlighter). Both face left (toward Heavy T coming in).",
+ "door": {"idle": ["qktzkd", "qz01dq", "t80ngy", "0j6t9u"], "stop": ["2gc0ew", "wqn6sc", "sxkdro", "8x3t1u"]},
+ "receipt": {"idle": ["1mnzzx", "evyts3", "lbr4ck", "9qqpce"], "mark": ["edsurc", "awsdm4", "rm1jra", "x5crz9", "cs5w5m", "c2qmka"]},
+ "heavyReceipt": ["yglavu", "pp78mz", "duekev", "ffdljt", "rj8mey", "n83tlu", "7vj6ls", "j8f3ql"]
+}

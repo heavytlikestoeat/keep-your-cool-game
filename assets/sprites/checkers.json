@@ -1,0 +1,1 @@
+{"frameWidth": 64, "frameHeight": 64, "columns": 10, "tags": {"door": {"idle": [0, 3], "stop": [4, 7]}, "receipt": {"idle": [0, 3], "mark": [4, 9]}}}

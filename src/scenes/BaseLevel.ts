@@ -1942,23 +1942,44 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.chaseProps.push(img);
   }
 
-  /** The receipt check at the Costmore door: hold it up, she draws a line on it, out you go. */
+  /**
+   * The receipt check at the Costmore door: he asks, Heavy T hoists his comically long receipt over his
+   * head and waves it like a trophy, the checker marks it with a big highlighter flourish, out you go.
+   */
   protected receiptCheck(x: number): void {
     const F = this.floorY;
-    const checker = this.add.image(x, F, 'greeter').setOrigin(0.5, 1).setDepth(5).setFlipX(true);
-    this.sign(x, F - 60, 'RECEIPT CHECK', 7, CSS.coral, '#F2F0EAdd');
+    const drawn = this.anims.exists('checker-receipt-idle');
+    const checker = drawn
+      ? this.add.sprite(x + 18, F, 'checkers').setOrigin(0.5, 1).setDepth(5).play('checker-receipt-idle')
+      : this.add.image(x, F, 'greeter').setOrigin(0.5, 1).setDepth(5).setFlipX(true);
+    this.sign(x + 18, F - 66, 'RECEIPT CHECK', 7, CSS.coral, '#F2F0EAdd');
     this.once(() => this.player.x >= x - 40 && this.player.x < x + 40, () => {
       const p = this.player;
       p.frozen = true;
       p.setVelocity(0, 0);
-      this.floatText(x, F - 70, 'Receipt?', CSS.ink);
-      this.time.delayedCall(800, () => this.playerSays('(holds it up like a trophy)', PALETTE.blue));
-      this.time.delayedCall(1700, () => {
-        this.tweens.add({ targets: checker, angle: -8, duration: 120, yoyo: true });
-        this.floatText(x, F - 70, '*squeak*', CSS.coral);
+      this.floatText(checker.x, F - 70, 'Receipt?', CSS.ink);
+      // the victory: Heavy T swaps for the receipt pose (a bigger drawing) and waves it overhead
+      let wave: Phaser.GameObjects.Sprite | undefined;
+      this.time.delayedCall(700, () => {
+        if (this.anims.exists('heavy-t-receipt')) {
+          p.setVisible(false);
+          // (drawn a bit big on its canvas: scaled to match his normal height)
+          wave = this.add.sprite(p.x, F, 'heavy-t-receipt').setOrigin(0.5, 1).setScale(0.86).setDepth(p.depth).play('heavy-t-receipt');
+          this.tweens.add({ targets: wave, y: F - 3, duration: 180, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        }
+        this.playerSays('(holds it up like a trophy)', PALETTE.blue);
       });
-      this.time.delayedCall(2500, () => {
-        this.floatText(x, F - 70, 'Have a GREAT day.', CSS.ink);
+      this.time.delayedCall(1900, () => {
+        if (checker instanceof Phaser.GameObjects.Sprite) {
+          checker.play('checker-receipt-mark');
+          checker.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => checker.play('checker-receipt-idle'));
+        } else this.tweens.add({ targets: checker, angle: -8, duration: 120, yoyo: true });
+        this.floatText(checker.x, F - 70, '*squeak*', CSS.coral);
+      });
+      this.time.delayedCall(3000, () => {
+        this.floatText(checker.x, F - 70, 'Have a GREAT day.', CSS.ink);
+        wave?.destroy();
+        p.setVisible(true);
         p.frozen = false;
       });
     });
@@ -1979,9 +2000,12 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.add.rectangle(x - 60, F - 31, 6, 62, PALETTE.blue).setDepth(0.9);
     this.add.rectangle(x + 60, F - 31, 6, 62, PALETTE.blue).setDepth(0.9);
     this.sign(x, F - 68, 'WELCOME TO COSTMORE', 7, CSS.paper, CSS.ink).setDepth(5);
-    // her stool and podium, behind the lane
-    this.add.rectangle(x + 4, F - 16, 16, 32, 0x8a5a3c).setDepth(0.95).setStrokeStyle(1, PALETTE.ink);
-    const her = this.add.image(x - 10, F - 2, 'greeter').setOrigin(0.5, 1).setDepth(1);
+    const drawn = this.anims.exists('checker-door-idle');
+    // her stool and podium, behind the lane (the drawn checker brings her own stool)
+    if (!drawn) this.add.rectangle(x + 4, F - 16, 16, 32, 0x8a5a3c).setDepth(0.95).setStrokeStyle(1, PALETTE.ink);
+    const her = drawn
+      ? this.add.sprite(x - 2, F, 'checkers').setOrigin(0.5, 1).setDepth(1).play('checker-door-idle')
+      : this.add.image(x - 10, F - 2, 'greeter').setOrigin(0.5, 1).setDepth(1);
     // her sight line: the lane in front of the podium, at standing height
     const zone = { x1: x - 46, x2: x + 40 };
     this.tutorialAt(x - 130, 'crouch', {
@@ -1998,8 +2022,12 @@ export abstract class BaseLevel extends Phaser.Scene {
       if (p.x < zone.x1 || p.x > zone.x2 || p.crouching) return;
       if (time < nextStop) return;
       nextStop = time + 900;
-      this.tweens.add({ targets: her, x: her.x + 3, duration: 60, yoyo: true, repeat: 2 });
-      this.floatText(her.x, F - 54, 'Card, please!', CSS.coral);
+      if (her instanceof Phaser.GameObjects.Sprite) {
+        // she snaps to attention, hand up, then settles back onto her stool
+        her.play('checker-door-stop');
+        this.time.delayedCall(800, () => her.active && her.play('checker-door-idle'));
+      } else this.tweens.add({ targets: her, x: her.x + 3, duration: 60, yoyo: true, repeat: 2 });
+      this.floatText(her.x, F - 84, 'Card, please!', CSS.coral);
       if (p.hurt(x + 60)) this.cool.apply(COOL.bump, 'bump');
     });
   }
@@ -2665,13 +2693,20 @@ export abstract class BaseLevel extends Phaser.Scene {
   /** Blocking people in front of Heavy T within `reach`, nearest first. */
   private inFront(reach: number): Npc[] {
     const p = this.player;
+    // measured to the near edge of each person's body, not their middle: mom's body runs the length of her
+    // cart, so an excuse me reaches her from the cart end as well as from behind her
+    const near = (npc: Npc) => {
+      const b = npc.body as Phaser.Physics.Arcade.Body;
+      return p.facing > 0 ? b.left - p.x : p.x - b.right;
+    };
+    const far = (npc: Npc) => {
+      const b = npc.body as Phaser.Physics.Arcade.Body;
+      return p.facing > 0 ? b.right - p.x : p.x - b.left;
+    };
     return this.npcs
-      .filter((npc) => {
-        if (!npc.blocking) return false;
-        const dx = (npc.x - p.x) * p.facing;
-        return dx > -12 && dx <= reach + npc.width / 2 && Math.abs(npc.y - p.y) < 40;
-      })
-      .sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x));
+      // (+22 keeps the old reach for everyone else: it used to run to a sprite's middle plus half its frame)
+      .filter((npc) => npc.blocking && far(npc) > -12 && near(npc) <= reach + 22 && Math.abs(npc.y - p.y) < 40)
+      .sort((a, b) => Math.max(0, near(a)) - Math.max(0, near(b)));
   }
 
   /** Shows how far a yell carries. */
