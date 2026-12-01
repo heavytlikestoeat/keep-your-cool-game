@@ -599,6 +599,45 @@ export class Level1Scene extends BaseLevel {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, draw));
   }
 
+  /** The walls the end cap turn swaps between (brick on the aisle 1 side, the front windows after). */
+  private turnWalls?: {
+    brick: Phaser.GameObjects.TileSprite;
+    front: { im: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; f: number; x0: number }[];
+    bokeh: Phaser.GameObjects.TileSprite;
+  };
+
+  /**
+   * The store's front windows: the wall you face once you've come round the end cap. The same brick
+   * with big steel-framed windows cut in, Milwaukee Ave outside (the sky, skyline, the L and the block,
+   * at their own speeds, the same as out in the lot), and STOLE PAYCHECK in gold leaf, backwards from
+   * in here. Hidden until the turn swaps it in. Plus the out-of-focus pane shown mid-turn.
+   */
+  private frontWindows(x1: number, x2: number, brick: Phaser.GameObjects.TileSprite, mask: Phaser.Display.Masks.GeometryMask): void {
+    if (!['bg-sp-windows', 'bokeh-pane', 'bg-sky', 'bg-skyline', 'bg-neighborhood'].every((k) => this.textures.exists(k))) return;
+    const VW = this.cameras.main.width / this.cameras.main.zoom, H = this.worldHeight;
+    const front: { im: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; f: number; x0: number }[] = [];
+    const strip = (key: string, f: number, y: number, depth: number) => {
+      if (!this.textures.exists(key)) return;
+      const x0 = this.layerStart(x1, f) - VW;
+      const im = this.add.tileSprite(x0, y, (x2 - x1) * f + VW * 3, this.textures.get(key).getSourceImage().height, key)
+        .setOrigin(0, 0).setScrollFactor(f, 1).setDepth(depth).setMask(mask).setVisible(false);
+      front.push({ im, f, x0 });
+    };
+    strip('bg-sky', 0.05, 0, 0.01);
+    strip('bg-skyline', 0.15, -64, 0.011);
+    strip('bg-l-track', 0.32, -14, 0.012);
+    strip('bg-neighborhood', 0.45, -14, 0.014);
+    strip('bg-sp-windows', 0.55, 0, 0.02);
+    // the name on the glass, every fourth window
+    const wx0 = this.layerStart(x1, 0.55) - VW, tile = this.textures.get('bg-sp-windows').getSourceImage().width;
+    if (this.textures.exists('win-letters'))
+      for (let k = 0, x = wx0 + tile / 2; x < wx0 + (x2 - x1) * 0.55 + VW * 3; k++, x += tile)
+        if (k % 4 === 2) front.push({ im: this.add.image(Math.round(x), 52, 'win-letters').setOrigin(0.5, 0).setScrollFactor(0.55, 1).setDepth(0.021).setMask(mask).setVisible(false), f: 0.55, x0: Math.round(x) });
+    const bokeh = this.add.tileSprite(0, 0, VW + 2, 178, 'bokeh-pane').setOrigin(0, 0).setDepth(0.025).setAlpha(0).setVisible(false);
+    this.turnWalls = { brick, front, bokeh };
+    void H;
+  }
+
   /** How far round the end cap you've come: 0 in the aisle before it, 180 in the aisle after. */
   private turnPhi = 0;
   /** The turn as drawn: smooth, or snapped to a set of angles like hand-drawn frames. */
@@ -729,6 +768,22 @@ export class Level1Scene extends BaseLevel {
         tr.top.clear().fillStyle(0x2c4a26, 1).fillPoints(ring, true).lineStyle(1, 0x1a2c16, 1).strokePoints(ring, true);
       }
       void V;
+      // the room comes round too: the brick whips away and goes soft, everything blurs past, and the
+      // front windows come out of the blur and settle
+      const tw = this.turnWalls;
+      if (tw) {
+        const front = phi > 90, k = T.whip;
+        tw.brick.setVisible(!front).tilePositionX = front ? 0 : k * phi;
+        for (const o of tw.front) {
+          o.im.setVisible(front);
+          const off = front ? -k * (180 - phi) * (o.f / 0.55) : 0;
+          if (o.im instanceof Phaser.GameObjects.TileSprite) o.im.tilePositionX = off;
+          else o.im.x = o.x0 - off;
+        }
+        const blur = Phaser.Math.Clamp((Math.sin(r) - 0.3) / 0.55, 0, 1);
+        tw.bokeh.setVisible(blur > 0).setAlpha(blur * T.blurMax).setX(V - 1);
+        tw.bokeh.tilePositionX = phi * 7;
+      }
       if (pot) {
         sway += 0.02;
         const lean = Math.sin(sway) * 0.6; // a little sway on the ropes
@@ -838,8 +893,9 @@ export class Level1Scene extends BaseLevel {
     const VW = this.cameras.main.width / this.cameras.main.zoom;
     const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, this.worldHeight).createGeometryMask();
     const WALL_F = 0.55, CASE_F = 0.7, BASE = 176;
-    this.add.tileSprite(this.layerStart(x1, WALL_F) - VW, 0, (x2 - x1) * WALL_F + VW * 3, this.worldHeight, 'bg-sp-brick')
+    const brick = this.add.tileSprite(this.layerStart(x1, WALL_F) - VW, 0, (x2 - x1) * WALL_F + VW * 3, this.worldHeight, 'bg-sp-brick')
       .setOrigin(0, 0).setScrollFactor(WALL_F, 1).setDepth(0.02).setMask(mask);
+    this.frontWindows(x1, x2, brick, mask);
     this.storeFloor = this.add.tileSprite(x1, BASE, x2 - x1, this.worldHeight - BASE, 'floor-sp').setOrigin(0, 0).setDepth(0.03);
     // the cases, end to end with a sliver of brick between; produce coolers, then the bakery
     const produce = ['cool-greens-0', 'cool-fruit-0', 'cool-greens-1', 'cool-fruit-1'];
