@@ -601,9 +601,13 @@ export class Level1Scene extends BaseLevel {
 
   /** The walls the end cap turn swaps between (brick on the aisle 1 side, the front windows after). */
   private turnWalls?: {
+    x1: number; x2: number;
     brick: Phaser.GameObjects.TileSprite;
     front: { im: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; f: number; x0: number }[];
-    bokeh: Phaser.GameObjects.TileSprite;
+    end: Phaser.GameObjects.Image;
+    corners: Phaser.GameObjects.Graphics;
+    brickClip: Phaser.GameObjects.Graphics; frontClip: Phaser.GameObjects.Graphics;
+    ghosts: { im: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; of: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; k: number }[];
   };
 
   /**
@@ -613,14 +617,20 @@ export class Level1Scene extends BaseLevel {
    * in here. Hidden until the turn swaps it in. Plus the out-of-focus pane shown mid-turn.
    */
   private frontWindows(x1: number, x2: number, brick: Phaser.GameObjects.TileSprite, mask: Phaser.Display.Masks.GeometryMask): void {
-    if (!['bg-sp-windows', 'bokeh-pane', 'bg-sky', 'bg-skyline', 'bg-neighborhood'].every((k) => this.textures.exists(k))) return;
+    if (!['bg-sp-windows', 'bg-sp-endwall', 'bg-sky', 'bg-skyline', 'bg-neighborhood'].every((k) => this.textures.exists(k))) return;
     const VW = this.cameras.main.width / this.cameras.main.zoom, H = this.worldHeight;
     const front: { im: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; f: number; x0: number }[] = [];
+    // the turn clips each wall to its share of the screen; walking normally, each covers the store
+    const brickClip = this.make.graphics({}, false), frontClip = this.make.graphics({}, false);
+    brickClip.fillRect(x1, 0, x2 - x1, H);
+    const frontMask = frontClip.createGeometryMask();
+    brick.setMask(brickClip.createGeometryMask());
+    void mask;
     const strip = (key: string, f: number, y: number, depth: number) => {
       if (!this.textures.exists(key)) return;
       const x0 = this.layerStart(x1, f) - VW;
       const im = this.add.tileSprite(x0, y, (x2 - x1) * f + VW * 3, this.textures.get(key).getSourceImage().height, key)
-        .setOrigin(0, 0).setScrollFactor(f, 1).setDepth(depth).setMask(mask).setVisible(false);
+        .setOrigin(0, 0).setScrollFactor(f, 1).setDepth(depth).setMask(frontMask).setVisible(false);
       front.push({ im, f, x0 });
     };
     strip('bg-sky', 0.05, 0, 0.01);
@@ -632,10 +642,23 @@ export class Level1Scene extends BaseLevel {
     const wx0 = this.layerStart(x1, 0.55) - VW, tile = this.textures.get('bg-sp-windows').getSourceImage().width;
     if (this.textures.exists('win-letters'))
       for (let k = 0, x = wx0 + tile / 2; x < wx0 + (x2 - x1) * 0.55 + VW * 3; k++, x += tile)
-        if (k % 4 === 2) front.push({ im: this.add.image(Math.round(x), 52, 'win-letters').setOrigin(0.5, 0).setScrollFactor(0.55, 1).setDepth(0.021).setMask(mask).setVisible(false), f: 0.55, x0: Math.round(x) });
-    const bokeh = this.add.tileSprite(0, 0, VW + 2, 178, 'bokeh-pane').setOrigin(0, 0).setDepth(0.025).setAlpha(0).setVisible(false);
-    this.turnWalls = { brick, front, bokeh };
-    void H;
+        if (k % 4 === 2) front.push({ im: this.add.image(Math.round(x), 52, 'win-letters').setOrigin(0.5, 0).setScrollFactor(0.55, 1).setDepth(0.021).setMask(frontMask).setVisible(false), f: 0.55, x0: Math.round(x) });
+    // the store's end wall: what you face halfway round
+    const end = this.add.image(0, 0, this.textures.exists('bg-sp-endwall') ? 'bg-sp-endwall' : 'bg-sp-brick').setOrigin(0, 0).setDepth(0.02).setVisible(false);
+    // motion blur, the old way: faint trailing copies of each wall, spread by how fast you're turning
+    const ghosts: { im: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; of: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; k: number }[] = [];
+    const blurOf = [brick, end, ...front.filter((o) => o.im instanceof Phaser.GameObjects.TileSprite && ['bg-sp-windows', 'bg-neighborhood'].includes(o.im.texture.key)).map((o) => o.im)];
+    for (const of of blurOf)
+      for (let k = 1; k <= 3; k++) {
+        const im = of instanceof Phaser.GameObjects.TileSprite
+          ? this.add.tileSprite(of.x, of.y, of.width, of.height, of.texture.key).setOrigin(0, 0).setScrollFactor(of.scrollFactorX, 1)
+          : this.add.image(of.x, of.y, of.texture.key).setOrigin(0, 0);
+        im.setDepth(of.depth + 0.0001 * k).setVisible(false).setAlpha(0);
+        if (of.mask) im.setMask(of.mask);
+        ghosts.push({ im, of, k });
+      }
+    const corners = this.add.graphics().setDepth(0.0215); // where the walls meet: a corner in shadow
+    this.turnWalls = { x1, x2, brick, front, end, corners, brickClip, frontClip, ghosts };
   }
 
   /** How far round the end cap you've come: 0 in the aisle before it, 180 in the aisle after. */
@@ -706,7 +729,7 @@ export class Level1Scene extends BaseLevel {
       const im = this.add.image(0, 0, key).setOrigin(0, oy / this.textures.get(key).getSourceImage().height);
       return { im, a0: i * (360 / 20) + (i % 3) * 5, up };
     }) : [];
-    let sway = 0;
+    let sway = 0, speed = 0, lastT = 0, lastPhi = 0;
 
     const draw = () => {
       const V = this.cameras.main.worldView.x;
@@ -772,17 +795,41 @@ export class Level1Scene extends BaseLevel {
       // front windows come out of the blur and settle
       const tw = this.turnWalls;
       if (tw) {
-        const front = phi > 90, k = T.whip;
-        tw.brick.setVisible(!front).tilePositionX = front ? 0 : k * phi;
+        // one strip all the way round, sliding right as you turn (the room goes round you the same way
+        // the shelving does): the brick, then the store's end wall (a screen wide, square on at 90°),
+        // then the front windows. Each wall is clipped to its share of the screen.
+        const VWs = this.cameras.main.width / this.cameras.main.zoom, EW = tw.end.width;
+        const panMax = VWs + EW, pan = (panMax * phi) / 180;
+        const H = this.worldHeight, sx = (a: number) => V + a;
+        tw.brickClip.clear().fillStyle(0xffffff).fillRect(phi <= 0 ? tw.x1 : sx(pan), 0, phi <= 0 ? tw.x2 - tw.x1 : VWs + 4, H);
+        tw.frontClip.clear().fillStyle(0xffffff);
+        if (phi >= 180) tw.frontClip.fillRect(tw.x1, 0, tw.x2 - tw.x1, H);
+        else if (pan - EW > 0) tw.frontClip.fillRect(sx(-4), 0, pan - EW + 4, H);
+        tw.brick.setVisible(phi < 180).tilePositionX = -pan;
+        tw.end.setVisible(phi > 0 && phi < 180).setPosition(sx(pan - EW), 0);
+        tw.corners.clear();
+        if (phi > 0 && phi < 180)
+          for (const cxs of [pan, pan - EW]) {
+            tw.corners.fillStyle(0x1a1410, 0.18).fillRect(sx(cxs - 7), 30, 14, 142);
+            tw.corners.fillStyle(0x1a1410, 0.35).fillRect(sx(cxs - 2), 30, 4, 142);
+          }
         for (const o of tw.front) {
-          o.im.setVisible(front);
-          const off = front ? -k * (180 - phi) * (o.f / 0.55) : 0;
-          if (o.im instanceof Phaser.GameObjects.TileSprite) o.im.tilePositionX = off;
+          o.im.setVisible(phi > 0);
+          const off = panMax - pan; // left of where it settles, by what's still to come
+          if (o.im instanceof Phaser.GameObjects.TileSprite) o.im.tilePositionX = off; // a turn moves near and far alike
           else o.im.x = o.x0 - off;
         }
-        const blur = Phaser.Math.Clamp((Math.sin(r) - 0.3) / 0.55, 0, 1);
-        tw.bokeh.setVisible(blur > 0).setAlpha(blur * T.blurMax).setX(V - 1);
-        tw.bokeh.tilePositionX = phi * 7;
+        // blur by how fast you're turning, not by where you are: stand still and it's sharp
+        const now = this.time.now, dt = Math.max(1, now - lastT);
+        speed = Phaser.Math.Linear(speed, (Math.abs(phi - lastPhi) / dt) * 1000, 0.25);
+        lastT = now; lastPhi = phi;
+        const st = Phaser.Math.Clamp(speed / 90, 0, 1);
+        for (const g of tw.ghosts) {
+          const d = g.k * T.blurMax * st, a = st * [0, 0.42, 0.28, 0.16][g.k]; // trailing behind: to the left
+          g.im.setVisible(g.of.visible && a > 0.02).setAlpha(a);
+          if (g.im instanceof Phaser.GameObjects.TileSprite && g.of instanceof Phaser.GameObjects.TileSprite) g.im.tilePositionX = g.of.tilePositionX + d;
+          else g.im.setPosition(g.of.x - d, g.of.y);
+        }
       }
       if (pot) {
         sway += 0.02;

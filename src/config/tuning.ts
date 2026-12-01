@@ -259,8 +259,7 @@ export const TUNE_AISLE = {
   plateBase: 189, // the end plate stands where the near shelving row stands (its floor line)
   plateDepth: 3, // the shelving's steel end plate, behind the end cap's flat back
   horizon: 176, // where the floor meets the wall: the turning aisles recede toward this line
-  blurMax: 0.92, // how much the out-of-focus pane covers the wall at the middle of the turn
-  whip: 3.4, // how fast the wall streaks past during the turn (px per degree)
+  blurMax: 5, // motion blur on the walls at a full walking turn: px between the trailing copies (scales with how fast you're turning)
   signThick: 3, // the sign board's thickness (its edge is what you see from either aisle)
   signLift: 12, // the sign's posts, above the case stack
 };
