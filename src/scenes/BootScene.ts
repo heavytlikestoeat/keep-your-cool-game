@@ -45,6 +45,11 @@ import wfCart from '../../assets/sprites/wf-cart.png';
 import checkersSheet from '../../assets/sprites/checkers.png';
 import checkersMeta from '../../assets/sprites/checkers.json';
 import heavyReceipt from '../../assets/sprites/heavy-t-receipt.png';
+import coupleSheet from '../../assets/sprites/couple.png';
+import coupleMuted from '../../assets/sprites/couple-muted.png';
+import holderSheet from '../../assets/sprites/holder.png';
+import holderChair from '../../assets/sprites/holder-chair.png';
+import hazardsMeta from '../../assets/sprites/hazards.json';
 import wfCart2 from '../../assets/sprites/wf-cart2.png';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
 const directoryUrl = propArt['../../assets/sprites/directory.png'];
@@ -105,6 +110,11 @@ export class BootScene extends Phaser.Scene {
     // Costmore's door people (membership checker, receipt checker) and Heavy T waving his receipt
     this.load.spritesheet('checkers', checkersSheet, { frameWidth: checkersMeta.frameWidth, frameHeight: checkersMeta.frameHeight });
     this.load.spritesheet('heavy-t-receipt', heavyReceipt, { frameWidth: 96, frameHeight: 96 });
+    // the retired couple and their tower cart (full color in your lane, muted in the background), the space holder
+    this.load.spritesheet('couple', coupleSheet, { frameWidth: 96, frameHeight: 128 });
+    this.load.spritesheet('couple-muted', coupleMuted, { frameWidth: 96, frameHeight: 128 });
+    this.load.spritesheet('holder', holderSheet, { frameWidth: 64, frameHeight: 64 });
+    this.load.image('holder-chair', holderChair);
     this.load.image('wf-cart2', wfCart2);
   }
 
@@ -220,6 +230,13 @@ export class BootScene extends Phaser.Scene {
         }
       });
       this.anims.create({ key: 'heavy-t-receipt', frames: this.anims.generateFrameNumbers('heavy-t-receipt'), frameRate: 10, repeat: -1 });
+      // the retired couple: shuffling away (background, muted), her point, their heads popping out (your lane)
+      const ct = hazardsMeta.couple;
+      this.anims.create({ key: 'couple-back-m', frames: this.anims.generateFrameNumbers('couple-muted', { start: ct.back[0], end: ct.back[1] }), frameRate: 6, repeat: -1 });
+      this.anims.create({ key: 'couple-point-m', frames: this.anims.generateFrameNumbers('couple-muted', { start: ct.point[0], end: ct.point[1] }), frameRate: 6, yoyo: true, repeatDelay: 0, delay: 0 });
+      this.anims.create({ key: 'couple-peek', frames: this.anims.generateFrameNumbers('couple', { start: ct.peek[0], end: ct.peek[1] }), frameRate: 8 });
+      const ht = hazardsMeta.holder;
+      this.anims.create({ key: 'holder-stand', frames: this.anims.generateFrameNumbers('holder', { start: ht.stand[0], end: ht.stand[1] }), frameRate: 10, repeat: -1 });
     }
     {
       // the Costmore sample ladies: same three moves as the butcher (they run the sample counters the same way)

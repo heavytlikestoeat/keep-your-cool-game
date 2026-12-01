@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BaseLevel } from './BaseLevel';
-import { AppShopper, CartSwerver, Npc, NpcGroup } from '../entities/Npc';
+import { AppShopper, Npc, NpcGroup } from '../entities/Npc';
 import { CSS, PALETTE } from '../config/palette';
 import { PLAYER } from '../config/tuning';
 
@@ -284,8 +284,9 @@ export class Level1Scene extends BaseLevel {
     this.addPickup('ingredient', C + 1295, 128);
     this.endCap(C + 1640, 'KIRKVILLE SIGNATURE\nEVERYTHING · 9 LB', 'stack', 'one of each, please');
     this.shelves(C + 1700, C + 2140, 0xbf9a6b);
-    this.sign(C + 1920, F - 112, 'AISLE 13: KAYAKS, TIRES, 9 LB NUTELLA', 8, CSS.ink);
-    this.addNpc(new CartSwerver(this, C + 1850, F, C + 1760, C + 2000));
+    this.sign(C + 1920, F - 112, 'AISLE 13: KAYAKS, TIRES, 9 LB HAZELNUT SPREAD', 8, CSS.ink);
+    // the retired couple and their tower of a cart: they swerve into your lane when she points
+    this.retiredCouple(C + 1760, C + 2000);
     this.shopper(C + 2060, C + 2020, C + 2120, 16, 'family');
     this.platform(C + 1780, 140, 60);
     this.addPickup('coupon', C + 1810, 128);

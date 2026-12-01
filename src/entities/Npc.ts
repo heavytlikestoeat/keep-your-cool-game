@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ACTION, BAG } from '../config/tuning';
 import { PALETTE, FONT } from '../config/palette';
+import shoppersMeta from '../../assets/sprites/shoppers.json';
 
 /** Drawn shoppers that stand in for the old greybox people (rows of the 'shoppers' sheet). */
 export const EVERYDAY = ['grandma', 'dad', 'list', 'shorts'];
@@ -10,8 +11,11 @@ export const KIDS = ['kid1', 'kid2'];
 export const SPECIALS = ['bro'];
 /** the Wide Family (Costmore): dad, mom (pushes the kayak cart), big kid, middle kid, toddler; family 2 is recolored */
 export const WIDE = ['wfdad', 'wfmom', 'wfbig', 'wfmid', 'wftot'];
-const WIDE_ROWS = [...WIDE, ...WIDE.map((w) => `${w}2`)];
-const SHOPPER_ROWS = [...EVERYDAY, ...PICKERS, ...KIDS, ...SPECIALS, ...WIDE_ROWS];
+
+/** the freezer-aisle pair: apres-ski woman, puffer-jacket guy */
+export const FREEZER = ['frzw', 'frzm'];
+/** the sheet's rows, in order (the build writes them; see tools/build_shopper_sheets.py) */
+const SHOPPER_ROWS: string[] = shoppersMeta.rows;
 /** the Wide Family kids are drawn near grown-up size; these make a big kid, a middle kid and a toddler */
 const WIDE_SCALE: Record<string, number> = { wfbig: 0.86, wfmid: 0.74, wftot: 0.6 };
 const isWideKid = (kit?: string) => !!kit && kit.replace(/2$/, '') in WIDE_SCALE;
@@ -66,7 +70,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     if (scene.textures.exists('shoppers')) {
       const pool = opts.texture === 'appshopper' ? PICKERS : opts.texture === 'npc-kid' ? KIDS : opts.texture === 'npc' || opts.texture === 'family' ? EVERYDAY : undefined;
       if (pool) {
-        this.kit = opts.kit && (pool.includes(opts.kit) || SPECIALS.includes(opts.kit) || WIDE_ROWS.includes(opts.kit)) ? opts.kit : Phaser.Utils.Array.GetRandom(pool);
+        this.kit = opts.kit && SHOPPER_ROWS.includes(opts.kit) ? opts.kit : Phaser.Utils.Array.GetRandom(pool);
         this.setTexture('shoppers', shopperFrame(this.kit));
         if (pool === KIDS) this.baseScale = KID_SCALE;
         if (isWideKid(this.kit)) this.baseScale = WIDE_SCALE[this.kit.replace(/2$/, '')];
@@ -378,6 +382,9 @@ export class Shuffler extends Npc {
 export class SpaceHolder extends Npc {
   private seated = true;
   private readonly home: number;
+  /** the drawn version: the guy, and his chair (which stays put when he gets up) */
+  private readonly drawn: boolean;
+  private chair?: Phaser.GameObjects.Image;
 
   constructor(
     scene: Phaser.Scene,
@@ -387,14 +394,24 @@ export class SpaceHolder extends Npc {
   ) {
     super(scene, x, floorY, { texture: 'holder-sit', minX: x - 24, maxX: x + 24, speed: 0 });
     this.home = x;
+    this.drawn = scene.textures.exists('holder');
+    if (this.drawn) this.chair = scene.add.image(x, floorY, 'holder-chair').setOrigin(0.5, 1).setDepth(4.9).setVisible(false);
     this.sit();
   }
 
   private sit(): void {
     this.seated = true;
     this.speed = 0;
-    this.setTexture('holder-sit');
-    (this.body as Phaser.Physics.Arcade.Body).setSize(22, 30).setOffset(2, 4);
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    if (this.drawn) {
+      this.anims.stop();
+      this.setTexture('holder', 0).setFlipX(false);
+      this.chair?.setVisible(false);
+      body.setSize(30, 44).setOffset(16, 20);
+    } else {
+      this.setTexture('holder-sit');
+      body.setSize(22, 30).setOffset(2, 4);
+    }
     this.scene.tweens.add({ targets: this, x: this.home, duration: 300 });
   }
 
@@ -412,9 +429,16 @@ export class SpaceHolder extends Npc {
   private stand(): void {
     this.seated = false;
     this.speed = 75 * this.anger;
-    this.setTexture('npc');
-    this.setTint(0xe0a080);
-    (this.body as Phaser.Physics.Arcade.Body).setSize(19, 42).setOffset(2, 4);
+    if (this.drawn) {
+      // up out of the chair, arms out, shuffling like a defender; the chair stays on his spot
+      this.play('holder-stand');
+      this.chair?.setVisible(true);
+      (this.body as Phaser.Physics.Arcade.Body).setSize(26, 46).setOffset(19, 18);
+    } else {
+      this.setTexture('npc');
+      this.setTint(0xe0a080);
+      (this.body as Phaser.Physics.Arcade.Body).setSize(19, 42).setOffset(2, 4);
+    }
     this.say(Phaser.Utils.Array.GetRandom(['SAVED!', "It's for my brother!", "He's 20 minutes out!", 'DIBS. DIBS.']), 1000);
   }
 
@@ -443,6 +467,11 @@ export class SpaceHolder extends Npc {
     }
     super.update(time, delta); // seated: speed 0, so they stay put
   }
+
+  destroy(fromScene?: boolean): void {
+    this.chair?.destroy();
+    super.destroy(fromScene);
+  }
 }
 
 /**
@@ -458,9 +487,9 @@ export class FreezerOpener extends Npc {
     floorY: number,
     private readonly doors: number[],
     private readonly onDoor: (index: number, open: boolean) => void,
-    texture = 'npc',
+    kit?: string,
   ) {
-    super(scene, doors[0], floorY, { texture, minX: Math.min(...doors), maxX: Math.max(...doors), speed: 38 });
+    super(scene, doors[0], floorY, { texture: 'npc', kit, minX: Math.min(...doors), maxX: Math.max(...doors), speed: 38 });
     this.nextDoor = 0;
   }
 

@@ -14,6 +14,7 @@ import chasersMeta from '../../assets/sprites/chasers.json';
 import extrasMeta from '../../assets/sprites/extras.json';
 import ladyMeta from '../../assets/sprites/lady.json';
 import stockersMeta from '../../assets/sprites/stockers.json';
+import hazardsMeta from '../../assets/sprites/hazards.json';
 import { saveBest, tierFor } from '../systems/Progress';
 
 const DEBUG = new URLSearchParams(location.search).has('debug');
@@ -2075,8 +2076,114 @@ export abstract class BaseLevel extends Phaser.Scene {
       const mine = doors.slice(i * per, (i + 1) * per);
       if (mine.length < 2) continue;
       const idx = mine.map((d) => doors.indexOf(d));
-      this.addNpc(new FreezerOpener(this, F, mine, (k, open) => onDoor(idx[k], open), i % 2 ? 'family' : 'npc'));
+      // one of each: the apres-ski woman and the puffer-jacket guy
+      this.addNpc(new FreezerOpener(this, F, mine, (k, open) => onDoor(idx[k], open), i % 2 ? 'frzm' : 'frzw'));
     }
+  }
+
+  /**
+   * The retired couple: they push a tower of a cart (too tall to jump) along the gray background lane.
+   * She points ("Ooh, Harold!") and they swerve into your lane, the cart facing you, a wall; their heads
+   * pop out from behind the stack, she points again, and they swerve back out. They can't hear you:
+   * excuse me and yell do nothing. Pass while they're in the back, or wait it out.
+   */
+  protected retiredCouple(x1: number, x2: number): void {
+    const F = this.floorY;
+    if (!this.textures.exists('couple')) return;
+    // their bodies match everyone else's height (the cart is as tall as it is)
+    const S = 61 / hazardsMeta.coupleBodyHeight;
+    const BACK = 0.74; // smaller and higher up in the background lane
+    const backY = F - 20;
+    const spr = this.add.sprite((x1 + x2) / 2, backY, 'couple-muted', 0).setOrigin(0.5, 1).setScale(S * BACK).setDepth(0.7);
+    spr.play('couple-back-m');
+    // the wall in your lane while they're in front: too tall to clear, bumping it costs Cool
+    const zone = this.add.rectangle(spr.x, F - 108, 62 * S, 216, 0x000000, 0);
+    zone.setData('cost', COOL.bump);
+    this.hazards.add(zone);
+    const zb = zone.body as Phaser.Physics.Arcade.StaticBody;
+    zb.enable = false;
+    let state: 'back' | 'turning' | 'front' = 'back';
+    let dir = 1;
+    const say = (text: string, color: string = CSS.ink) => this.floatText(spr.x, spr.y - spr.displayHeight + 14, text, color);
+
+    const swerveIn = () => {
+      state = 'turning';
+      this.tweens.add({
+        targets: spr, y: F, scale: S, duration: 480, ease: 'Sine.inOut',
+        onUpdate: (tw) => {
+          // halfway round: now we see the front of the cart, in full color
+          if (tw.progress > 0.5 && spr.texture.key !== 'couple') {
+            spr.setTexture('couple', hazardsMeta.couple.hidden[0]).anims.stop();
+            spr.setDepth(6);
+          }
+        },
+        onComplete: () => {
+          state = 'front';
+          zone.setPosition(spr.x, F - 108);
+          zb.updateFromGameObject();
+          zb.enable = true;
+          this.cameras.main.shake(90, 0.002);
+          // a beat, then their heads pop out from behind the stack and she points again
+          this.time.delayedCall(Phaser.Math.Between(900, 1500), () => {
+            if (!spr.active) return;
+            spr.play('couple-peek');
+            spr.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+              say(Phaser.Utils.Array.GetRandom(['No, THERE.', 'Harold. HAROLD.', 'The other way!', 'Ooh, samples!']), CSS.coral);
+              this.time.delayedCall(700, swerveOut);
+            });
+          });
+        },
+      });
+    };
+
+    const swerveOut = () => {
+      if (!spr.active) return;
+      state = 'turning';
+      zb.enable = false;
+      this.tweens.add({
+        targets: spr, y: backY, scale: S * BACK, duration: 480, ease: 'Sine.inOut',
+        onUpdate: (tw) => {
+          if (tw.progress > 0.5 && spr.texture.key !== 'couple-muted') {
+            spr.setTexture('couple-muted', 0).setDepth(0.7);
+            spr.play('couple-back-m');
+          }
+        },
+        onComplete: () => {
+          state = 'back';
+          planPoint();
+        },
+      });
+    };
+
+    const planPoint = () => {
+      this.time.delayedCall(Phaser.Math.Between(2400, 4200), () => {
+        if (!spr.active || state !== 'back') return;
+        spr.play('couple-point-m');
+        say(Phaser.Utils.Array.GetRandom(['Ooh, Harold! Over there!', 'Look, the big TVs!', 'Do we need a kayak?']));
+        spr.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.time.delayedCall(350, swerveIn));
+      });
+    };
+    planPoint();
+
+    // drifting slowly along the aisle while they're in the back
+    this.tickers.push((_time, delta) => {
+      if (state !== 'back' || !spr.active) return;
+      spr.x += (dir * 16 * delta) / 1000;
+      if (spr.x > x2) dir = -1;
+      if (spr.x < x1) dir = 1;
+    });
+
+    // they can't hear you
+    const onAction = (action: PlayerAction) => {
+      if (state === 'back' || Math.abs(this.player.x - spr.x) > 130) return;
+      if (action === 'excuse' || action === 'yell') say(Phaser.Utils.Array.GetRandom(['Eh?', 'WHAT?', 'Speak UP, dear.']));
+      if (action === 'bag' && state === 'front') {
+        this.tweens.add({ targets: spr, angle: 4, duration: 80, yoyo: true, repeat: 2 });
+        say('My PAPER TOWELS!', CSS.coral);
+      }
+    };
+    this.events.on('player-action', onAction);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off('player-action', onAction));
   }
 
   /**
@@ -2641,6 +2748,8 @@ export abstract class BaseLevel extends Phaser.Scene {
   private doAction(action: PlayerAction): void {
     if (this.finished) return;
     const p = this.player;
+    // for set pieces that react to what you do without being people (the retired couple)
+    this.events.emit('player-action', action);
     if (this.bossReact?.(action)) {
       if (action === 'bag') this.bagArc();
       return;
