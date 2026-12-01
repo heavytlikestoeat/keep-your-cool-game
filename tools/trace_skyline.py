@@ -56,7 +56,7 @@ def place(canvas, m, w, h, cx, base, body, glint, kind):
 if __name__ == '__main__':
     spec = importlib.util.spec_from_file_location('ds', 'tools/draw_skyline.py')
     # rebuild the haze + Hancock from the hand-drawn script, then swap the other four for the traces
-    ds_src = open('tools/draw_skyline.py').read().replace("hancock(112); one_chicago(176); st_regis(238); trump(306); willis(430)", "hancock(112)")
+    ds_src = open('tools/draw_skyline.py').read().replace("hancock(112); one_chicago(176); st_regis(238); trump(306); willis(430); filler()", "hancock(112)")
     ns = {'__name__': 'x'}; exec(ds_src, ns)
     im = ns['im']; BASE = ns['BASE']
     look = {
@@ -70,4 +70,5 @@ if __name__ == '__main__':
         body, kind, cx = look[k]
         place(im, m, w, h, cx, BASE, body, (236, 150, 104, 255), kind)
         print(k, w, h)
+    ns['filler']()  # the mid-rises go in front
     im.save('assets/backdrops/bg-skyline.png')

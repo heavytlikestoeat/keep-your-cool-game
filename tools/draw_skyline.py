@@ -20,19 +20,25 @@ def windows(x0, y0, x1, y1, p, colors=(LIT, LIT2), step=(2, 3)):
         for x in range(x0 + 1, x1, step[0]):
             if im.getpixel((x, y))[3] and random.random() < p: im.putpixel((x, y), random.choice(colors))
 
-# --- far filler: a low haze of buildings across the whole width
-x = 0
-while x < W:
-    w = random.randint(10, 26); h = random.randint(14, 46)
-    rect(x, BASE - h, x + w, BASE + 44, HAZE)
-    if random.random() < 0.35: rect(x + w // 3, BASE - h - random.randint(3, 7), x + 2 * w // 3, BASE - h, HAZE)
-    x += w + random.randint(-3, 2)
-x = -6
-while x < W:
-    w = random.randint(12, 30); h = random.randint(6, 26)
-    rect(x, BASE - h, x + w, BASE + 44, HAZE2)
-    x += w + random.randint(0, 6)
-windows(0, BASE - 50, W - 1, BASE + 40, 0.035)
+# --- mid-rise high-rises: in FRONT of the flagships (the lakefront towers have only sky behind them)
+def filler():
+    x = -4
+    while x < W:
+        w = random.randint(9, 20); h = random.randint(14, 34)
+        c = random.choice([(124, 82, 100, 255), (112, 74, 94, 255), (132, 90, 106, 255)])
+        rect(x, BASE - h, x + w, BASE + 44, c)
+        if random.random() < 0.4:  # a setback crown or a rooftop box
+            rect(x + 2, BASE - h - random.randint(3, 8), x + w - 2, BASE - h, c)
+        d.line([(x + w, BASE - h), (x + w, BASE + 44)], fill=(150, 100, 104, 255))
+        for yy in range(BASE - h + 2, BASE + 40, 3):
+            for xx in range(x + 1, x + w, 2):
+                if random.random() < 0.05: im.putpixel((min(W - 1, xx), yy), random.choice((LIT, LIT2)))
+        x += w + random.randint(-2, 4)
+    x = -6
+    while x < W:   # a lower row nearer still
+        w = random.randint(12, 28); h = random.randint(6, 20)
+        rect(x, BASE - h, x + w, BASE + 44, (98, 64, 84, 255))
+        x += w + random.randint(0, 5)
 
 # --- John Hancock Center: tapered, X-braced, two antennas
 def hancock(cx):
@@ -103,7 +109,7 @@ def willis(cx):
         x += w
     windows(cx - 14, BASE - 100, cx + 15, BASE, 0.07, colors=(LIT, (150, 120, 96, 255)))
 
-hancock(112); one_chicago(176); st_regis(238); trump(306); willis(430)
+hancock(112); one_chicago(176); st_regis(238); trump(306); willis(430); filler()
 im.save('assets/backdrops/bg-skyline.png')
 im.resize((W * 2, H * 2), Image.NEAREST).save('/tmp/skyline2x.png')
 print('ok')
