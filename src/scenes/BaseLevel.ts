@@ -1461,6 +1461,16 @@ export abstract class BaseLevel extends Phaser.Scene {
     const KS = art ? { x: 0.94, y: 0.94 } : { x: 1.45, y: 1.25 };
     this.add.image(kioskX, F, art ? 'kiosk-art' : 'kiosk').setOrigin(0.5, 1).setScale(KS.x, KS.y).setDepth(2);
     const mine = this.add.rectangle(kioskX, F - 44, 14, 10, 0x9fe8ff).setDepth(2.1).setVisible(!art); // (the art has its own screen)
+    // with the drawn kiosk: its screen and the light on its pole go red while it's waiting on the attendant
+    const alarm = art
+      ? [this.add.rectangle(kioskX - 1.9, F - 39, 15, 10, 0xe0302a).setDepth(2.1), this.add.circle(kioskX + 8, F - 54, 2.4, 0xff3a30).setDepth(2.1)]
+      : [];
+    const glow = art ? this.add.circle(kioskX + 8, F - 54, 6, 0xff3a30, 0.35).setDepth(2.05).setBlendMode(Phaser.BlendModes.ADD) : undefined;
+    const alarmOn = (on: boolean) => {
+      for (const o of [...alarm, ...(glow ? [glow] : [])]) { this.tweens.killTweensOf(o); o.setVisible(on).setAlpha(1); }
+      if (on) this.tweens.add({ targets: [...alarm, ...(glow ? [glow] : [])], alpha: { from: 1, to: 0.35 }, duration: 260, yoyo: true, repeat: -1 });
+    };
+    alarmOn(false);
     const screen = this.add.text(kioskX, F - 60, '', { fontFamily: FONT, fontSize: '6px', fontStyle: 'bold', color: CSS.paper, backgroundColor: '#1A2238', padding: { x: 2, y: 1 }, resolution: 4, align: 'center' }).setOrigin(0.5, 1).setDepth(9).setVisible(false);
     if (!dressed) this.sign((x1 + x2) / 2, F - 126, 'SELF-CHECKOUT · 1 attendant for 40 machines', 9, CSS.coral);
     const cast = this.kioskCrowd(x1, x2, F, art);
@@ -1681,6 +1691,7 @@ export abstract class BaseLevel extends Phaser.Scene {
             scanMs = 0;
             screen.setText('UNEXPECTED ITEM\nIN BAGGING AREA').setVisible(true);
             mine.setFillStyle(0xd7263d);
+            alarmOn(true);
             this.tweens.add({ targets: screen, alpha: 0.4, duration: 200, yoyo: true, repeat: 6 });
             report();
             // the one attendant for 40 machines: whoever's on the floor (the store's crew), in no hurry
@@ -1709,6 +1720,7 @@ export abstract class BaseLevel extends Phaser.Scene {
                     lockedKiosk = false;
                     screen.setVisible(false);
                     mine.setFillStyle(0x9fe8ff);
+                    alarmOn(false);
                     this.floatText(kioskX, F - 72, 'override: OK', '#2E7D32');
                     report();
                   },
