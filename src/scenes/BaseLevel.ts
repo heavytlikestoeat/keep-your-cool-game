@@ -173,7 +173,9 @@ export abstract class BaseLevel extends Phaser.Scene {
     if (this.jumpX !== undefined && !this.resumeFrom) {
       this.lastCheckpoint = { x: startX, cool: this.cool.value, elapsedMs: 0, ingredients: 0, points: 0, collected: [], chaseSkip: this.chaseSkip || undefined };
     }
-    this.physics.add.collider(this.player, this.solids);
+    // one-way ledges let you drop through: hold down while standing on one
+    this.physics.add.collider(this.player, this.solids, undefined, (_p, s) =>
+      !((s as Phaser.GameObjects.GameObject).getData('oneway') && this.time.now < this.dropUntil), this);
     this.physics.add.overlap(this.player, this.pickups, (_p, obj) => this.collect(obj as Phaser.Physics.Arcade.Image));
     this.physics.add.overlap(this.player, this.hazards, (_p, obj) => this.hitHazard(obj as Phaser.GameObjects.GameObject));
     for (const npc of this.npcs) {
@@ -219,6 +221,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     if (!this.finished) this.elapsedMs += delta;
     this.player.frazzled = this.cool.value < MOOD.frazzledBelow;
     this.player.update(this.input_, time);
+    this.dropThrough(time);
     if (this.staff && !this.staff.done) this.staff.tick(delta, this.player, this.playerHidden());
     this.updateTug(time);
     for (const t of this.tickers) t(time, delta);
@@ -251,6 +254,26 @@ export abstract class BaseLevel extends Phaser.Scene {
         this.cool.apply(COOL.cleanSection, 'cleanSection');
       }
     }
+  }
+
+  /** Hold down on a ledge (a display, a barrel, a shelf) for a beat and you drop down through it. */
+  private dropUntil = 0;
+  private downSince = -1;
+  private dropThrough(time: number): void {
+    const p = this.player;
+    const b = p.body as Phaser.Physics.Arcade.Body;
+    if (!this.input_.down || p.frozen || !(b.blocked.down || b.touching.down)) { this.downSince = -1; return; }
+    if (this.downSince < 0) this.downSince = time;
+    if (time - this.downSince < PLAYER.dropHoldMs) return;
+    const onLedge = this.solids.getChildren().some((o) => {
+      if (!o.getData('oneway')) return false;
+      const sb = (o as Phaser.GameObjects.Rectangle).body as Phaser.Physics.Arcade.StaticBody;
+      return Math.abs(b.bottom - sb.top) <= 2 && b.right > sb.left && b.left < sb.right;
+    });
+    if (!onLedge) return;
+    this.dropUntil = time + 260;
+    this.downSince = -1;
+    b.setVelocityY(40);
   }
 
   // ---------- builders for subclasses ----------
@@ -362,6 +385,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.solids.add(r);
     const body = r.body as Phaser.Physics.Arcade.StaticBody;
     body.checkCollision.down = false;
+    r.setData('oneway', true);
     body.checkCollision.left = false;
     body.checkCollision.right = false;
   }
@@ -423,6 +447,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.solids.add(r);
     const body = r.body as Phaser.Physics.Arcade.StaticBody;
     body.checkCollision.down = false;
+    r.setData('oneway', true);
     body.checkCollision.left = false;
     body.checkCollision.right = false;
   }

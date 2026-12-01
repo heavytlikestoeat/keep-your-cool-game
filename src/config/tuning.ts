@@ -40,6 +40,7 @@ export const PLAYER = {
   height: 50,
   crouchSpeed: 60, // the duckwalk: about 40% of run speed
   crouchHeight: 36,
+  dropHoldMs: 220, // hold down this long on a ledge to drop through it
   potholeWidth: 38, // wide enough that you can't just stroll across
   slipHoldMs: 700,
   fidgetAfterMs: 5000, // standing still this long: he digs around in the Ducci tote // wet floor: how long he lies flat on his back, seeing stars, before popping up // hitbox while crouched: ducks under trays and hanging signs

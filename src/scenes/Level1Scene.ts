@@ -107,9 +107,16 @@ export class Level1Scene extends BaseLevel {
     if (hall) {
       // the seam between the lot and the store: a brick column (the entrance doors come later)
       this.add.image(900, 0, 'col-sp-brick').setOrigin(0.5, 0).setDepth(0.6);
-      // the back row, against the wall
-      for (const [x, n, k] of [[1010, 4, 'fruit'], [1290, 5, 'veg'], [1640, 4, 'fruit']] as [number, number, string][])
+      // the back row (scenery, set back and a little darker): bins, barrels and scales in produce,
+      // bread baskets in the bakery
+      for (const [x, n, k] of [[1000, 3, 'fruit'], [1250, 4, 'veg'], [1540, 3, 'fruit']] as [number, number, string][])
         this.display(k, x, n, { back: true, start: x % 5 });
+      for (const [x, key, sc] of [[1190, 'back-scale', 1], [1470, 'fx-sp-barrels2', 0.5], [1660, 'back-scale', 1], [1430, 'back-scale', 1]] as [number, string, number][])
+        this.backProp(key, x, sc);
+      for (const x of [1770, 1890, 2010]) this.backProp(x % 2 ? 'back-bread-1' : 'back-bread-0', x);
+      this.backProp('fx-sp-barrels1', 1830, 0.5);
+      // the hanging layer: pendant lamps, ferns and the section signs, on their own speed
+      this.hangingLayer(900, 2052, [{ key: 'sign-produce', x: 1300 }, { key: 'sign-bakery', x: 1880 }]);
       // out front: displays you can climb, barrels you can hop on
       this.display('veg', 1010, 2);
       this.display('veg', 1515, 2, { start: 2 });
@@ -125,7 +132,7 @@ export class Level1Scene extends BaseLevel {
     // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
     this.checkpoint(950);
     if (!hall) for (let x = 1000; x < 1960; x += 70) this.add.rectangle(x, F - 120, 60, 10, SP_GREEN).setDepth(0).setAlpha(0.8);
-    this.sign(1450, F - 128, 'PRODUCE', 12, SP_GREEN_CSS);
+    if (!hall) this.sign(1450, F - 128, 'PRODUCE', 12, SP_GREEN_CSS);
     this.produceStocker(1160);
     this.shopper(1300, 1250, 1360, 16);
     this.produceStocker(1480);
@@ -458,6 +465,43 @@ export class Level1Scene extends BaseLevel {
   }
 
   // ---------- backdrop helpers ----------
+
+  /** A back-row prop (scale, barrels, bread baskets): set back against the cases, darker, drifting slower. */
+  private backProp(key: string, x: number, scale = 1): void {
+    if (!this.textures.exists(key)) return;
+    const f = 0.92;
+    this.add.image(this.layerX(x, f), this.worldHeight - 34, key).setOrigin(0.5, 1).setScale(scale)
+      .setScrollFactor(f, 1).setDepth(0.04).setTint(0xc9b8a6);
+  }
+
+  /**
+   * The hanging layer (0.85): copper pendant lamps with warm light pools under them, macrame ferns in
+   * between, and the big section signs on chains. Moving at its own speed breaks up the wall behind.
+   */
+  private hangingLayer(x1: number, x2: number, signs: { key: string; x: number }[]): void {
+    if (!this.textures.exists('hang-lamp')) return;
+    const f = 0.85, TOP = 30;
+    const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, this.worldHeight).createGeometryMask();
+    const signAt = signs.map((sg) => sg.x);
+    let i = 0;
+    for (let x = x1 + 30; x < x2 + 60; x += 58, i++) {
+      if (signAt.some((sx) => Math.abs(sx - x) < 70)) continue; // room for the signs
+      const L = this.layerX(x, f);
+      if (i % 3 === 2 && this.textures.exists('hang-fern-0')) {
+        const fern = this.add.image(L, TOP, i % 2 ? 'hang-fern-1' : 'hang-fern-0').setOrigin(0.5, 0).setScrollFactor(f, 1).setDepth(0.046).setMask(mask);
+        this.tweens.add({ targets: fern, angle: { from: -1.5, to: 1.5 }, duration: 2600 + (i % 4) * 300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        fern.setOrigin(0.5, 0);
+        continue;
+      }
+      const drop = 14 + (i % 2) * 8; // staggered heights
+      this.add.image(L, TOP - 64 + 58 + drop, 'hang-glow').setOrigin(0.5, 0).setScrollFactor(f, 1).setDepth(0.045).setBlendMode(Phaser.BlendModes.ADD).setMask(mask);
+      this.add.image(L, TOP - 50 + drop, 'hang-lamp').setOrigin(0.5, 0).setScrollFactor(f, 1).setDepth(0.046).setMask(mask);
+    }
+    for (const sg of signs) {
+      if (!this.textures.exists(sg.key)) continue;
+      this.add.image(this.layerX(sg.x, f), TOP - 6, sg.key).setOrigin(0.5, 0).setScrollFactor(f, 1).setDepth(0.047).setMask(mask);
+    }
+  }
 
   /**
    * The SP interior in layers (world x1–x2; the bakery from `bakeryX`): a flat brick wall under a wood
