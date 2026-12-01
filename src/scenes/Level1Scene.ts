@@ -512,20 +512,27 @@ export class Level1Scene extends BaseLevel {
         // and, walking normally, a gap short of that: room around the end cap (it closes as the turn starts)
         const p0 = this.layerX(run.from, t.f) + (ri > 0 ? T.plateDepth + T.capGap : 0), p1 = this.layerX(run.to, t.f) - (ri < runs.length - 1 ? T.plateDepth + T.capGap : 0);
         const secs: { key: string; pos: number; w: number; h: number }[] = [];
-        for (let pos = p0, i = 0; ; i++) {
+        // the turning end of the shelving has a steel end post (the end plate grows out of it in the turn)
+        const post = this.textures.exists('gondola-upright') ? this.textures.get('gondola-upright').getSourceImage() : undefined;
+        const postW = post ? post.width : 0;
+        const endsHere = ri < runs.length - 1, startsHere = ri > 0;
+        if (post && startsHere) secs.push({ key: 'gondola-upright', pos: p0, w: postW, h: post.height });
+        for (let pos = p0 + (post && startsHere ? postW : 0), i = 0; ; i++) {
           const key = keys[i % keys.length];
           const src = this.textures.get(key).getSourceImage();
-          if (pos + src.width > p1) break;
+          if (pos + src.width > p1 - (post && endsHere ? postW : 0)) break;
           secs.push({ key, pos, w: src.width, h: src.height });
           pos += src.width + 1;
         }
         if (!secs.length) return;
         // an aisle that turns at its far end runs right up to the end cap
-        if (ri < runs.length - 1) {
-          const last = secs[secs.length - 1], slack = p1 - (last.pos + last.w);
+        if (endsHere) {
+          const last = secs[secs.length - 1], slack = p1 - (post ? postW : 0) - (last.pos + last.w);
           for (const sct of secs) sct.pos += slack;
+          if (post) secs.push({ key: 'gondola-upright', pos: p1 - postW, w: postW, h: post.height });
         }
         const flats = secs.map((sct) => this.add.image(Math.round(sct.pos), t.base, sct.key).setOrigin(0, 1).setScrollFactor(t.f, 1).setDepth(t.depth).setTint(t.tint));
+        secs.sort((a, b) => a.pos - b.pos);
         // the aisle before an end cap is the near face of the shelving it caps (seen until the turn
         // passes 90°); the aisle after it is the far face (seen after 90°)
         const hinges: { cap: number; side: number; angle: () => number }[] = [];
@@ -690,15 +697,23 @@ export class Level1Scene extends BaseLevel {
       // walking normally the plate would be a sliver drifting against the shelving: it fades in with the turn
       const plateA = Phaser.Math.Clamp(Math.sin(r) * 5, 0, 1);
       panelPool.forEach((im) => im.setAlpha(plateA));
-      // the sign on its posts along the back: edge-on from either aisle, full on halfway round
       const sTop = stackTop - T.signLift - sign.height, sBot = stackTop - T.signLift, sv = sign.width / 2;
+      // the sign is a thin board on two dowels: from either aisle you see its edge and the dowels,
+      // halfway round its face. The far dowel first, then the near one.
+      const ST = T.signThick / 2;
       posts.clear();
-      const facingYou = proj(0, sv, sBot).x - proj(0, -sv, sBot).x > 0.3;
-      if (facingYou) for (const pv of [-(sv - 6), sv - 6]) {
-        const p0 = proj(0, pv, stackTop), p1 = proj(0, pv, sBot);
-        posts.lineStyle(Math.max(1, 2 * p0.s), 0x6e4a2e, 1).lineBetween(p0.x, p0.y, p1.x, p1.y);
+      const dowels = [-(sv - 6), sv - 6].map((pv) => ({ a: proj(0, pv, stackTop), b: proj(0, pv, sBot) })).sort((m, n) => m.a.s - n.a.s);
+      for (const dw of dowels) {
+        posts.lineStyle(Math.max(1.5, 2 * dw.a.s), 0x6e4a2e, 1).lineBetween(dw.a.x, dw.a.y, dw.b.x, dw.b.y);
+        posts.lineStyle(1, 0x9a744a, 1).lineBetween(dw.a.x - 0.5, dw.a.y, dw.b.x - 0.5, dw.b.y);
       }
-      surface(signPool, sign.width, sign.height, { u: 0, v: -sv }, { u: 0, v: sv }, sTop, sBot, 0xffffff);
+      for (const [pu, qu, ev] of [[-ST, ST, -sv], [ST, -ST, sv]] as const) {
+        const P0 = proj(pu, ev, sTop), Q0 = proj(qu, ev, sTop), Q1 = proj(qu, ev, sBot), P1 = proj(pu, ev, sBot);
+        if (Q0.x - P0.x < 0.2) continue; // this edge faces away
+        const quad = [P0, Q0, Q1, P1].map((c) => new Phaser.Math.Vector2(c.x, c.y));
+        posts.fillStyle(0xe6e0d0, 1).fillPoints(quad, true).lineStyle(1, 0x8a8478, 1).strokePoints(quad, true);
+      }
+      surface(signPool, sign.width, sign.height, { u: ST, v: -sv }, { u: ST, v: sv }, sTop, sBot, 0xffffff);
       // the pyramid, bottom tier up: its faces lit from the front, then its top
       for (const tr of tiers) {
         tr.faces.forEach((f, fi) => {
