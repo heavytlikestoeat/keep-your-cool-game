@@ -5,17 +5,17 @@ import importlib.util
 spec = importlib.util.spec_from_file_location('ls', 'tools/letter_signs.py'); ls = importlib.util.module_from_spec(spec); spec.loader.exec_module(ls)
 GREEN, WHITE, POLE, POLE2 = (22, 110, 66, 255), (240, 240, 232, 255), (110, 116, 122, 255), (70, 74, 80, 255)
 # --- street sign: a pole with two blades
-s = Image.new('RGBA', (52, 56), (0, 0, 0, 0)); d = ImageDraw.Draw(s); P = s.load()
-d.rectangle([25, 6, 26, 55], fill=POLE); d.line([(26, 6), (26, 55)], fill=POLE2)
+s = Image.new('RGBA', (72, 56), (0, 0, 0, 0)); d = ImageDraw.Draw(s); P = s.load()
+d.rectangle([35, 6, 36, 55], fill=POLE); d.line([(36, 6), (36, 55)], fill=POLE2)
 def blade(y, big, small=None):
     w = ls.text_w(big) + (ls.text_w(small) + 3 if small else 0) + 4
-    x0 = 26 - w // 2
+    x0 = 36 - w // 2
     d.rectangle([x0, y, x0 + w - 1, y + 7], fill=GREEN); d.rectangle([x0, y, x0 + w - 1, y + 7], outline=WHITE)
     ls.draw_text(P, x0 + 2, y + 2, big, WHITE)
     if small: ls.draw_text(P, x0 + 2 + ls.text_w(big) + 3, y + 2, small, WHITE)
 blade(0, 'MILWAUKEE AV')
-blade(9, 'N DAMEN', '2000W')
-s.save('assets/backdrops/prop-streetsign.png')
+blade(9, 'W FULLERTON', '2400N')
+s.save('art/neighborhood/prop-streetsign.png')
 # --- dibs chair: a folding lawn chair, seen from the front, a little sad
 c = Image.new('RGBA', (20, 22), (0, 0, 0, 0)); d = ImageDraw.Draw(c); P = c.load()
 AL, AL2, WG, WW = (196, 200, 206, 255), (128, 134, 142, 255), (52, 150, 90, 255), (236, 236, 228, 255)

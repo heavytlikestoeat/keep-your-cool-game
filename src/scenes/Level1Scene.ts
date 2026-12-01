@@ -50,8 +50,9 @@ export class Level1Scene extends BaseLevel {
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
   private buildStolePaycheckLot(): void {
     const F = this.floorY;
-    // layered lot: the street far behind (slow) and the asphalt band; the store's own sign out front
-    const painted = this.farWall(['bg-sp-street'], 0, 900, { factor: 0.5, floorKey: 'floor-street' });
+    // the layered lot (Logan Square, Milwaukee & Fullerton): sky, skyline, the L, the block, the
+    // asphalt, the row of parked cars tail-out, then you. Falls back to the greybox if the art is missing.
+    const painted = this.layeredLot(0, 900);
     if (!painted) this.lotBackdrop(0, 900);
     const pole = this.fixture('fx-sp-polesign', 815, { y: F - 4 });
     if (pole) {
@@ -65,7 +66,7 @@ export class Level1Scene extends BaseLevel {
     this.ground(658, 760, 0x5d6168);
     this.pothole(760);
     this.ground(798, 900, 0x5d6168);
-    for (let x = 30; x < 880; x += 60) if (x < 610 || x > 800) this.add.rectangle(x, F + 8, 24, 2, 0xf2c230).setDepth(3);
+    if (!painted) for (let x = 30; x < 880; x += 60) if (x < 610 || x > 800) this.add.rectangle(x, F + 8, 24, 2, 0xf2c230).setDepth(3);
 
     // a car pulls into a spot ahead (background), the driver gets out and comes at you: the excuse me / yell tutorial
     this.spotStealer(120, 350, () =>
@@ -467,6 +468,79 @@ export class Level1Scene extends BaseLevel {
   // ---------- backdrop helpers ----------
 
   /**
+   * The SP lot in layers, each scrolling at its own speed (world x1–x2, starting at the left edge):
+   * sky 0.05, skyline 0.15, the L (and a train now and then) 0.32, the Milwaukee Ave block 0.45, then
+   * the graded asphalt, stall lines whose far ends ride with the car row and near ends with you, and
+   * the row of parked cars (tails out, one dibs chair) at 0.8.
+   */
+  private layeredLot(x1: number, x2: number): boolean {
+    const keys = ['bg-sky', 'bg-skyline', 'bg-l-track', 'bg-neighborhood', 'car-0'];
+    if (!keys.every((k) => this.textures.exists(k))) return false;
+    const F = this.floorY;
+    const NB_BASE = 168; // where the block meets the far edge of the lot
+    const CAR_BASE = 186; // the parked cars' tires
+    const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, this.worldHeight).createGeometryMask();
+    const strip = (key: string, f: number, y: number, depth: number) =>
+      this.add.image(this.layerStart(x1, f), y, key).setOrigin(0, 0).setScrollFactor(f, 1).setDepth(depth).setMask(mask);
+    strip('bg-sky', 0.05, 0, 0.01);
+    strip('bg-skyline', 0.15, -64, 0.011);
+    strip('bg-l-track', 0.32, NB_BASE - 182, 0.012);
+    // the train: through every 20-30 s, alternating directions, the holiday lights blinking
+    if (this.textures.exists('l-train-sheet')) {
+      if (!this.anims.exists('l-train-blink')) this.anims.create({ key: 'l-train-blink', frames: this.anims.generateFrameNumbers('l-train-sheet', {}), frameRate: 3, repeat: -1 });
+      const train = this.add.sprite(-400, 106 - 27 + NB_BASE - 182, 'l-train-sheet').setOrigin(0, 0).setScrollFactor(0.32, 1).setDepth(0.0125).setMask(mask).play('l-train-blink');
+      let east = true;
+      const run = () => {
+        const span = 384 + (x2 - x1) * 0.32;
+        const from = east ? -train.width : span;
+        const to = east ? span : -train.width;
+        const base = this.layerStart(x1, 0.32);
+        train.setFlipX(!east).setX(base + from);
+        this.tweens.add({ targets: train, x: base + to, duration: 9000, onComplete: () => { east = !east; this.time.delayedCall(Phaser.Math.Between(12000, 20000), run); } });
+      };
+      this.time.delayedCall(2500, run);
+    }
+    // the asphalt, graded lighter toward the back so it reads as ground running away from you
+    const g = this.add.graphics().setDepth(0.013).setMask(mask);
+    const top = NB_BASE - 2, bot = this.worldHeight;
+    const c0 = [132, 120, 122], c1 = [70, 64, 72];
+    for (let y = top; y < bot; y++) {
+      const t = (y - top) / (bot - top);
+      g.fillStyle(Phaser.Display.Color.GetColor(...(c0.map((v, k) => Math.round(v + (c1[k] - v) * t)) as [number, number, number])), 1).fillRect(x1, y, x2 - x1, 1);
+    }
+    g.fillStyle(0x968886, 1).fillRect(x1, top, x2 - x1, 1);
+    strip('bg-neighborhood', 0.45, NB_BASE - 182, 0.014);
+    // the car row: tails out, no open spots (except the one with a dibs chair in it)
+    const ORDER = [0, 7, 4, 2, 9, 'dibs', 5, 1, 10, 3, 8, 6, 11, 0, 4, 7, 2, 9, 1] as const;
+    const PITCH = 70;
+    ORDER.forEach((c, i) => {
+      const key = c === 'dibs' ? 'prop-dibs' : `car-${c}`;
+      const cx = this.layerStart(x1, 0.8) + i * PITCH + PITCH / 2;
+      this.add.ellipse(cx, CAR_BASE - 1, c === 'dibs' ? 20 : 60, 4, 0x140f18, 0.4).setScrollFactor(0.8, 1).setDepth(0.016).setMask(mask);
+      this.add.image(cx, CAR_BASE, key).setOrigin(0.5, 1).setScrollFactor(0.8, 1).setDepth(0.017).setMask(mask);
+    });
+    // stall lines: far end with the cars (0.8), near end splayed out toward you; redrawn as you move
+    const lines = this.add.graphics().setDepth(0.015);
+    const VW = this.cameras.main.width / this.cameras.main.zoom;
+    const row0 = this.layerStart(x1, 0.8);
+    const draw = () => {
+      const V = this.cameras.main.worldView.x;
+      lines.clear().lineStyle(1, 0xd6cec0, 1);
+      for (let i = -1; i <= ORDER.length; i++) {
+        const xt = this.layerScreen(row0 + i * PITCH, 0.8);
+        const xb = xt + (xt - VW / 2) * 0.35;
+        if (Math.max(xt, xb) + V > x2 - 1 || Math.max(xt, xb) < -20 || Math.min(xt, xb) > VW + 20) continue;
+        lines.lineBetween(V + xt, CAR_BASE - 6, V + xb, F - 2);
+      }
+    };
+    draw();
+    this.events.on(Phaser.Scenes.Events.UPDATE, draw);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, draw));
+    this.markPlated(x1, x2);
+    return true;
+  }
+
+  /**
    * The store entrance seen from inside: angled glass doors on the back wall, on the wall's layer (L is
    * its layer x). The two middle panels slide apart as you come near, like a real grocery store's.
    */
@@ -484,9 +558,8 @@ export class Level1Scene extends BaseLevel {
     let open = false;
     const check = () => {
       // where the doorway is on screen vs where you are
-      const cam = this.cameras.main;
-      const doorScreen = L + 95 - cam.scrollX * f;
-      const youScreen = this.player.x - cam.scrollX;
+      const doorScreen = this.layerScreen(L + 95, f);
+      const youScreen = this.layerScreen(this.player.x, 1);
       const want = Math.abs(youScreen - doorScreen) < 70;
       if (want === open) return;
       open = want;

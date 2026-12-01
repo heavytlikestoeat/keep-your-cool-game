@@ -43,6 +43,7 @@ import sampler2Sheet from '../../assets/sprites/sampler2.png';
 import samplersMeta from '../../assets/sprites/samplers.json';
 import wfCart from '../../assets/sprites/wf-cart.png';
 import checkersSheet from '../../assets/sprites/checkers.png';
+import potholeArt from '../../assets/sprites/pothole.png';
 // painted background plates (assets/backdrops/<key>.png), loaded under their file name
 const backdropArt = import.meta.glob('../../assets/backdrops/*.png', { eager: true, import: 'default' }) as Record<string, string>;
 import checkersMeta from '../../assets/sprites/checkers.json';
@@ -114,6 +115,10 @@ export class BootScene extends Phaser.Scene {
     if (directoryUrl) this.load.image('directory', directoryUrl);
     this.load.image('wf-cart', wfCart);
     for (const [path, url] of Object.entries(backdropArt)) this.load.image(path.split('/').pop()!.replace('.png', ''), url);
+    // the L train is two frames stacked (the holiday car's lights blink)
+    const trainUrl = backdropArt['../../assets/backdrops/l-train.png'];
+    if (trainUrl) this.load.spritesheet('l-train-sheet', trainUrl, { frameWidth: 372, frameHeight: 26 });
+    this.load.image('pothole', potholeArt);
     // Costmore's door people (membership checker, receipt checker) and Heavy T waving his receipt
     this.load.spritesheet('checkers', checkersSheet, { frameWidth: checkersMeta.frameWidth, frameHeight: checkersMeta.frameHeight });
     this.load.spritesheet('heavy-t-receipt', heavyReceipt, { frameWidth: 96, frameHeight: 96 });
@@ -460,11 +465,12 @@ export class BootScene extends Phaser.Scene {
         g.fillStyle(ink).fillRect(9, 9, 2, 2).fillRect(14, 9, 2, 2);
       });
     // a square wheel for the tech bro's truck: black tire, flat gray hubcap, all corners
-    tex('sq-wheel', 16, 16, (g) => {
-      g.fillStyle(ink).fillRect(0, 0, 16, 16);
-      g.fillStyle(0x2b2e33).fillRect(1, 1, 14, 14);
-      g.fillStyle(0x9aa0a8).fillRect(5, 5, 6, 6);
-      g.fillStyle(ink).fillRect(7, 7, 2, 2);
+    tex('sq-wheel', 22, 22, (g) => {
+      g.fillStyle(ink).fillRect(0, 0, 22, 22);
+      g.fillStyle(0x2b2e33).fillRect(1, 1, 20, 20);
+      g.fillStyle(0x9aa0a8).fillRect(7, 7, 8, 8);
+      g.fillStyle(0x6c727a).fillRect(7, 14, 8, 1);
+      g.fillStyle(ink).fillRect(10, 10, 2, 2);
     });
     worker('stocker', 0x4f8a5b, 0x2f5d3a, 0x2f5d3a); // Stole Paycheck green
     worker('butcher', 0xffffff, 0xc94b4b, 0xffffff);

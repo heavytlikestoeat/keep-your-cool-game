@@ -325,10 +325,35 @@ export abstract class BaseLevel extends Phaser.Scene {
     return this.add.image(x, opts.y ?? this.floorY + 2, key).setOrigin(0.5, 1).setFlipX(!!opts.flip).setDepth(opts.depth ?? 0.5);
   }
 
+  /** Mark x1–x2 as covered by painted art, so the greybox ground there hides (the physics stays). */
+  protected markPlated(x1: number, x2: number): void {
+    this.plates.push([x1, x2]);
+  }
+
+  /**
+   * Phaser measures camera scroll from a point offset by half the zoom: an object at layer position P
+   * with scroll factor f is on screen at P - scrollX * f - parallaxO (in world pixels). These helpers
+   * do that math so parallax layers line up with the world.
+   */
+  protected get parallaxO(): number {
+    const cam = this.cameras.main;
+    return (cam.width / 2) * (1 - 1 / cam.zoom);
+  }
+
   /** Where to put something on a layer moving at `factor` so it sits at world x when the camera centres on x. */
   protected layerX(x: number, factor: number): number {
     const viewW = this.cameras.main.width / this.cameras.main.zoom;
-    return (x - viewW / 2) * factor + viewW / 2;
+    return x * factor + (viewW / 2 + this.parallaxO) * (1 - factor);
+  }
+
+  /** Where to put a layer's left edge so it starts at the left of the screen when the view starts at world x. */
+  protected layerStart(x: number, factor: number): number {
+    return x * factor + this.parallaxO * (1 - factor);
+  }
+
+  /** Where a layer position is on screen right now (world pixels from the left edge of the view). */
+  protected layerScreen(pos: number, factor: number): number {
+    return pos - this.cameras.main.scrollX * factor - this.parallaxO;
   }
 
   /** An invisible ledge you can jump up through and stand on (the top of a display, a barrel, a crate). */
@@ -371,11 +396,9 @@ export abstract class BaseLevel extends Phaser.Scene {
   /** Foreground pieces (a pillar, hanging plants) sliding past in front of everything, a bit faster than you. */
   protected foreground(key: string, xs: number[], factor = 1.3): void {
     if (!this.textures.exists(key)) return;
-    const viewW = this.cameras.main.width / this.cameras.main.zoom;
     for (const x of xs) {
       // pass in front of the player when the camera centres on world x
-      const s = x - viewW / 2;
-      this.add.image(s * factor + viewW / 2, this.worldHeight, key).setOrigin(0.5, 1).setScrollFactor(factor, 1).setDepth(60);
+      this.add.image(this.layerX(x, factor), this.worldHeight, key).setOrigin(0.5, 1).setScrollFactor(factor, 1).setDepth(60);
     }
   }
 
@@ -497,8 +520,12 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   /** A gap in the floor: the ground stops at x and picks up again at x + w. Fall in and it's a pitfall. */
   protected pothole(x: number, w = PLAYER.potholeWidth): void {
-    this.add.rectangle(x + w / 2, this.floorY + 10, w, 20, 0x2a2d33).setDepth(3);
-    this.add.rectangle(x + w / 2, this.floorY + 1, w + 6, 3, 0x3b3f46).setDepth(3);
+    if (this.textures.exists('pothole')) {
+      this.add.image(x + w / 2, this.floorY - 1, 'pothole').setOrigin(0.5, 0).setDepth(3);
+    } else {
+      this.add.rectangle(x + w / 2, this.floorY + 10, w, 20, 0x2a2d33).setDepth(3);
+      this.add.rectangle(x + w / 2, this.floorY + 1, w + 6, 3, 0x3b3f46).setDepth(3);
+    }
     // Heavy T's body is wider than the gap's middle, so he'd stay propped on the edges and stroll
     // across. Instead: once his feet are over the middle of the hole and he isn't jumping, he's in.
     this.tickers.push(() => {
@@ -1004,7 +1031,7 @@ export abstract class BaseLevel extends Phaser.Scene {
   protected spotStealer(triggerX: number, parkX: number, onMeet?: () => void): void {
     const F = this.floorY;
     // a tech bro's stainless-steel wedge on square wheels (drawn like it came out of MS Paint)
-    const truck = this.squareWheelTruck(parkX + 320, F - 14);
+    const truck = this.squareWheelTruck(parkX + 320, F - 8); // the lane between the parked row and you
     truck.root.setVisible(false);
     this.once(() => this.player.x >= triggerX && this.player.x < parkX - 60, () => {
       // stop and watch: he bounces in, gets out, and comes at you, with room to spare
@@ -1014,7 +1041,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       truck.root.setVisible(true);
       truck.driveTo(parkX, 1700, () => {
         // the door opens, he gets out and steps into your lane, no cart, no basket, just his phone
-        const door = this.add.rectangle(parkX - 4, F - 40, 16, 14, 0xb9bcc2).setDepth(0.7).setStrokeStyle(1, PALETTE.ink);
+        const door = this.add.rectangle(parkX - 6, F - 41, 20, 30, 0xb9bcc2).setDepth(0.7).setStrokeStyle(1, PALETTE.ink);
         this.tweens.add({ targets: door, x: parkX - 20, duration: 200 });
         const driver = this.addNpc(new Npc(this, parkX - 30, F, { texture: 'npc', kit: 'bro', minX: parkX - 70, maxX: parkX - 30, speed: 0 }));
         driver.setFlipX(true).setAlpha(0).setY(F - 12).setScale(0.85);
@@ -1027,12 +1054,12 @@ export abstract class BaseLevel extends Phaser.Scene {
           duration: 500,
           onComplete: () => {
             door.destroy();
-            driver.say("Bro. That's MY spot.", 2200, PALETTE.coral);
+            driver.say("Bro. I'll be like five minutes.", 2200, PALETTE.coral);
             this.time.delayedCall(900, () => {
               if (!this.finished) p.frozen = false;
             });
             driver.speed = 22; // pacing, fuming
-            this.time.delayedCall(2600, () => driver.state === 'walk' && driver.say('My app SAID it was open.', 1400));
+            this.time.delayedCall(2600, () => driver.state === 'walk' && driver.say('My app SAID I could park here.', 1400));
             this.once(() => Math.abs(this.player.x - driver.x) < 90, () => onMeet?.());
           },
         });
@@ -1045,10 +1072,11 @@ export abstract class BaseLevel extends Phaser.Scene {
    * flop corner to corner, so the whole truck bobs up and down and rocks as it drives.
    */
   protected squareWheelTruck(x: number, groundY: number): { root: Phaser.GameObjects.Container; driveTo: (toX: number, ms: number, done: () => void) => void } {
-    const wheelHalf = 8;
-    const body = this.add.image(0, 6, 'cybertruck').setOrigin(0.5, 1).setFlipX(true); // faces left: it pulls in from the right
-    const wheels = [38, -31].map((wx) => this.add.image(wx, -wheelHalf, 'sq-wheel'));
-    const root = this.add.container(x, groundY, [body, ...wheels]).setDepth(0.6).setScale(0.85);
+    const wheelHalf = 11;
+    const BODY_Y = -wheelHalf + 3; // the sill rides just below the axles, the arches over the wheels
+    const body = this.add.image(0, BODY_Y, 'cybertruck').setOrigin(0.5, 1).setFlipX(true); // faces left: it pulls in from the right
+    const wheels = [48, -48].map((wx) => this.add.image(wx, -wheelHalf, 'sq-wheel'));
+    const root = this.add.container(x, groundY, [body, ...wheels]).setDepth(0.6);
     // how high a square wheel lifts its axle at a given turn: corners up, flats down
     const lift = (a: number) => wheelHalf * (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a))) - wheelHalf;
     const driveTo = (toX: number, ms: number, done: () => void) => {
@@ -1067,16 +1095,16 @@ export abstract class BaseLevel extends Phaser.Scene {
           wheels[0].setAngle(Phaser.Math.RadToDeg(-turn));
           wheels[1].setAngle(Phaser.Math.RadToDeg(-turn + Math.PI / 4));
           // the body rides on both axles: up and down with the average, tipping with the difference
-          body.y = 6 - (front + back) / 2;
+          body.y = BODY_Y - (front + back) / 2;
           body.setAngle((back - front) * 1.2);
           wheels[0].y = -wheelHalf - front;
           wheels[1].y = -wheelHalf - back;
         },
         onComplete: () => {
           wheels.forEach((w) => w.setAngle(0).setY(-wheelHalf));
-          body.setAngle(0).setY(6);
+          body.setAngle(0).setY(BODY_Y);
           // one last clunk as it settles onto a flat side
-          this.tweens.add({ targets: body, y: 4, duration: 90, yoyo: true });
+          this.tweens.add({ targets: body, y: BODY_Y - 2, duration: 90, yoyo: true });
           done();
         },
       });

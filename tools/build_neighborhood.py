@@ -5,7 +5,7 @@ import sys
 bar = sys.argv[1] if len(sys.argv) > 1 else 'nb-tavern-dicks'
 order = [bar, 'nb-taqueria', 'nb-greystone', None, 'nb-coffee', 'nb-courtyard', 'nb-salon', 'nb-resale', None, 'nb-maison']
 GAP, BASE = 58, 182
-ims = {k: Image.open(f'assets/backdrops/{k}.png') for k in order if k}
+ims = {k: Image.open(f'art/neighborhood/{k}.png') for k in order if k}
 W = sum(ims[k].width if k else GAP for k in order)
 row = Image.new('RGBA', (W, 216), (0, 0, 0, 0)); x = 0
 for k in order:
@@ -15,7 +15,7 @@ for k in order:
 x = 0
 for k in order:
     if k is None:
-        sg = Image.open('assets/backdrops/prop-streetsign.png'); row.alpha_composite(sg, (x - 20, BASE - sg.height)); break
+        sg = Image.open('art/neighborhood/prop-streetsign.png'); row.alpha_composite(sg, (x - 30, BASE - sg.height)); break
     x += ims[k].width
-row.save('art/neighborhood/bg-neighborhood.png')
+row.save('art/neighborhood/bg-neighborhood.png'); row.save('assets/backdrops/bg-neighborhood.png')
 print(W)

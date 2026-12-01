@@ -96,8 +96,8 @@ if __name__ == '__main__':
     import shutil, os
     for k in ['nb-tavern', 'nb-taqueria', 'nb-coffee', 'nb-salon', 'nb-resale', 'nb-taqueria2']:
         clean = f'art/neighborhood/{k}.png'
-        if not os.path.exists(clean): os.makedirs('art/neighborhood', exist_ok=True); shutil.copy(f'assets/backdrops/{k}.png', clean)
-        shutil.copy(clean, f'assets/backdrops/{k}.png')
+        if not os.path.exists(clean): os.makedirs('art/neighborhood', exist_ok=True); shutil.copy(f'art/neighborhood/{k}.png', clean)
+        shutil.copy(clean, f'art/neighborhood/{k}.png')
     sign('nb-tavern', (51, 88), ['HALFWAY INN'], out='nb-tavern-dicks', bg_override=(34, 18, 26, 255),
          ink_override=(255, 120, 150, 255), glow=(120, 40, 70, 255))
     blade('nb-tavern-dicks', "DICK'S")
