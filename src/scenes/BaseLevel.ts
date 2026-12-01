@@ -1449,7 +1449,7 @@ export abstract class BaseLevel extends Phaser.Scene {
    * scanned fills one segment of the Viral meter (her health bar) and brings out more phones; on the
    * last item she goes viral and storms out. Landing on her big hair flattens her blowout: she's busy fixing it for a moment.
    */
-  protected selfCheckout(x1: number, items: string[]): void {
+  protected selfCheckout(x1: number, items: string[], dressed = false): void {
     const F = this.floorY;
     const W = VIEW.width / VIEW.zoom;
     const x2 = x1 + W;
@@ -1457,12 +1457,13 @@ export abstract class BaseLevel extends Phaser.Scene {
     const total = items.length;
     const lockAt = [Math.floor(total / 2), total - 1];
     // your kiosk: big, bright and up front, so nobody needs a sign to know which one is yours
-    const KS = { x: 1.45, y: 1.25 };
-    this.add.image(kioskX, F, 'kiosk').setOrigin(0.5, 1).setScale(KS.x, KS.y).setDepth(2);
-    const mine = this.add.rectangle(kioskX, F - 44, 14, 10, 0x9fe8ff).setDepth(2.1);
+    const art = dressed && this.textures.exists('kiosk-art');
+    const KS = art ? { x: 0.94, y: 0.94 } : { x: 1.45, y: 1.25 };
+    this.add.image(kioskX, F, art ? 'kiosk-art' : 'kiosk').setOrigin(0.5, 1).setScale(KS.x, KS.y).setDepth(2);
+    const mine = this.add.rectangle(kioskX, F - 44, 14, 10, 0x9fe8ff).setDepth(2.1).setVisible(!art); // (the art has its own screen)
     const screen = this.add.text(kioskX, F - 60, '', { fontFamily: FONT, fontSize: '6px', fontStyle: 'bold', color: CSS.paper, backgroundColor: '#1A2238', padding: { x: 2, y: 1 }, resolution: 4, align: 'center' }).setOrigin(0.5, 1).setDepth(9).setVisible(false);
-    this.sign((x1 + x2) / 2, F - 126, 'SELF-CHECKOUT · 1 attendant for 40 machines', 9, CSS.coral);
-    const cast = this.kioskCrowd(x1, x2, F);
+    if (!dressed) this.sign((x1 + x2) / 2, F - 126, 'SELF-CHECKOUT · 1 attendant for 40 machines', 9, CSS.coral);
+    const cast = this.kioskCrowd(x1, x2, F, art);
     const lady = this.physics.add.sprite(x1 + 300, F, 'lady').setOrigin(0.5, 1).setDepth(6).setScale(LADY.scale).play('lady-idle');
     (this as unknown as { debugFilm?: (n: number) => void }).debugFilm = (n) => cast.film(n, lady);
     lady.setFlipX(true); // she starts facing the kiosks (left)
@@ -1746,7 +1747,7 @@ export abstract class BaseLevel extends Phaser.Scene {
    * left, middle right, another foreground phone (Boomerbook), someone between the left kiosks. Each
    * phone follows her as she moves, so it reads as a circle closing in rather than a lineup.
    */
-  private kioskCrowd(x1: number, x2: number, F: number): { readonly filming: number; film: (n: number, lady: Phaser.GameObjects.Sprite) => void } {
+  private kioskCrowd(x1: number, x2: number, F: number, art = false): { readonly filming: number; film: (n: number, lady: Phaser.GameObjects.Sprite) => void } {
     const bgKiosks = [x1 + 70, x1 + 133, x1 + 259, x1 + 322];
     const KY = F - 18; // the back row stands a little up the screen
     const scanRows = (extrasMeta.scan as string[]) ?? [];
@@ -1756,11 +1757,29 @@ export abstract class BaseLevel extends Phaser.Scene {
       [x1 + 14, x1 + 28, x1 + 40].forEach((qx) => {
         this.crowdPerson(qx, KY - 6, 0.5).setFlipX(false).setDepth(0.2);
       });
-      this.add.rectangle(x1 + 50, KY - 14, 2, 16, 0x8a8f99).setDepth(0.25);
+      if (!art) this.add.rectangle(x1 + 50, KY - 14, 2, 16, 0x8a8f99).setDepth(0.25);
+      else {
+        // the line's retractable belt barriers: chrome posts, a navy belt between them
+        const g = this.add.graphics().setDepth(0.25);
+        const posts = [x1 + 4, x1 + 24, x1 + 44, x1 + 56];
+        posts.forEach((px, i) => {
+          if (i > 0) g.lineStyle(2, 0x2a3a6a, 1).lineBetween(posts[i - 1], KY - 13, px, KY - 13);
+          g.fillStyle(0x8a8f99, 1).fillRect(px - 1, KY - 15, 2, 15).fillStyle(0xd8dce2, 1).fillRect(px - 1, KY - 15, 1, 15);
+          g.fillStyle(0x4a4e56, 1).fillEllipse(px, KY, 6, 2).fillStyle(0xc8ccd2, 1).fillCircle(px, KY - 16, 1.4);
+        });
+      }
     }
     const scanners = bgKiosks.map((kx, i) => {
-      this.add.image(kx, KY - 2, 'kiosk').setOrigin(0.5, 1).setScale(0.72).setTint(0xb9bcc6).setDepth(0.3);
-      const light = this.add.rectangle(kx + 5, KY - 31, 2, 2, 0x5fd38a).setDepth(0.31).setAlpha(0);
+      if (art) this.add.image(kx, KY - 2, 'kiosk-art').setOrigin(0.5, 1).setScale(0.55).setTint(0xd4d6de).setDepth(0.3);
+      else this.add.image(kx, KY - 2, 'kiosk').setOrigin(0.5, 1).setScale(0.72).setTint(0xb9bcc6).setDepth(0.3);
+      const light = art
+        ? this.add.rectangle(kx + 4.4, KY - 2 - 57 * 0.55, 2, 2, 0x5fd38a).setDepth(0.31).setAlpha(0)
+        : this.add.rectangle(kx + 5, KY - 31, 2, 2, 0x5fd38a).setDepth(0.31).setAlpha(0);
+      // two of them are having a moment: UNEXPECTED ITEM IN BAGGING AREA, the screen flashing red
+      if (art && (i === 1 || i === 3)) {
+        const err = this.add.rectangle(kx - 1, KY - 2 - 41.5 * 0.55, 9, 6, 0xe0302a).setDepth(0.305);
+        this.tweens.add({ targets: err, alpha: { from: 1, to: 0.25 }, duration: 380, yoyo: true, repeat: -1, delay: i * 140 });
+      }
       const who = scanRows[i];
       const p = this.textures.exists('kiosk-scan') && who
         ? this.add.sprite(kx, KY + 4, 'kiosk-scan', i).setOrigin(0.5, 1).setScale(0.58).setDepth(0.35)

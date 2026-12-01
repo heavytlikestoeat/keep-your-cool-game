@@ -3,6 +3,7 @@ cone as a separate soft image), and the big hanging section signs (PRODUCE, BAKE
 dark green board with cream lettering in a chunky 5x7 face at 2x, a little flourish each side, two chains."""
 from PIL import Image, ImageDraw
 G = {  # 5x7 bold-ish capitals
+ 'F':['11111','11000','11000','11110','11000','11000','11000'],
  'A':['01110','11011','11011','11111','11011','11011','11011'],'B':['11110','11011','11011','11110','11011','11011','11110'],
  'C':['01111','11000','11000','11000','11000','11000','01111'],'D':['11110','11011','11011','11011','11011','11011','11110'],
  'E':['11111','11000','11000','11110','11000','11000','11111'],'K':['11011','11011','11110','11100','11110','11011','11011'],
@@ -101,3 +102,8 @@ def cleaver(P, cx, cy):  # a little cleaver
 sign('BUTCHER', 'assets/backdrops/sign-butcher.png', cleaver, board=(150, 40, 36, 255))
 sign('3 SNACKS', 'assets/backdrops/sign-aisle-3.png', leaf)
 sign('4 HOLIDAY', 'assets/backdrops/sign-aisle-4.png', bow)
+def scanner(P, cx, cy):  # a little barcode
+    for i, on in enumerate([1,0,1,1,0,1,0,1]):
+        if on:
+            for b in range(-3, 4): P[cx - 4 + i, cy + b] = CREAM
+sign('SELF CHECKOUT', 'assets/backdrops/sign-selfcheckout.png', scanner, board=(40, 70, 130, 255))

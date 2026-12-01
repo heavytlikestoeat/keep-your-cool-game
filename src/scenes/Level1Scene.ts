@@ -28,23 +28,23 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Grocery Shopping';
-  readonly worldWidth = 23690;
+  readonly worldWidth = 23800;
 
   constructor() {
     super('Level1');
   }
 
   // staff wear Costmore navy from the Costmore lot on
-  protected costmoreFrom = 7870;
+  protected costmoreFrom = 7980;
 
   protected buildLevel(): void {
     // the parking lots: no store staff out here, and cars stay in the lot
     this.outdoor(0, 1120); // the lot and the sidewalk, up to the doors
-    this.outdoor(7870, 11810);
+    this.outdoor(7980, 11920);
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
-    this.buildCostmore(11810);
+    this.buildCostmore(11920);
   }
 
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
@@ -99,12 +99,12 @@ export class Level1Scene extends BaseLevel {
     }
   }
 
-  // ---------- 2. Stole Paycheck (1400–7870) ----------
+  // ---------- 2. Stole Paycheck (1400–7980) ----------
   private buildStolePaycheck(): void {
     const F = this.floorY;
-    this.add.rectangle(4735, F - 80, 6690, 160, 0xeef0e6).setDepth(0);
+    this.add.rectangle(4790, F - 80, 6800, 160, 0xeef0e6).setDepth(0);
     // the layered store interior, produce then the bakery (through to the start of aisle 1)
-    const hall = this.layeredStore(1180, 7370, 2200, 1440, 2702, 2552);
+    const hall = this.layeredStore(1180, 7836, 2200, 1440, 2702, 2552);
     if (hall) this.shelfZones.push([2702, 3570], [3980, 4850], [5460, 6300], [6760, 7350]);
     if (hall) {
       // the back row (scenery, set back and a little darker): bins, barrels and scales in produce,
@@ -116,7 +116,7 @@ export class Level1Scene extends BaseLevel {
       for (const x of [2270, 2390, 2510]) this.backProp(x % 2 ? 'back-bread-1' : 'back-bread-0', x);
       this.backProp('fx-sp-barrels1', 2330, 0.5);
       // the hanging layer: pendant lamps, ferns and the section signs, on their own speed
-      this.hangingLayer(1180, 7370, [{ key: 'sign-butcher', x: 5202 }, { key: 'sign-aisle-3', x: 5720 }, { key: 'sign-aisle-4', x: 7000 }, { key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }, { key: 'sign-aisle-1', x: 3010 }, { key: 'sign-aisle-2', x: 4280 }], [1275, 2750], [[3780 - 275, 3780 + 275], [4990, 5070], [5320, 5415], [6520 - 275, 6520 + 275]]); // the turn, and the butcher's chalkboards
+      this.hangingLayer(1180, 7836, [{ key: 'sign-selfcheckout', x: 7612 }, { key: 'sign-butcher', x: 5202 }, { key: 'sign-aisle-3', x: 5720 }, { key: 'sign-aisle-4', x: 7000 }, { key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }, { key: 'sign-aisle-1', x: 3010 }, { key: 'sign-aisle-2', x: 4280 }], [1275, 2750], [[3780 - 275, 3780 + 275], [4990, 5070], [5320, 5415], [6520 - 275, 6520 + 275]]); // the turn, and the butcher's chalkboards
       // into the aisles: the first end cap, on the back row, with its promo card
       this.backProp('endcap-sashay-promo', 2750, 1, false);
       // the cream pies: on the back row, just before the bins, with their promo card
@@ -133,8 +133,7 @@ export class Level1Scene extends BaseLevel {
     this.ground(1180, 2702, 0xa59f8f);
     this.ground(2702, 4850, 0xa59f8f);
     this.ground(4850, 5430, 0xa59f8f);
-    this.ground(5430, 7370, 0xa59f8f);
-    this.ground(7370, 7870, 0xa59f8f);
+    this.ground(5430, 7980, 0xa59f8f);
 
     // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
     this.checkpoint(1450);
@@ -251,15 +250,18 @@ export class Level1Scene extends BaseLevel {
 
     // self-checkout: the Lady in the Big Sunglasses (mini-boss). Checkpoint right before her cutscene.
     this.checkpoint(7390);
-    this.selfCheckout(7420, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles']);
-    this.add.rectangle(7862, F - 30, 16, 60, SP_GREEN).setDepth(1);
+    this.selfCheckout(7420, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles'], hall);
+    if (hall) this.sign(7612, F - 124, '1 attendant for 40 machines', 7, '#e8d9a8').setDepth(0.05);
+    // out through the doors to the Costmore lot: the entrance, the other way round
+    if (hall) this.entrance(7836, true);
+    else this.add.rectangle(7862, F - 30, 16, 60, SP_GREEN).setDepth(1);
   }
 
   // ---------- 3. Costmore parking lot (6520–10460) ----------
   private buildCostmoreLot(): void {
     const F = this.floorY;
-    const L = 7870;
-    const E = 11810;
+    const L = 7980;
+    const E = 11920;
     this.lotBackdrop(L, E);
     // ground, with potholes, each with room around it
     const holes = [L + 380, L + 1770, L + 3150];
@@ -1226,23 +1228,26 @@ export class Level1Scene extends BaseLevel {
    * glass is see-through (the lot shows behind it), and the middle panels slide apart along the angle
    * as you come near. On the floor, the inside floor meets the sidewalk along the wall's base.
    */
-  private entrance(x: number): void {
+  private entrance(x: number, exit = false): void {
     if (!this.textures.exists('door-front')) return;
-    const W = 120;
+    const W = 120, H = this.worldHeight;
+    // the exit is the same doorway the other way round: mirrored about its middle, the store on the left
+    const m = (px: number) => (exit ? x + W - (px - x) : px);
     // the floor under the doorway: store floor on your side of the wall's base, sidewalk past it
     // (the store's own floor texture, continued up to the angled base of the wall)
-    const tri = this.make.graphics({}, false).fillTriangle(x, this.worldHeight, x + W, this.worldHeight - 40, x + W, this.worldHeight);
-    this.add.tileSprite(x, this.worldHeight - 40, W, 40, 'floor-sp').setOrigin(0, 0).setDepth(0.031).setMask(tri.createGeometryMask());
-    this.add.graphics().setDepth(0.032).lineStyle(1, 0x3a302c, 1).lineBetween(x, this.worldHeight, x + W, this.worldHeight - 40);
-    // the corner where this wall meets the store's back wall: the building starts here
-    if (this.textures.exists('sp-corner')) this.add.image(x + W, 0, 'sp-corner').setOrigin(0.5, 0).setDepth(0.62);
+    const tri = this.make.graphics({}, false).fillTriangle(m(x), H, m(x + W), H - 40, m(x + W), H);
+    this.add.tileSprite(x, H - 40, W, 40, 'floor-sp').setOrigin(0, 0).setDepth(0.031).setMask(tri.createGeometryMask());
+    this.add.graphics().setDepth(0.032).lineStyle(1, 0x3a302c, 1).lineBetween(m(x), H, m(x + W), H - 40);
+    // the corner where this wall meets the store's back wall: the building starts (or ends) here
+    if (this.textures.exists('sp-corner')) this.add.image(m(x + W), 0, 'sp-corner').setOrigin(0.5, 0).setDepth(0.62).setFlipX(exit);
     // and the near end of the wall, so it has some thickness to walk through (in front of you)
-    if (this.textures.exists('sp-pillar-near')) this.add.image(x, 0, 'sp-pillar-near').setOrigin(0.5, 0).setDepth(20.2);
-    this.add.image(x, 0, 'door-back').setOrigin(0, 0).setDepth(0.6);
-    const left = this.add.image(x, 0, 'door-panel-l').setOrigin(0, 0).setDepth(20);
-    const right = this.add.image(x, 0, 'door-panel-r').setOrigin(0, 0).setDepth(0.61);
-    this.add.image(x, 0, 'door-front').setOrigin(0, 0).setDepth(20.1);
+    if (this.textures.exists('sp-pillar-near')) this.add.image(m(x), 0, 'sp-pillar-near').setOrigin(0.5, 0).setDepth(20.2).setFlipX(exit);
+    this.add.image(x, 0, 'door-back').setOrigin(0, 0).setDepth(0.6).setFlipX(exit);
+    const left = this.add.image(x, 0, 'door-panel-l').setOrigin(0, 0).setDepth(20).setFlipX(exit);
+    const right = this.add.image(x, 0, 'door-panel-r').setOrigin(0, 0).setDepth(0.61).setFlipX(exit);
+    this.add.image(x, 0, 'door-front').setOrigin(0, 0).setDepth(20.1).setFlipX(exit);
     const SLIDE = 0.17; // of the wall's length
+    const s = exit ? -1 : 1; // which way along the wall the near panel slides
     let open = false;
     const check = () => {
       const want = Math.abs(this.player.x - (x + W / 2)) < 95;
@@ -1250,11 +1255,39 @@ export class Level1Scene extends BaseLevel {
       open = want;
       this.tweens.killTweensOf([left, right]);
       const dx = open ? W * SLIDE : 0, dy = open ? 40 * SLIDE : 0;
-      this.tweens.add({ targets: left, x: x - dx, y: dy, duration: 360, ease: 'Sine.easeInOut' });
-      this.tweens.add({ targets: right, x: x + dx, y: -dy, duration: 360, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: left, x: x - s * dx, y: dy, duration: 360, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: right, x: x + s * dx, y: -dy, duration: 360, ease: 'Sine.easeInOut' });
     };
     this.events.on(Phaser.Scenes.Events.UPDATE, check);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, check));
+    if (exit) this.outsideTheExit(x + W, this.costmoreFrom, x);
+  }
+
+  /**
+   * What you see through the exit doors and step out onto: the evening sky, the skyline and the street
+   * (at the lot's speeds) and a sidewalk, until the Costmore lot takes over. From `glassX` the store's
+   * wall stops, so this shows through the glass.
+   */
+  private outsideTheExit(x1: number, x2: number, glassX: number): void {
+    const VW = this.cameras.main.width / this.cameras.main.zoom, H = this.worldHeight;
+    const mask = this.make.graphics({}, false).fillRect(glassX, 0, x2 - glassX, H).createGeometryMask();
+    const strip = (key: string, f: number, y: number, depth: number) => {
+      if (!this.textures.exists(key)) return;
+      this.add.tileSprite(this.layerStart(glassX, f) - VW, y, (x2 - glassX) * f + VW * 3, this.textures.get(key).getSourceImage().height, key)
+        .setOrigin(0, 0).setScrollFactor(f, 1).setDepth(depth).setMask(mask);
+    };
+    strip('bg-sky', 0.05, 0, 0.01);
+    strip('bg-skyline', 0.15, -64, 0.011);
+    strip('bg-l-track', 0.32, -14, 0.012);
+    strip('bg-neighborhood', 0.45, -14, 0.014);
+    // the sidewalk out front, slabs running across
+    const sw = this.add.graphics().setDepth(0.0135).setMask(mask);
+    for (let y = 166; y < H; y++) {
+      const t = (y - 166) / (H - 166);
+      sw.fillStyle(Phaser.Display.Color.GetColor(Math.round(184 - 40 * t), Math.round(176 - 40 * t), Math.round(168 - 36 * t)), 1).fillRect(glassX, y, x2 - glassX, 1);
+      if ((y - 166) % 9 === 8) sw.fillStyle(0x8a8078, 1).fillRect(glassX, y, x2 - glassX, 1);
+    }
+    void x1;
   }
 
   /**
@@ -1303,14 +1336,16 @@ export class Level1Scene extends BaseLevel {
     // the sidewalk in front of the store: pale concrete slabs, its curb at 45 degrees like the doors
     if (carsTo < x2) {
       const sw = this.add.graphics().setDepth(0.0135).setMask(mask);
-      const curbAt = (y: number) => carsTo + 20 - (y - top); // the curb runs up and to the right
+      // the curb runs up and to the right at the door wall's own angle (3 across for every 1 up), so the
+      // sidewalk lies square in front of the doors
+      const curbAt = (y: number) => carsTo + 20 - (y - top) * 3;
       for (let y = top; y < bot; y++) {
         const t = (y - top) / (bot - top);
         const cx = curbAt(y);
         sw.fillStyle(Phaser.Display.Color.GetColor(Math.round(184 - 40 * t), Math.round(176 - 40 * t), Math.round(168 - 36 * t)), 1).fillRect(cx, y, x2 - cx, 1);
         sw.fillStyle(0xd8d0c4, 1).fillRect(cx, y, 3, 1);          // the curb's lit top
         sw.fillStyle(0x5e5650, 1).fillRect(cx - 1, y, 1, 1);      // its shadow on the asphalt
-        for (let j = cx + 44; j < x2; j += 44) sw.fillStyle(0x8a8078, 1).fillRect(j, y, 1, 1); // slab joints, also at 45
+        if ((y - top) % 9 === 8) sw.fillStyle(0x8a8078, 1).fillRect(cx + 3, y, x2 - cx - 3, 1); // slab joints, running across
       }
     }
     strip('bg-neighborhood', 0.45, NB_BASE - 182, 0.014);
