@@ -102,20 +102,13 @@ export class Level1Scene extends BaseLevel {
   private buildStolePaycheck(): void {
     const F = this.floorY;
     this.add.rectangle(3710, F - 80, 5620, 160, 0xeef0e6).setDepth(0);
-    // the layered produce hall (through to the start of aisle 1): the entrance and brick bays behind,
-    // a back row of displays against the wall (scenery), then the displays, barrels and crates you can
-    // stand on, out front with the shoppers
-    const WALL_F = 0.8;
-    const doorL = this.layerX(960, WALL_F) - 95; // the doorway lines up with you just inside, at ~960
-    const hall = this.farWall(['bg-sp-wall-a', 'bg-sp-wall-b', 'bg-sp-wall-b', 'bg-sp-wall-a', 'bg-sp-wall-b'], 900, 2052, {
-      factor: WALL_F, floorKey: 'floor-sp', anchor: Math.round(doorL) + 192,
-    });
+    // the layered store interior, produce then the bakery (through to the start of aisle 1)
+    const hall = this.layeredStore(900, 2052, 1700);
     if (hall) {
-      this.entranceDoors(Math.round(doorL), WALL_F);
-      // the seam between the lot and the store: a brick column
+      // the seam between the lot and the store: a brick column (the entrance doors come later)
       this.add.image(900, 0, 'col-sp-brick').setOrigin(0.5, 0).setDepth(0.6);
       // the back row, against the wall
-      for (const [x, n, k] of [[1010, 4, 'fruit'], [1290, 5, 'veg'], [1640, 4, 'fruit'], [1860, 3, 'veg']] as [number, number, string][])
+      for (const [x, n, k] of [[1010, 4, 'fruit'], [1290, 5, 'veg'], [1640, 4, 'fruit']] as [number, number, string][])
         this.display(k, x, n, { back: true, start: x % 5 });
       // out front: displays you can climb, barrels you can hop on
       this.display('veg', 1010, 2);
@@ -125,7 +118,6 @@ export class Level1Scene extends BaseLevel {
         this.fixture(k, x, { y: F + 2 })?.setScale(0.5);
         this.ledge(x - 22, F - 30, 44);
       }
-      this.foreground('fg-sp-pillar', [1320, 1880]);
     }
     this.ground(900, 2052, 0xa59f8f);
     this.ground(2052, 6520, 0xa59f8f);
@@ -468,6 +460,36 @@ export class Level1Scene extends BaseLevel {
   // ---------- backdrop helpers ----------
 
   /**
+   * The SP interior in layers (world x1–x2; the bakery from `bakeryX`): a flat brick wall under a wood
+   * ceiling (seamless, 0.55), the wall coolers or bakery racks and cases standing against it (0.7),
+   * and the floor band. The back row, the front row, the characters and the lights go on top.
+   */
+  private layeredStore(x1: number, x2: number, bakeryX: number): boolean {
+    if (!['bg-sp-brick', 'cool-greens-0', 'bake-rack-0'].every((k) => this.textures.exists(k))) return false;
+    const VW = this.cameras.main.width / this.cameras.main.zoom;
+    const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, this.worldHeight).createGeometryMask();
+    const WALL_F = 0.55, CASE_F = 0.7, BASE = 176;
+    this.add.tileSprite(this.layerStart(x1, WALL_F) - VW, 0, (x2 - x1) * WALL_F + VW * 3, this.worldHeight, 'bg-sp-brick')
+      .setOrigin(0, 0).setScrollFactor(WALL_F, 1).setDepth(0.02).setMask(mask);
+    this.add.tileSprite(x1, BASE, x2 - x1, this.worldHeight - BASE, 'floor-sp').setOrigin(0, 0).setDepth(0.03);
+    // the cases, end to end with a sliver of brick between; produce coolers, then the bakery
+    const produce = ['cool-greens-0', 'cool-fruit-0', 'cool-greens-1', 'cool-fruit-1'];
+    const bakery = ['bake-rack-0', 'bake-case-0', 'bake-rack-1', 'bake-case-1'];
+    const worldAt = (pos: number) => (pos - (VW / 2 + this.parallaxO) * (1 - CASE_F)) / CASE_F; // inverse of layerX
+    let pos = this.layerStart(x1, CASE_F) - VW;
+    const end = this.layerStart(x2, CASE_F) + VW;
+    let pi = 0, bi = 0;
+    while (pos < end) {
+      const inBakery = worldAt(pos) >= bakeryX;
+      const key = inBakery ? bakery[bi++ % bakery.length] : produce[pi++ % produce.length];
+      const img = this.add.image(Math.round(pos), BASE, key).setOrigin(0, 1).setScrollFactor(CASE_F, 1).setDepth(0.035).setMask(mask);
+      pos += img.width + 6;
+    }
+    this.markPlated(x1, x2);
+    return true;
+  }
+
+  /**
    * The SP lot in layers, each scrolling at its own speed (world x1–x2, starting at the left edge):
    * sky 0.05, skyline 0.15, the L (and a train now and then) 0.32, the Milwaukee Ave block 0.45, then
    * the graded asphalt, stall lines whose far ends ride with the car row and near ends with you, and
@@ -544,7 +566,7 @@ export class Level1Scene extends BaseLevel {
    * The store entrance seen from inside: angled glass doors on the back wall, on the wall's layer (L is
    * its layer x). The two middle panels slide apart as you come near, like a real grocery store's.
    */
-  private entranceDoors(L: number, f: number): void {
+  protected entranceDoors(L: number, f: number): void { // (parked until the entrance pass)
     if (!this.textures.exists('door-sp-base')) return;
     const y = -6; // its floor line on the wall's horizon
     // inside the store only (the lot is left of 900)
