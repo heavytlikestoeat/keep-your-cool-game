@@ -28,23 +28,23 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Grocery Shopping';
-  readonly worldWidth = 22990;
+  readonly worldWidth = 23160;
 
   constructor() {
     super('Level1');
   }
 
   // staff wear Costmore navy from the Costmore lot on
-  protected costmoreFrom = 7170;
+  protected costmoreFrom = 7340;
 
   protected buildLevel(): void {
     // the parking lots: no store staff out here, and cars stay in the lot
     this.outdoor(0, 1120); // the lot and the sidewalk, up to the doors
-    this.outdoor(7170, 11110);
+    this.outdoor(7340, 11280);
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
-    this.buildCostmore(11110);
+    this.buildCostmore(11280);
   }
 
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
@@ -99,13 +99,13 @@ export class Level1Scene extends BaseLevel {
     }
   }
 
-  // ---------- 2. Stole Paycheck (1400–7170) ----------
+  // ---------- 2. Stole Paycheck (1400–7340) ----------
   private buildStolePaycheck(): void {
     const F = this.floorY;
-    this.add.rectangle(4300, F - 80, 5990, 160, 0xeef0e6).setDepth(0);
+    this.add.rectangle(4470, F - 80, 6160, 160, 0xeef0e6).setDepth(0);
     // the layered store interior, produce then the bakery (through to the start of aisle 1)
-    const hall = this.layeredStore(1180, 3900, 2200, 1440, 2702, 2552);
-    if (hall) this.shelfZones.push([2702, 3570]);
+    const hall = this.layeredStore(1180, 4650, 2200, 1440, 2702, 2552);
+    if (hall) this.shelfZones.push([2702, 3570], [3780, 4650]);
     if (hall) {
       // the back row (scenery, set back and a little darker): bins, barrels and scales in produce,
       // bread baskets in the bakery
@@ -116,7 +116,7 @@ export class Level1Scene extends BaseLevel {
       for (const x of [2270, 2390, 2510]) this.backProp(x % 2 ? 'back-bread-1' : 'back-bread-0', x);
       this.backProp('fx-sp-barrels1', 2330, 0.5);
       // the hanging layer: pendant lamps, ferns and the section signs, on their own speed
-      this.hangingLayer(1180, 3900, [{ key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }, { key: 'sign-aisle-1', x: 3010 }], [1275, 2750]);
+      this.hangingLayer(1180, 4650, [{ key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }, { key: 'sign-aisle-1', x: 3010 }, { key: 'sign-aisle-2', x: 4080 }], [1275, 2750, 3680]);
       // into the aisles: the first end cap, on the back row, with its promo card
       this.backProp('endcap-sashay-promo', 2750, 1, false);
       // the cream pies: on the back row, just before the bins, with their promo card
@@ -131,8 +131,8 @@ export class Level1Scene extends BaseLevel {
       }
     }
     this.ground(1180, 2702, 0xa59f8f);
-    this.ground(2702, 3900, 0xa59f8f);
-    this.ground(3900, 7170, 0xa59f8f);
+    this.ground(2702, 4650, 0xa59f8f);
+    this.ground(4650, 7340, 0xa59f8f);
 
     // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
     this.checkpoint(1450);
@@ -161,8 +161,11 @@ export class Level1Scene extends BaseLevel {
     } else {
       this.sign(3010, F - 124, '40 kinds of the same one', 7, '#e8d9a8').setDepth(0.05);
       // the near aisle: stocked sections (scenery) around the empty ones (platforms, placed below)
-      this.midAisle(2730, 3900);
-      this.nearAisle(2790, 3520, [[2900, 2980], [3194, 3270], [3474, 3550]]);
+      // the aisles: back (in shadow) and middle tiers, each aisle a run; between runs they swing
+      this.aisleLayers([
+        { from: 2702, to: 3580, back: ['aisle-back-0', 'aisle-back-1', 'aisle-back-2', 'aisle-back-3'], mid: ['aisle-mid-0', 'aisle-mid-1'] },
+        { from: 3780, to: 4650, back: ['aisle2-back-0', 'aisle2-back-1'], mid: ['aisle2-mid-0', 'aisle2-mid-1'] },
+      ]);
     }
     this.shopper(2790, 2740, 2870, 16);
     this.platform(2900, 140, 80);
@@ -171,28 +174,30 @@ export class Level1Scene extends BaseLevel {
     // the bag lesson: a Shamazon shopper you can't talk past, shelves on both sides to hide on
     this.bagLesson(3180);
     this.addPickup('ingredient', 3230, 128);
-    if (!this.perspectiveEndCap(3610, 'endcap-doo-promo', 'aisle-mid-0', 'aisle-mid-1'))
-      this.endCap(3610, 'MOUNTAIN DOO\n24-PACKS', 'pyramid', 'for the kids. good luck.');
+    if (!this.perspectiveEndCap(3680, 'endcap-doo-promo', 'endcap-doo-promo', 'endcap-doo-promo', 0.86))
+      this.endCap(3680, 'MOUNTAIN DOO\n24-PACKS', 'pyramid', 'for the kids. good luck.');
 
     // aisle 2: the cart baby, another ladder, browsers
-    this.checkpoint(3640);
-    this.shelves(3660, 4510, 0xbf9a6b);
-    this.sign(3950, F - 112, 'AISLE 2: BAKING · PASTA · ONE (1) PACKET OF YEAST', 8, CSS.ink);
-    this.shopper(3770, 3720, 3840, 18);
-    this.cartBaby(3950);
-    this.platform(4030, 140, 70);
-    this.addPickup('coupon', 4065, 128);
-    this.wetFloor(4090);
-    this.ladderStocker(4190);
-    this.shopper(4290, 4250, 4350, 16, 'npc-kid');
-    this.shopper(4310, 4260, 4370, 16);
-    this.platform(4390, 140, 60);
-    this.addPickup('ingredient', 4420, 128);
-    this.endCap(4535, "HER-rero SASHAY'S\nshantay, you pay", 'cutout', 'chocolates, fierce');
+    this.checkpoint(3810);
+    if (!hall) {
+      this.shelves(3830, 4680, 0xbf9a6b);
+      this.sign(4120, F - 112, 'AISLE 2: BAKING · PASTA · ONE (1) PACKET OF YEAST', 8, CSS.ink);
+    } else this.sign(4080, F - 124, 'pasta · one (1) packet of yeast', 7, '#e8d9a8').setDepth(0.05);
+    this.shopper(3940, 3890, 4010, 18);
+    this.cartBaby(4120);
+    this.platform(4200, 140, 70);
+    this.addPickup('coupon', 4235, 128);
+    this.wetFloor(4260);
+    this.ladderStocker(4360);
+    this.shopper(4460, 4420, 4520, 16, 'npc-kid');
+    this.shopper(4480, 4430, 4540, 16);
+    this.platform(4560, 140, 60);
+    this.addPickup('ingredient', 4590, 128);
+    this.endCap(4705, "HER-rero SASHAY'S\nshantay, you pay", 'cutout', 'chocolates, fierce');
 
     // the butcher counter: the screen locks, the crowd steps out, the butcher throws three cuts over them
-    this.checkpoint(4610);
-    this.counterRound(4640, {
+    this.checkpoint(4780);
+    this.counterRound(4810, {
       title: 'BUTCHER COUNTER',
       worker: 'butcher',
       items: [
@@ -203,45 +208,45 @@ export class Level1Scene extends BaseLevel {
     });
 
     // aisle 3 (longer, more chaos): a low ladder to duckwalk under, two Shamazon shoppers, puddles
-    this.checkpoint(5070);
-    this.shelves(5090, 5930, 0x8fbf9a);
-    this.sign(5350, F - 112, 'AISLE 3: SNACKS FOR THE CAR RIDE HOME', 8, CSS.ink);
-    this.ladderStocker(5190, true);
-    this.addNpc(new AppShopper(this, 5350, F, 5270, 5470));
-    this.wetFloor(5520);
-    this.cartBaby(5640);
-    this.addNpc(new AppShopper(this, 5800, F, 5710, 5890));
-    this.platform(5310, 140, 70);
-    this.addPickup('coupon', 5345, 128);
-    this.addPickup('coffee', 5750, F - 52);
-    this.endCap(5955, '3 FOR $10\n1 FOR $4', 'stack', 'do the math. we did not.');
+    this.checkpoint(5240);
+    this.shelves(5260, 6100, 0x8fbf9a);
+    this.sign(5520, F - 112, 'AISLE 3: SNACKS FOR THE CAR RIDE HOME', 8, CSS.ink);
+    this.ladderStocker(5360, true);
+    this.addNpc(new AppShopper(this, 5520, F, 5440, 5640));
+    this.wetFloor(5690);
+    this.cartBaby(5810);
+    this.addNpc(new AppShopper(this, 5970, F, 5880, 6060));
+    this.platform(5480, 140, 70);
+    this.addPickup('coupon', 5515, 128);
+    this.addPickup('coffee', 5920, F - 52);
+    this.endCap(6125, '3 FOR $10\n1 FOR $4', 'stack', 'do the math. we did not.');
 
     // aisle 4: everything at once
-    this.checkpoint(6040);
-    this.mysteryBox(6100);
-    this.shelves(6060, 6650, 0xbf8fb5);
-    this.sign(6300, F - 112, 'AISLE 4: HOLIDAY · ALSO HALLOWEEN, STILL', 8, CSS.ink);
-    this.ladderStocker(6150);
-    this.shopper(6250, 6210, 6310, 20, 'family');
-    this.shopper(6270, 6220, 6330, 20, 'npc-kid');
-    this.wetFloor(6370);
-    this.ladderStocker(6480, true);
-    this.addNpc(new AppShopper(this, 6580, F, 6530, 6640));
-    this.platform(6210, 140, 60);
-    this.addPickup('ingredient', 6240, 128);
-    this.addPickup('coupon', 6420, F - 52);
+    this.checkpoint(6210);
+    this.mysteryBox(6270);
+    this.shelves(6230, 6820, 0xbf8fb5);
+    this.sign(6470, F - 112, 'AISLE 4: HOLIDAY · ALSO HALLOWEEN, STILL', 8, CSS.ink);
+    this.ladderStocker(6320);
+    this.shopper(6420, 6380, 6480, 20, 'family');
+    this.shopper(6440, 6390, 6500, 20, 'npc-kid');
+    this.wetFloor(6540);
+    this.ladderStocker(6650, true);
+    this.addNpc(new AppShopper(this, 6750, F, 6700, 6810));
+    this.platform(6380, 140, 60);
+    this.addPickup('ingredient', 6410, 128);
+    this.addPickup('coupon', 6590, F - 52);
 
     // self-checkout: the Lady in the Big Sunglasses (mini-boss). Checkpoint right before her cutscene.
-    this.checkpoint(6690);
-    this.selfCheckout(6720, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles']);
-    this.add.rectangle(7162, F - 30, 16, 60, SP_GREEN).setDepth(1);
+    this.checkpoint(6860);
+    this.selfCheckout(6890, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles']);
+    this.add.rectangle(7332, F - 30, 16, 60, SP_GREEN).setDepth(1);
   }
 
   // ---------- 3. Costmore parking lot (6520–10460) ----------
   private buildCostmoreLot(): void {
     const F = this.floorY;
-    const L = 7170;
-    const E = 11110;
+    const L = 7340;
+    const E = 11280;
     this.lotBackdrop(L, E);
     // ground, with potholes, each with room around it
     const holes = [L + 380, L + 1770, L + 3150];
@@ -480,36 +485,97 @@ export class Level1Scene extends BaseLevel {
   // ---------- backdrop helpers ----------
 
   /**
-   * The near aisle: a run of low stocked shelf sections right behind you (scenery), leaving gaps where
-   * the empty sections go (those are the platforms, drawn by platform() in a shelf zone).
+   * The aisles' back (0.7, in shadow) and middle (0.85) tiers, one run of shelf sections per aisle.
+   * Between two runs is a gap (brick, the end cap in it). The sections nearest each gap are rendered
+   * into a texture and drawn as a hinged panel: its far end stays put, its gap end swings back toward
+   * the vanishing point. As you cross the gap, the aisle you were in swings back and the next one
+   * swings forward into place, like you came around the corner. Flat, a panel matches the shelving
+   * it replaces exactly.
    */
-  private nearAisle(x1: number, x2: number, empties: [number, number][]): void {
-    const keys = ['aisle-near-0', 'aisle-near-1'];
-    if (!keys.every((k) => this.textures.exists(k))) return;
-    let x = x1, i = 0;
-    while (x < x2) {
-      const key = keys[i++ % keys.length];
-      const w = this.textures.get(key).getSourceImage().width;
-      const hit = empties.find(([a, b]) => x < b + 2 && x + w > a - 2);
-      if (hit) { x = hit[1] + 2; continue; }
-      if (x + w > x2) break;
-      this.add.image(x, this.floorY, key).setOrigin(0, 1).setDepth(0.45);
-      x += w + 2;
+  private aisleLayers(runs: { from: number; to: number; back: string[]; mid: string[] }[]): void {
+    const tiers = [
+      { f: 0.7, base: 176, tint: 0xb4a494, depth: 0.035, pick: (r: (typeof runs)[number]) => r.back },
+      { f: 0.85, base: 189, tint: 0xe2d6ca, depth: 0.038, pick: (r: (typeof runs)[number]) => r.mid },
+    ];
+    const VW = this.cameras.main.width / this.cameras.main.zoom;
+    const VPY = 118, D = 0.3, N = 24, PANEL = 140;
+    type Panel = { f: number; base: number; tint: number; pos0: number; pos1: number; rtH: number; slices: Phaser.GameObjects.Image[]; swing: () => number; atEnd: boolean };
+    const panels: Panel[] = [];
+    let n = 0;
+    for (const t of tiers) {
+      runs.forEach((run, ri) => {
+        const keys = t.pick(run);
+        if (!keys.every((k) => this.textures.exists(k))) return;
+        const p0 = this.layerX(run.from, t.f), p1 = this.layerX(run.to, t.f);
+        const secs: { key: string; pos: number; w: number; h: number }[] = [];
+        for (let pos = p0, i = 0; ; i++) {
+          const key = keys[i % keys.length];
+          const src = this.textures.get(key).getSourceImage();
+          if (pos + src.width > p1) break;
+          secs.push({ key, pos, w: src.width, h: src.height });
+          pos += src.width + 1;
+        }
+        if (!secs.length) return;
+        const take = (fromEnd: boolean) => {
+          const out: typeof secs = [];
+          let w = 0;
+          while (w < PANEL && out.length < secs.length - 1) {
+            const sct = fromEnd ? secs[secs.length - 1 - out.length] : secs[out.length];
+            out.push(sct);
+            w += sct.w + 1;
+          }
+          return fromEnd ? out.reverse() : out;
+        };
+        const endP = ri < runs.length - 1 ? take(true) : [];
+        const startP = ri > 0 ? take(false) : [];
+        const inPanel = new Set([...endP, ...startP]);
+        for (const sct of secs) {
+          if (inPanel.has(sct)) continue;
+          this.add.image(Math.round(sct.pos), t.base, sct.key).setOrigin(0, 1).setScrollFactor(t.f, 1).setDepth(t.depth).setTint(t.tint);
+        }
+        const gapOf = (a: number, b: number) => () => {
+          const c = this.cameras.main.worldView.x + VW / 2;
+          return Phaser.Math.Clamp((c - a) / (b - a), 0, 1);
+        };
+        for (const [group, atEnd] of [[endP, true], [startP, false]] as const) {
+          if (!group.length) continue;
+          const pos0 = group[0].pos, pos1 = group[group.length - 1].pos + group[group.length - 1].w;
+          const rtH = Math.max(...group.map((g) => g.h));
+          const rt = this.make.renderTexture({ width: Math.ceil(pos1 - pos0), height: rtH }, false);
+          for (const g of group) rt.draw(g.key, g.pos - pos0, rtH - g.h);
+          const tex = `aisle-panel-${n++}`;
+          rt.saveTexture(tex);
+          const slices = Array.from({ length: N }, () => this.add.image(0, 0, tex).setOrigin(0, 0).setDepth(t.depth));
+          const gap = atEnd ? gapOf(run.to, runs[ri + 1].from) : gapOf(runs[ri - 1].to, run.from);
+          panels.push({ f: t.f, base: t.base, tint: t.tint, pos0, pos1, rtH, slices, atEnd, swing: () => (atEnd ? gap() : 1 - gap()) });
+        }
+      });
     }
-  }
-
-  /** The middle aisle (0.85): mid-height stocked shelving between the shadowed back aisle and the near one. */
-  private midAisle(x1: number, x2: number): void {
-    const keys = ['aisle-mid-0', 'aisle-mid-1'];
-    if (!keys.every((k) => this.textures.exists(k))) return;
-    const f = 0.85;
-    const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, this.worldHeight).createGeometryMask();
-    let pos = this.layerX(x1, f) - 200, i = 0;
-    const end = this.layerX(x2, f) + 200;
-    while (pos < end) {
-      const img = this.add.image(Math.round(pos), 189, keys[i++ % 2]).setOrigin(0, 1).setScrollFactor(f, 1).setDepth(0.038).setTint(0xe2d6ca).setMask(mask);
-      pos += img.width + 1;
-    }
+    const draw = () => {
+      const V = this.cameras.main.worldView.x;
+      const vpx = VW / 2;
+      for (const pn of panels) {
+        const s = 1 - (1 - D) * pn.swing(); // the gap end's depth: 1 flat, D swung all the way back
+        const width = pn.pos1 - pn.pos0;
+        // how far back each point along the panel is: the far end stays flat, the gap end swings
+        const k = (tt: number) => (pn.atEnd ? 1 + (s - 1) * tt : 1 + (s - 1) * (1 - tt));
+        const X = (tt: number) => vpx + (this.layerScreen(pn.pos0 + width * tt, pn.f) - vpx) * k(tt);
+        const c = Phaser.Display.Color.IntegerToColor(pn.tint);
+        for (let i = 0; i < N; i++) {
+          const ta = i / N, tb = (i + 1) / N;
+          const xa = X(ta), xb = X(tb), km = k((ta + tb) / 2);
+          const top = VPY + (pn.base - pn.rtH - VPY) * km, bot = VPY + (pn.base - VPY) * km;
+          const u0 = Math.floor(ta * width), du = Math.max(1, Math.ceil(width / N));
+          const sx = Math.max(0.01, (xb - xa) / du), sy = (bot - top) / pn.rtH;
+          const shade = 1 - (1 - km) * 0.6; // darker as it swings away
+          pn.slices[i].setCrop(u0, 0, du, pn.rtH).setScale(sx, sy).setPosition(V + xa - u0 * sx, top)
+            .setTint(Phaser.Display.Color.GetColor(c.red * shade, c.green * shade, c.blue * shade));
+        }
+      }
+    };
+    draw();
+    this.events.on(Phaser.Scenes.Events.UPDATE, draw);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, draw));
   }
 
   /**
@@ -519,13 +585,13 @@ export class Level1Scene extends BaseLevel {
    * the side of the aisle you're in receding, and as you pass, that side folds away and the other
    * aisle's side swings into view: you've come around the end of the aisle.
    */
-  private perspectiveEndCap(x: number, faceKey: string, leftKey: string, rightKey: string): boolean {
+  private perspectiveEndCap(x: number, faceKey: string, leftKey: string, rightKey: string, DEPTH = 0.42): boolean {
     if (![faceKey, leftKey, rightKey].every((k) => this.textures.exists(k))) return false;
     const F = this.floorY;
     const face = this.add.image(x, F, faceKey).setOrigin(0.5, 1).setDepth(0.5);
     const W = face.width, H = face.height;
     const VW = this.cameras.main.width / this.cameras.main.zoom;
-    const VPY = 118, DEPTH = 0.42, N = 28;
+    const VPY = 118, N = 28;
     const make = (key: string) => {
       const tw = this.textures.get(key).getSourceImage().width;
       return Array.from({ length: N }, () => this.add.image(0, 0, key).setOrigin(0, 0).setDepth(0.49).setVisible(false).setTint(0xd8ccc0)).map((im) => ({ im, tw }));
@@ -535,7 +601,7 @@ export class Level1Scene extends BaseLevel {
     const draw = () => {
       const V = this.cameras.main.worldView.x;
       const vpx = V + VW / 2;
-      const L = x - W / 2, R = x + W / 2, T = F - H + 22, B = F; // the box: the shelving runs at the face's shelf height
+      const L = x - W / 2, R = x + W / 2, T = F - H, B = F; // the box: as tall as its face
       const back = (px: number, py: number) => [vpx + (px - vpx) * DEPTH, VPY + (py - VPY) * DEPTH];
       shade.clear();
       for (const which of ['left', 'right'] as const) {
@@ -551,11 +617,11 @@ export class Level1Scene extends BaseLevel {
           const top = T + (bT - T) * t0, bot = B + (bB - B) * t0;
           const { im, tw } = slices[i];
           const th = im.height;
-          const u0 = Math.floor(t0 * tw * 2) % tw, du = Math.max(1, Math.ceil((tw * 2) / N));
+          const u0 = Math.floor(t0 * tw) % tw, du = Math.max(1, Math.ceil(tw / N));
           const sx = Math.abs(xb - xa) / du, sy = (bot - top) / th;
           im.setVisible(true).setCrop(u0, 0, du, th).setScale(sx, sy).setFlipX(which === 'left');
           im.setPosition(Math.min(xa, xb) - (which === 'left' ? (tw - u0 - du) * sx : u0 * sx), top);
-          im.setTint(Phaser.Display.Color.GetColor(216 - 70 * t0, 204 - 70 * t0, 192 - 66 * t0)); // darker going back
+          im.setTint(Phaser.Display.Color.GetColor(176 - 40 * t0, 168 - 40 * t0, 160 - 40 * t0)); // the sides are in shade
         }
         // the floor line along the bottom of the run
         shade.lineStyle(1, 0x3a302c, 0.8).lineBetween(edge, B, bx, bB);
@@ -631,7 +697,8 @@ export class Level1Scene extends BaseLevel {
     while (pos < end) {
       if (worldAt(pos) < foyerTo || (worldAt(pos) >= gapFrom && worldAt(pos) < aisleX)) { pos += 8; continue; } // the foyer and the gap before the aisles: just brick
       const wx = worldAt(pos);
-      const inAisle = wx >= aisleX;
+      if (wx >= aisleX) { pos += 8; continue; } // the aisles draw their own shelving
+      const inAisle = false;
       const key = inAisle ? aisle[ai++ % aisle.length] : wx >= bakeryX ? bakery[bi++ % bakery.length] : produce[pi++ % produce.length];
       const img = this.add.image(Math.round(pos), BASE, key).setOrigin(0, 1).setScrollFactor(CASE_F, 1).setDepth(0.035).setMask(mask);
       if (inAisle) img.setTint(0xb4a494); // the big back aisle sits in shadow

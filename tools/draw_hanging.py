@@ -93,3 +93,4 @@ C.save('assets/backdrops/hang-glow.png')
 print('ok')
 
 sign('1 CEREAL', 'assets/backdrops/sign-aisle-1.png', leaf)
+sign('2 BAKING', 'assets/backdrops/sign-aisle-2.png', wheat)
