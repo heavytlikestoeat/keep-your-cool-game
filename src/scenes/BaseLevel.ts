@@ -452,7 +452,20 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.add.tileSprite(x + 4, F, w - 8, 62, 'shelf-empty-mid').setOrigin(0, 1).setDepth(0.46);
     this.add.image(x, F, 'shelf-empty-l').setOrigin(0, 1).setDepth(0.46);
     this.add.image(x + w, F, 'shelf-empty-r').setOrigin(1, 1).setDepth(0.46);
-    this.add.image(x + w / 2 + 6, F - 37, 'tag-soldout').setDepth(0.47);
+    // picked over in the holiday rush: whatever's left, knocked over and spilled on the shelves
+    const hash = (n: number) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1;
+    let k = 0;
+    for (const shelfY of [F - 38, F - 16]) {
+      for (let dx = 6; dx < w - 22; dx += 22 + Math.floor(hash(x + dx + shelfY) * 14)) {
+        if (hash(x * 3 + dx + shelfY) < 0.35) continue; // some stretches are just bare
+        const key = `debris-${Math.floor(hash(x + dx * 7 + k++) * 8)}`;
+        if (!this.textures.exists(key)) continue;
+        this.add.image(x + dx, shelfY + 3, key).setOrigin(0, 1).setDepth(0.47).setFlipX(hash(dx + x) < 0.5);
+      }
+    }
+    // and a bit that made it to the floor
+    const fk = `debris-${Math.floor(hash(x) * 8)}`;
+    if (this.textures.exists(fk)) this.add.image(x + w - 10, F + 3, fk).setOrigin(0, 1).setDepth(0.48).setFlipX(true);
     return true;
   }
 

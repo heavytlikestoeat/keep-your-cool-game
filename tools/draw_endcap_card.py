@@ -17,3 +17,4 @@ def card(lines, board, ink, out_on, out, gap=6):
     o.alpha_composite(base, ((o.width - base.width) // 2, o.height - base.height))
     o.save(out); print(out, o.size)
 card(["HER-RERO SASHAY'S", 'SHANTAY, YOU PAY'], (214, 60, 140, 255), (255, 240, 200, 255), 'art/endcap-sashay.png', 'assets/backdrops/endcap-sashay-promo.png')
+card(['MOUNTAIN DOO 24-PACKS', 'FOR THE KIDS. GOOD LUCK.'], (60, 150, 60, 255), (250, 250, 200, 255), 'art/endcap-doo.png', 'assets/backdrops/endcap-doo-promo.png')
