@@ -2282,7 +2282,7 @@ export abstract class BaseLevel extends Phaser.Scene {
             const sil = this.add.sprite(startX - 6 + i * 14 + r * 7, F - 6 - r * 5, 'shoppers', shopperFrame(who))
               .setOrigin(0.5, 1).setScale(0.92 - r * 0.08).setFlipX(true).setDepth(4.6 - r * 0.1)
               .setTintFill(r ? 0x2a2d40 : 0x1f2233).setAlpha(r ? 0.75 : 0.9)
-              .play({ key: `shopper-${who}-walk`, startFrame: (i * 3) % 8, frameRate: 11 });
+              .play({ key: `shopper-${who}-walk`, startFrame: (i * 3) % this.anims.get(`shopper-${who}-walk`).getTotalFrames(), frameRate: 11 });
             silhouettes.push(sil);
           }
         }
