@@ -489,6 +489,26 @@ export abstract class BaseLevel extends Phaser.Scene {
   protected movers!: Phaser.Physics.Arcade.Group;
   protected tickers: ((time: number, delta: number) => void)[] = [];
 
+  /**
+   * Hand the camera back to Heavy T without a jump: it glides over to him (catching up as he moves)
+   * and only then starts following again. (Phaser's startFollow snaps straight onto its target.)
+   */
+  protected easeFollow(): void {
+    const cam = this.cameras.main;
+    cam.stopFollow();
+    let frames = 0;
+    const glide = () => {
+      const dx = this.player.x - cam.midPoint.x;
+      if (Math.abs(dx) < 1.5 || ++frames > 120) { // (or it can't get there, at the edge of the world)
+        this.tickers = this.tickers.filter((t) => t !== glide);
+        cam.startFollow(this.player, true, 0.12, 0.12, 0, 0);
+        return;
+      }
+      cam.scrollX += Math.sign(dx) * Math.max(0.6, Math.abs(dx) * 0.08);
+    };
+    this.tickers.push(glide);
+  }
+
   /** Is Heavy T within `range` px (horizontally) of x? */
   protected near(x: number, range: number): boolean {
     return !!this.player && Math.abs(this.player.x - x) <= range;
@@ -1049,7 +1069,7 @@ export abstract class BaseLevel extends Phaser.Scene {
           locked = false;
           this.leaveSetPiece();
           walls.forEach((r) => (r.body as Phaser.Physics.Arcade.StaticBody).enable = false);
-          this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
+          this.easeFollow();
           this.events.emit('round-end');
         });
       }
@@ -2996,15 +3016,13 @@ export abstract class BaseLevel extends Phaser.Scene {
         const aframe = zone.getData('aframe') as Phaser.GameObjects.Image | undefined;
         if (aframe && !aframe.getData('down')) {
           aframe.setData('down', true);
-          if (this.textures.exists('aframe-down')) {
-            // knocked flat: it tips over, lands, rattles
+          if (this.textures.exists('aframe-up')) {
+            // knocked over sideways, tipping on its bottom corner, so its face stays to you; lands, rattles
             const dir = this.player.facing;
+            aframe.setOrigin(dir > 0 ? 1 : 0, 1).setX(aframe.x + (dir * aframe.width) / 2);
             this.tweens.add({
-              targets: aframe, angle: dir * 70, duration: 140, ease: 'Quad.in',
-              onComplete: () => {
-                aframe.setTexture('aframe-down').setAngle(0).setFlipX(dir < 0).setX(aframe.x + dir * 6);
-                this.tweens.add({ targets: aframe, y: aframe.y - 3, duration: 90, yoyo: true, repeat: 1, ease: 'Quad.out' });
-              },
+              targets: aframe, angle: dir * 90, duration: 220, ease: 'Quad.in',
+              onComplete: () => this.tweens.add({ targets: aframe, y: aframe.y - 2, duration: 80, yoyo: true, repeat: 1, ease: 'Quad.out' }),
             });
           } else this.tweens.add({ targets: aframe, angle: this.player.facing * 90, duration: 260, ease: 'Bounce.easeOut' });
         }
