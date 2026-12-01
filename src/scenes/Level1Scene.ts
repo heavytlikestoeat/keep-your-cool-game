@@ -269,7 +269,7 @@ export class Level1Scene extends BaseLevel {
     this.castIntro(C + 460, 'The Wide Family', 'Here for one thing. Leaving with a kayak.');
     // two families by the TVs
     this.addGroup((onCreate) => new NpcGroup(this, C + 600, F, C + 520, C + 800, onCreate));
-    this.addGroup((onCreate) => new NpcGroup(this, C + 940, F, C + 860, C + 1100, onCreate));
+    this.addGroup((onCreate) => new NpcGroup(this, C + 940, F, C + 860, C + 1100, onCreate, 2));
     this.platform(C + 600, 140, 60);
     this.platform(C + 900, 140, 60);
     this.addPickup('coupon', C + 630, 128);
@@ -308,7 +308,7 @@ export class Level1Scene extends BaseLevel {
     this.shelves(C + 2640, C + 3100, 0x8fbf9a);
     this.sign(C + 2860, F - 112, 'AISLE 14: PAPER TOWELS (A YEAR OF THEM)', 8, CSS.ink);
     this.badSampleServer(C + 2760, undefined, 'sampler2');
-    this.addGroup((onCreate) => new NpcGroup(this, C + 2900, F, C + 2840, C + 3090, onCreate));
+    this.addGroup((onCreate) => new NpcGroup(this, C + 2900, F, C + 2840, C + 3090, onCreate, 2));
     this.addPickup('coffee', C + 3020, F - 56);
     this.endCap(C + 3140, 'ROTISSERIE CHICKEN\nTHIS WAY →', 'stack', 'it is always this way');
     this.shelves(C + 3200, C + 3660, 0xbf8fb5);

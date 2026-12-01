@@ -41,6 +41,8 @@ import butcherMeta from '../../assets/sprites/butcher.json';
 import sampler1Sheet from '../../assets/sprites/sampler1.png';
 import sampler2Sheet from '../../assets/sprites/sampler2.png';
 import samplersMeta from '../../assets/sprites/samplers.json';
+import wfCart from '../../assets/sprites/wf-cart.png';
+import wfCart2 from '../../assets/sprites/wf-cart2.png';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
 const directoryUrl = propArt['../../assets/sprites/directory.png'];
 const meltUrl = extraArt['../../assets/sprites/heavy-t-melt.png'];
@@ -96,6 +98,8 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('sampler2-sp', sampler2Sheet, { frameWidth: samplersMeta.frameWidth, frameHeight: samplersMeta.frameHeight });
     this.load.spritesheet('lady', ladySheet, { frameWidth: ladyMeta.frameWidth, frameHeight: ladyMeta.frameHeight });
     if (directoryUrl) this.load.image('directory', directoryUrl);
+    this.load.image('wf-cart', wfCart);
+    this.load.image('wf-cart2', wfCart2);
   }
 
   create(): void {

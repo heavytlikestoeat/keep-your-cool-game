@@ -8,10 +8,22 @@ src = sys.argv[1]
 def frame(key):
     g = glob.glob(f'{src}/*-{key}-*.png'); assert len(g) == 1, (key, g)
     return Image.open(g[0]).convert('RGBA')
+sys.path.insert(0, 'tools')
+from recolor import recolor, skin_palette
 people = json.load(open('art/shoppers/frames.json'))
-sheet = Image.new('RGBA', (64 * 8, 64 * len(people)))
-for r, (who, keys) in enumerate(people.items()):
-    frames = [frame(k) for k in keys]
+# recolored rows (the Wide Family's second family): same frames, new skin tone and clothing hues
+variants = {k: v for k, v in json.load(open('art/shoppers/variants.json')).items() if not k.startswith('_')}
+def row_frames(who):
+    if who in variants:
+        v = variants[who]; base = [frame(k) for k in people[v['from']]]
+        band = tuple(v['skinBand']); skin = skin_palette(base[0], band=band)
+        # skin hues stay out of the outfit shift, so a face never turns green
+        return [recolor(f, skin, tuple(v['skin']), v['hue'], keep_hues=[(band[0] - 0.03, band[1] + 0.02), (0.93, 1.0)], band=band) for f in base]
+    return [frame(k) for k in people[who]]
+names = list(people) + list(variants)
+sheet = Image.new('RGBA', (64 * 8, 64 * len(names)))
+for r, who in enumerate(names):
+    frames = row_frames(who)
     l, _, rr, _ = frames[0].getbbox()
     dx = 32 - (l + rr) // 2
     for c, f in enumerate(frames):
@@ -67,7 +79,7 @@ for r in range(len(carts)):
     for c in range(cartLen):
         capped.alpha_composite(cap(cs.crop((c * 96, r * 64, c * 96 + 96, r * 64 + 64))), (c * 96, r * (64 + PAD)))
 capped.save('assets/sprites/cartfam.png')
-json.dump({'rows': list(people.keys()), 'columns': 8, 'lengths': [len(k) for k in people.values()], 'carts': len(carts), 'cartFrames': cartLen, 'cartHeight': 64 + PAD, 'cartPad': PAD}, open('assets/sprites/shoppers.json', 'w'))
-print('ok', list(people.keys()))
+json.dump({'rows': names, 'columns': 8, 'lengths': [len(row_frames(w)) for w in names], 'carts': len(carts), 'cartFrames': cartLen, 'cartHeight': 64 + PAD, 'cartPad': PAD}, open('assets/sprites/shoppers.json', 'w'))
+print('ok', names)
 import subprocess
 subprocess.run([sys.executable, 'tools/mute.py', 'assets/sprites/shoppers.png', 'assets/sprites/shoppers-muted.png'], check=True)

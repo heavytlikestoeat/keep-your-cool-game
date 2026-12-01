@@ -8,7 +8,13 @@ export const PICKERS = ['picker', 'picker2'];
 export const KIDS = ['kid1', 'kid2'];
 /** one-off characters that live on the same sheet (the parking-lot tech bro) */
 export const SPECIALS = ['bro'];
-const SHOPPER_ROWS = [...EVERYDAY, ...PICKERS, ...KIDS, ...SPECIALS];
+/** the Wide Family (Costmore): dad, mom (pushes the kayak cart), big kid, middle kid, toddler; family 2 is recolored */
+export const WIDE = ['wfdad', 'wfmom', 'wfbig', 'wfmid', 'wftot'];
+const WIDE_ROWS = [...WIDE, ...WIDE.map((w) => `${w}2`)];
+const SHOPPER_ROWS = [...EVERYDAY, ...PICKERS, ...KIDS, ...SPECIALS, ...WIDE_ROWS];
+/** the Wide Family kids are drawn near grown-up size; these make a big kid, a middle kid and a toddler */
+const WIDE_SCALE: Record<string, number> = { wfbig: 0.86, wfmid: 0.74, wftot: 0.6 };
+const isWideKid = (kit?: string) => !!kit && kit.replace(/2$/, '') in WIDE_SCALE;
 /** the kids are drawn on the same canvas as the grown-ups; this brings them down to kid height */
 const KID_SCALE = 0.68;
 /** The sheet frame of a shopper standing still (their first walk frame). */
@@ -60,9 +66,10 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     if (scene.textures.exists('shoppers')) {
       const pool = opts.texture === 'appshopper' ? PICKERS : opts.texture === 'npc-kid' ? KIDS : opts.texture === 'npc' || opts.texture === 'family' ? EVERYDAY : undefined;
       if (pool) {
-        this.kit = opts.kit && (pool.includes(opts.kit) || SPECIALS.includes(opts.kit)) ? opts.kit : Phaser.Utils.Array.GetRandom(pool);
+        this.kit = opts.kit && (pool.includes(opts.kit) || SPECIALS.includes(opts.kit) || WIDE_ROWS.includes(opts.kit)) ? opts.kit : Phaser.Utils.Array.GetRandom(pool);
         this.setTexture('shoppers', shopperFrame(this.kit));
         if (pool === KIDS) this.baseScale = KID_SCALE;
+        if (isWideKid(this.kit)) this.baseScale = WIDE_SCALE[this.kit.replace(/2$/, '')];
         this.setScale(this.baseScale);
       }
     }
@@ -105,7 +112,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     const moved = Math.abs(this.x - this.lastX) > 0.05;
     this.lastX = this.x;
     if (moved) {
-      if (!this.anims.isPlaying) this.play({ key: `shopper-${this.kit}-walk${this.muted ? '-m' : ''}`, frameRate: PICKERS.includes(this.kit!) ? 13 : 9 });
+      if (!this.anims.isPlaying) this.play({ key: `shopper-${this.kit}-walk${this.muted ? '-m' : ''}`, frameRate: PICKERS.includes(this.kit!) || isWideKid(this.kit) ? 13 : 9 });
     } else if (this.anims.isPlaying) {
       this.anims.stop();
       this.setFrame(shopperFrame(this.kit!));
@@ -574,27 +581,37 @@ export class NpcGroup {
     minX: number,
     maxX: number,
     onCreate: (npc: Npc) => void,
+    /** which family: 1, or 2 (the same people recolored) */
+    family: 1 | 2 = 1,
   ) {
     this.speed = 28;
     this.minX = minX;
     this.maxX = maxX;
+    const tag = family === 2 ? '2' : '';
+    // dad, the big kid, mom with the cart (the anchor, in the middle), the middle kid, the toddler
     const layout = [
-      { tex: 'family', dx: 0 },
-      { tex: 'npc-kid', dx: 22 },
-      { tex: 'family', dx: 42 },
-      { tex: 'npc-kid', dx: 64 },
-      { tex: 'family', dx: 84 },
+      { tex: 'family', kit: `wfdad${tag}`, dx: 0 },
+      { tex: 'npc-kid', kit: `wfbig${tag}`, dx: 22 },
+      { tex: 'family', kit: `wfmom${tag}`, dx: 42 },
+      { tex: 'npc-kid', kit: `wfmid${tag}`, dx: 64 },
+      { tex: 'npc-kid', kit: `wftot${tag}`, dx: 84 },
     ];
     for (const m of layout) {
-      const npc = new Npc(scene, x + m.dx, floorY, { texture: m.tex, minX, maxX, speed: this.speed });
+      const npc = new Npc(scene, x + m.dx, floorY, { texture: m.tex, kit: m.kit, minX, maxX, speed: this.speed });
       npc.group = this;
       this.members.push(npc);
       onCreate(npc);
     }
-    // the anchor in the middle pushes the cart
-    this.cart = scene.add.image(x, floorY, 'cart').setOrigin(0.5, 1).setDepth(5);
+    // mom pushes the cart (a kayak on top: "here for one thing")
+    const cartKey = family === 2 ? 'wf-cart2' : 'wf-cart';
+    this.bigCart = scene.textures.exists(cartKey);
+    this.cart = scene.add.image(x, floorY, this.bigCart ? cartKey : 'cart').setOrigin(0.5, 1).setDepth(5);
+    // the kids each run their own loop around the grown-ups
+    this.kidPhase = this.members.map(() => Math.random() * Math.PI * 2);
   }
 
+  private bigCart = false;
+  private kidPhase: number[] = [];
   private cart: Phaser.GameObjects.Image;
 
   get blocking(): boolean {
@@ -617,16 +634,26 @@ export class NpcGroup {
     const center = this.members.reduce((a, m) => a + m.x, 0) / this.members.length;
     const n = this.members.length;
     this.members.forEach((m, i) => {
-      const target = center + (i - (n - 1) / 2) * spacing;
-      const correct = Phaser.Math.Clamp((target - m.x) * 4, -60, 60);
-      (m.body as Phaser.Physics.Arcade.Body).setVelocityX(moving ? this.speed * this.dir + correct : 0);
-      m.setFlipX(this.dir < 0);
+      let target = center + (i - (n - 1) / 2) * spacing;
+      // the kids run circles around everyone: back and forth past their parents
+      const kid = i === 1 || i === 3 || i === 4;
+      if (kid) target += Math.sin(t * (1.6 + i * 0.35) + this.kidPhase[i]) * 38;
+      const correct = Phaser.Math.Clamp((target - m.x) * 4, kid ? -110 : -60, kid ? 110 : 60);
+      const vx = moving ? this.speed * this.dir + correct : 0;
+      (m.body as Phaser.Physics.Arcade.Body).setVelocityX(vx);
+      // grown-ups face the way the family walks; the kids face wherever they're running
+      m.setFlipX(kid && Math.abs(vx) > 8 ? vx < 0 : this.dir < 0);
+      if (kid) m.setDepth(5.2 + i * 0.01);
     });
     const anchor = this.members[2];
-    this.cart.setPosition(anchor.x + this.dir * 24, anchor.y).setFlipX(this.dir < 0);
-    this.cart.setAlpha(anchor.alpha).setScale(anchor.scale).setDepth(anchor.depth);
-    // the cart is part of the anchor: wider body on the side the cart is on
-    (anchor.body as Phaser.Physics.Arcade.Body).setSize(52, 40).setOffset(this.dir > 0 ? 2 : -30, 4);
+    // the cart's handle is at mom's hands, the cart out in front of her
+    const reach = this.bigCart ? 56 : 24;
+    this.cart.setPosition(anchor.x + this.dir * reach, anchor.y).setFlipX(this.dir < 0);
+    this.cart.setAlpha(anchor.alpha).setScale(anchor.scale).setDepth(anchor.depth - 0.01);
+    // the cart is part of mom: her body runs the length of it
+    const body = anchor.body as Phaser.Physics.Arcade.Body;
+    if (this.bigCart) body.setSize(96, 40).setOffset(this.dir > 0 ? 22 : -54, 24);
+    else body.setSize(52, 40).setOffset(this.dir > 0 ? 2 : -30, 4);
   }
 
   hearYell(): void {

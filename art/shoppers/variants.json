@@ -1,0 +1,78 @@
+{
+ "_note": "Rows built by recoloring another row (skin tone + clothing hue). The Wide Family's second family.",
+ "wfdad2": {
+  "from": "wfdad",
+  "skin": [
+   150,
+   98,
+   66
+  ],
+  "hue": 0.42,
+  "skinBand": [
+   0.0,
+   0.11,
+   0.18,
+   0.62
+  ]
+ },
+ "wfmom2": {
+  "from": "wfmom",
+  "skin": [
+   150,
+   98,
+   66
+  ],
+  "hue": 0.55,
+  "skinBand": [
+   0.0,
+   0.11,
+   0.18,
+   0.62
+  ]
+ },
+ "wfbig2": {
+  "from": "wfbig",
+  "skin": [
+   150,
+   98,
+   66
+  ],
+  "hue": 0.6,
+  "skinBand": [
+   0.0,
+   0.11,
+   0.18,
+   0.62
+  ]
+ },
+ "wfmid2": {
+  "from": "wfmid",
+  "skin": [
+   150,
+   98,
+   66
+  ],
+  "hue": 0.33,
+  "skinBand": [
+   0.0,
+   0.11,
+   0.18,
+   0.62
+  ]
+ },
+ "wftot2": {
+  "from": "wftot",
+  "skin": [
+   150,
+   98,
+   66
+  ],
+  "hue": 0.25,
+  "skinBand": [
+   0.0,
+   0.11,
+   0.18,
+   0.62
+  ]
+ }
+}

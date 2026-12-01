@@ -10,8 +10,17 @@ def frame(key):
     return Image.open(g[0]).convert('RGBA')
 order = json.load(open('assets/sprites/shoppers.json'))['rows']
 down = Image.new('RGBA', (64 * len(order), 64))
+sys.path.insert(0, 'tools')
+from recolor import recolor, skin_palette
+variants = {k: v for k, v in json.load(open('art/shoppers/variants.json')).items() if not k.startswith('_')}
+def down_frame(who):
+    if who in variants:
+        v = variants[who]; f = frame(m['down'][v['from']])
+        band = tuple(v['skinBand'])
+        return recolor(f, skin_palette(f, band=band), tuple(v['skin']), v['hue'], keep_hues=[(band[0] - 0.03, band[1] + 0.02), (0.93, 1.0)], band=band)
+    return frame(m['down'][who])
 for i, who in enumerate(order):
-    f = frame(m['down'][who])
+    f = down_frame(who)
     # sit the body on the floor line: bottom of the art on the bottom row
     b = f.getbbox(); cell = Image.new('RGBA', (64, 64)); cell.paste(f, (32 - (b[0] + b[2]) // 2, 63 - b[3] + 1), f)
     down.alpha_composite(cell, (i * 64, 0))
@@ -30,6 +39,9 @@ def navy(im):
 sc = frame(m['scarf']); pull = Image.new('RGBA', (128, 64)); pull.alpha_composite(sc, (0, 0)); pull.alpha_composite(frame(m['scarfCm']), (64, 0))  # Costmore: the navy supervisor
 pull.save('assets/sprites/scarf-pull.png')
 frame(m['truck']).save('assets/sprites/cybertruck.png')
+# the Wide Family's cart (kayak on top); the second family's in other colors
+cart = frame(m['wfCart']); cart.save('assets/sprites/wf-cart.png')
+recolor(cart, [], None, 0.4).save('assets/sprites/wf-cart2.png')
 # the butcher crowd, backs to us, waving (4-frame loops), one row per shopper
 back = m['back']
 cb = Image.new('RGBA', (64 * 4, 64 * len(back)))
