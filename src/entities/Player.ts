@@ -158,12 +158,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   /**
    * Wet floor: no knockback. He skids on in the direction he was going while doing a ballroom
    * spin into a dip, keeps going all the way down flat on his back, sees stars, then pops back up.
+   * On fabric (a Costmore sweatshirt heap) it's a different fall: his feet shoot out, he slides along on
+   * the fabric like a rug, and goes over flat on his back.
    * Returns false if he can't slip right now.
    */
-  slip(): boolean {
+  slip(kind: 'wet' | 'cloth' = 'wet'): boolean {
     if (this.invulnerable || this.frozen) return false;
-    const big = this.scene.anims.exists('heavyt-slip');
-    const ms = big ? this.scene.anims.get('heavyt-slip').duration + PLAYER.slipHoldMs : 700;
+    const key = kind === 'cloth' && this.scene.anims.exists('heavyt-clothslip') ? 'heavyt-clothslip' : 'heavyt-slip';
+    const big = this.scene.anims.exists(key);
+    const ms = big ? this.scene.anims.get(key).duration + PLAYER.slipHoldMs : 700;
     this.invulnUntil = this.scene.time.now + ms + 300;
     this.slipping = true;
     this.frozen = true;
@@ -174,9 +177,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     body.setAccelerationX(0).setDragX(160).setVelocityX(this.facing * Math.max(130, Math.abs(body.velocity.x))); // skids on past the puddle
     if (big) {
       // 64-wide frames, the standing sprite padded 8 px each side: feet stay centered
-      this.setTexture('heavyt-slip', 0);
+      this.setTexture(key, 0);
       this.setOrigin(0.5, 1);
-      this.play('heavyt-slip', true);
+      this.play(key, true);
       this.once('animationcomplete', () => this.seeStars(PLAYER.slipHoldMs));
     } else {
       this.play('heavyt-hurt', true);

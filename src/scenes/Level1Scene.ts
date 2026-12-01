@@ -279,14 +279,14 @@ export class Level1Scene extends BaseLevel {
     this.shelves(C + 1160, C + 1600, 0x7b8fbf);
     this.sign(C + 1380, F - 112, 'AISLE 12: SNACKS (x 48)', 8, CSS.ink);
     this.addNpc(new AppShopper(this, C + 1300, F, C + 1220, C + 1420));
-    this.produceStocker(C + 1520, ['can']);
+    this.binTosser(C + 1520);
     this.platform(C + 1260, 140, 70);
     this.addPickup('ingredient', C + 1295, 128);
     this.endCap(C + 1640, 'KIRKVILLE SIGNATURE\nEVERYTHING · 9 LB', 'stack', 'one of each, please');
     this.shelves(C + 1700, C + 2140, 0xbf9a6b);
     this.sign(C + 1920, F - 112, 'AISLE 13: KAYAKS, TIRES, 9 LB HAZELNUT SPREAD', 8, CSS.ink);
     // the retired couple and their tower of a cart: they swerve into your lane when she points
-    this.retiredCouple(C + 1760, C + 2000);
+    this.retiredCouple(C + 1880);
     this.shopper(C + 2060, C + 2020, C + 2120, 16, 'family');
     this.platform(C + 1780, 140, 60);
     this.addPickup('coupon', C + 1810, 128);

@@ -12,6 +12,8 @@ export const SPECIALS = ['bro'];
 /** the Wide Family (Costmore): dad, mom (pushes the kayak cart), big kid, middle kid, toddler; family 2 is recolored */
 export const WIDE = ['wfdad', 'wfmom', 'wfbig', 'wfmid', 'wftot'];
 
+/** the Costmore crowd: yoga moms and chicken-breast bros (Stole Paycheck keeps its hipster crowd) */
+export const COSTMORE = ['yoga1', 'yoga2', 'gymbro1', 'gymbro2'];
 /** the freezer-aisle pair: apres-ski woman, puffer-jacket guy */
 export const FREEZER = ['frzw', 'frzm'];
 /** the sheet's rows, in order (the build writes them; see tools/build_shopper_sheets.py) */
@@ -45,6 +47,8 @@ export interface NpcOptions {
  * "Stepping aside" in a side view means fading into the background lane for a few seconds.
  */
 export class Npc extends Phaser.Physics.Arcade.Sprite {
+  /** where Costmore starts (the level sets it): shoppers past here are the Costmore crowd */
+  static costmoreFrom = Infinity;
   state: NpcState = 'walk';
   readonly ignoresYell: boolean;
   readonly minX: number;
@@ -68,7 +72,9 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     this.lastX = x;
     // the greybox adults become drawn shoppers; the Shamazon blob becomes one of the order-pickers
     if (scene.textures.exists('shoppers')) {
-      const pool = opts.texture === 'appshopper' ? PICKERS : opts.texture === 'npc-kid' ? KIDS : opts.texture === 'npc' || opts.texture === 'family' ? EVERYDAY : undefined;
+      // grown-ups are the everyday crowd, or in Costmore (and its lot) the Costmore crowd
+      const adults = x >= Npc.costmoreFrom && COSTMORE.every((k) => SHOPPER_ROWS.includes(k)) ? COSTMORE : EVERYDAY;
+      const pool = opts.texture === 'appshopper' ? PICKERS : opts.texture === 'npc-kid' ? KIDS : opts.texture === 'npc' || opts.texture === 'family' ? adults : undefined;
       if (pool) {
         this.kit = opts.kit && SHOPPER_ROWS.includes(opts.kit) ? opts.kit : Phaser.Utils.Array.GetRandom(pool);
         this.setTexture('shoppers', shopperFrame(this.kit));

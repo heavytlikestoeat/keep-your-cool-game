@@ -1,11 +1,73 @@
 {
- "_note": "Costmore hazards. couple: the retired couple and their tower cart (96x128): back = seen from behind in the background lane, point = she points, hidden = the cart facing you with nobody visible, peek = their heads pop out and she points. holder: the parking-spot saver (64x64): sit, stand (shuffle loop), plus his empty chair.",
+ "_note": "Costmore hazards. couple: the retired couple and their tower cart (96x128): back = seen from behind in the background lane, point = she points, hidden = the cart facing you with nobody visible, peek = their heads pop out and she points. holder: the parking-spot saver (64x64): sit, stand (shuffle loop), plus his empty chair. bintosser: the navy lifer digging in a Kirkville sweatshirt bin (base 0, toss 1-6); bin; sweatshirt = a heap of one (the thrown one and the floor heap). clothslip: Heavy T sliding on a sweatshirt and going over on his back (64x64, 12 frames).",
  "couple": {
-  "back": ["8fjmoh", "ybex24", "uyxgmb", "utt8sl", "lx01zg", "03qxn6"],
-  "point": ["nhu7gp", "1r7wv6", "15ikf4", "01t6y0"],
-  "hidden": ["i4cc6q"],
-  "peek": ["5jf6qy", "o3vk3n", "qq5sil", "8ya4n7", "rtyfbm", "bjhiey"]
+  "back": [
+   "8fjmoh",
+   "ybex24",
+   "uyxgmb",
+   "utt8sl",
+   "lx01zg",
+   "03qxn6"
+  ],
+  "point": [
+   "nhu7gp",
+   "1r7wv6",
+   "15ikf4",
+   "01t6y0"
+  ],
+  "hidden": [
+   "i4cc6q"
+  ],
+  "peek": [
+   "5jf6qy",
+   "o3vk3n",
+   "qq5sil",
+   "8ya4n7",
+   "rtyfbm",
+   "bjhiey"
+  ]
  },
- "holder": {"sit": ["0nhy4m"], "stand": ["b6ufd5", "rpb88l", "18ymy1", "dw6yf0", "mn7p0a", "585mt0"]},
- "holderChair": "o2cwdj"
+ "holder": {
+  "sit": [
+   "0nhy4m"
+  ],
+  "stand": [
+   "b6ufd5",
+   "rpb88l",
+   "18ymy1",
+   "dw6yf0",
+   "mn7p0a",
+   "585mt0"
+  ]
+ },
+ "holderChair": "o2cwdj",
+ "bintosser": {
+  "base": [
+   "fd6hss"
+  ],
+  "toss": [
+   "zmqmkf",
+   "fidp8j",
+   "os97ka",
+   "l6ggli",
+   "dng5wx",
+   "37mk3s"
+  ]
+ },
+ "bin": "q8as9n",
+ "sweatshirt": "aoug06",
+ "clothslip": [
+  "87uejc",
+  "oza2fx",
+  "xg54fs",
+  "fuy65p",
+  "0aa96r",
+  "n0jxf7",
+  "dxf5ii",
+  "8oned7",
+  "ht6irf",
+  "gwal1a",
+  "c5tuiu",
+  "8o6lg4"
+ ]
 }

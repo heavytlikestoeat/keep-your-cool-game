@@ -50,6 +50,10 @@ import coupleMuted from '../../assets/sprites/couple-muted.png';
 import holderSheet from '../../assets/sprites/holder.png';
 import holderChair from '../../assets/sprites/holder-chair.png';
 import hazardsMeta from '../../assets/sprites/hazards.json';
+import binTosserSheet from '../../assets/sprites/bintosser.png';
+import binImg from '../../assets/sprites/bin.png';
+import sweatshirtImg from '../../assets/sprites/sweatshirt.png';
+import clothSlipSheet from '../../assets/sprites/heavy-t-clothslip.png';
 import wfCart2 from '../../assets/sprites/wf-cart2.png';
 const propArt = import.meta.glob('../../assets/sprites/directory.png', { eager: true, import: 'default' }) as Record<string, string>;
 const directoryUrl = propArt['../../assets/sprites/directory.png'];
@@ -115,6 +119,11 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('couple-muted', coupleMuted, { frameWidth: 96, frameHeight: 128 });
     this.load.spritesheet('holder', holderSheet, { frameWidth: 64, frameHeight: 64 });
     this.load.image('holder-chair', holderChair);
+    // the Costmore bin tosser, his bin and the sweatshirts; Heavy T's slide-and-fall on one
+    this.load.spritesheet('bintosser', binTosserSheet, { frameWidth: 64, frameHeight: 64 });
+    this.load.image('bin', binImg);
+    this.load.image('sweatshirt', sweatshirtImg);
+    this.load.spritesheet('heavyt-clothslip', clothSlipSheet, { frameWidth: 64, frameHeight: 64 });
     this.load.image('wf-cart2', wfCart2);
   }
 
@@ -236,6 +245,9 @@ export class BootScene extends Phaser.Scene {
       this.anims.create({ key: 'couple-point-m', frames: this.anims.generateFrameNumbers('couple-muted', { start: ct.point[0], end: ct.point[1] }), frameRate: 6, yoyo: true, repeatDelay: 0, delay: 0 });
       this.anims.create({ key: 'couple-peek', frames: this.anims.generateFrameNumbers('couple', { start: ct.peek[0], end: ct.peek[1] }), frameRate: 8 });
       const ht = hazardsMeta.holder;
+      const bt = hazardsMeta.bintosser;
+      this.anims.create({ key: 'bintosser-toss', frames: this.anims.generateFrameNumbers('bintosser', { start: bt.toss[0], end: bt.toss[1] }), frameRate: 14 });
+      this.anims.create({ key: 'heavyt-clothslip', frames: this.anims.generateFrameNumbers('heavyt-clothslip'), frameRate: 12, repeat: 0 });
       this.anims.create({ key: 'holder-stand', frames: this.anims.generateFrameNumbers('holder', { start: ht.stand[0], end: ht.stand[1] }), frameRate: 10, repeat: -1 });
     }
     {

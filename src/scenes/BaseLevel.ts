@@ -152,6 +152,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     levelViewport(this);
     this.cameras.main.setRoundPixels(true);
 
+    Npc.costmoreFrom = this.costmoreFrom;
     const cp = this.resumeFrom;
     this.cool = new CoolMeter(cp ? Math.max(cp.cool, CHECKPOINT.minCool) : this.startCool);
     this.input_ = new InputState(this);
@@ -312,13 +313,15 @@ export abstract class BaseLevel extends Phaser.Scene {
     key: string,
     vx: number,
     vy: number,
-    opts: { cost?: number; reason?: CoolReason; breakOnLand?: boolean; lifeMs?: number; spin?: boolean } = {},
+    opts: { cost?: number; reason?: CoolReason; breakOnLand?: boolean; lifeMs?: number; spin?: boolean; harmless?: boolean; onLand?: (t: Phaser.Physics.Arcade.Image) => void } = {},
   ): Phaser.Physics.Arcade.Image {
     const t = this.things.create(x, y, key) as Phaser.Physics.Arcade.Image;
     t.setDepth(7)
       .setData('cost', opts.cost ?? COOL.bump)
       .setData('reason', opts.reason ?? 'bump')
-      .setData('breakOnLand', opts.breakOnLand ?? true);
+      .setData('breakOnLand', opts.breakOnLand ?? true)
+      .setData('harmless', opts.harmless ?? false)
+      .setData('onLand', opts.onLand);
     const b = t.body as Phaser.Physics.Arcade.Body;
     b.setGravityY(700).setVelocity(vx, vy).setBounce(0, 0.15);
     if (key.startsWith('fruit')) b.setCircle(t.width / 2);
@@ -329,6 +332,12 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   private thingLanded(t: Phaser.Physics.Arcade.Image): void {
     const b = t.body as Phaser.Physics.Arcade.Body;
+    const onLand = t.getData('onLand') as ((t: Phaser.Physics.Arcade.Image) => void) | undefined;
+    if (onLand) {
+      t.setData('onLand', undefined);
+      onLand(t);
+      return;
+    }
     if (t.getData('rolling')) return;
     if (!t.getData('breakOnLand')) {
       // rollers keep rolling, spinning the way they go
@@ -430,6 +439,47 @@ export abstract class BaseLevel extends Phaser.Scene {
       // the fruit leaves their hand partway through the toss
       toss();
       this.time.delayedCall(320, throwIt);
+    });
+  }
+
+  /**
+   * Costmore's version of the produce stocker: one of the navy crew digging in a giant cardboard bin of
+   * Kirkville sweatshirts, flinging them over a shoulder without looking. You can walk right past him;
+   * the sweatshirts are the problem. Each one lands in a heap on the floor, and stepping on a heap you
+   * slide on the fabric like a rug and go down flat on your back.
+   */
+  protected binTosser(x: number): void {
+    const F = this.floorY;
+    const drawn = this.textures.exists('bintosser') && this.textures.exists('sweatshirt');
+    // the bin in front, him behind it, back to you
+    const guy = drawn
+      ? this.add.sprite(x - 4, F, 'bintosser', 0).setOrigin(0.5, 1).setDepth(2.4)
+      : this.add.image(x - 4, F, 'stocker').setOrigin(0.5, 1).setDepth(2.4);
+    if (this.textures.exists('bin')) this.add.image(x + 20, F, 'bin').setOrigin(0.5, 1).setDepth(2.5);
+    else this.add.rectangle(x + 20, F - 18, 40, 36, 0xb98a55).setDepth(2.5).setStrokeStyle(1, PALETTE.ink);
+    this.sign(x + 20, F - 70, 'KIRKVILLE SIGNATURE · CREWNECK · 2 FOR $19.99', 7, CSS.ink, '#F2F0EAdd');
+    const heaps: Phaser.GameObjects.GameObject[] = [];
+    const land = (t: Phaser.Physics.Arcade.Image) => {
+      // a heap on the floor where it landed: a slip zone, until someone (a crew member, offscreen) tidies it
+      const hx = t.x;
+      t.destroy();
+      if (!this.textures.exists('sweatshirt')) return;
+      const heap = this.add.image(hx, F, 'sweatshirt').setOrigin(0.5, 1).setScale(0.7).setDepth(5.5);
+      const zone = this.addHazard(hx, F, 22, 4, 0x000000).setAlpha(0).setData('slip', 'cloth');
+      heaps.push(heap, zone);
+      // only a few heaps at a time: the oldest one goes
+      while (heaps.length > 6) heaps.shift()?.destroy();
+      this.time.delayedCall(9000, () => {
+        if (!heap.active) return;
+        this.tweens.add({ targets: heap, alpha: 0, duration: 400, onComplete: () => { heap.destroy(); zone.destroy(); } });
+      });
+    };
+    this.every(1600, 2400, () => this.near(x, 300) && this.player.x < x, () => {
+      const fling = () => this.spawnThing(x - 18, F - 46, drawn ? 'sweatshirt' : 'can', Phaser.Math.Between(-150, -70), -170, { harmless: true, spin: true, onLand: land, lifeMs: 4000 }).setScale(0.55);
+      if (guy instanceof Phaser.GameObjects.Sprite) {
+        guy.play('bintosser-toss');
+        this.time.delayedCall(240, fling);
+      } else fling();
     });
   }
 
@@ -2082,19 +2132,20 @@ export abstract class BaseLevel extends Phaser.Scene {
   }
 
   /**
-   * The retired couple: they push a tower of a cart (too tall to jump) along the gray background lane.
-   * She points ("Ooh, Harold!") and they swerve into your lane, the cart facing you, a wall; their heads
-   * pop out from behind the stack, she points again, and they swerve back out. They can't hear you:
-   * excuse me and yell do nothing. Pass while they're in the back, or wait it out.
+   * The retired couple, a Thwomp: they stay in one spot with a tower of a cart (too tall to jump), facing
+   * away in the gray background lane. She points ("Ooh, Harold!") and they spin around into your lane,
+   * the cart facing you, a wall; their heads pop out from behind the stack, she points again, and they
+   * spin back out. They can't hear you: excuse me and yell do nothing. Pass while they're turned away,
+   * or wait it out.
    */
-  protected retiredCouple(x1: number, x2: number): void {
+  protected retiredCouple(x: number): void {
     const F = this.floorY;
     if (!this.textures.exists('couple')) return;
     // their bodies match everyone else's height (the cart is as tall as it is)
     const S = 61 / hazardsMeta.coupleBodyHeight;
-    const BACK = 0.74; // smaller and higher up in the background lane
-    const backY = F - 20;
-    const spr = this.add.sprite((x1 + x2) / 2, backY, 'couple-muted', 0).setOrigin(0.5, 1).setScale(S * BACK).setDepth(0.7);
+    const BACK = 0.8; // a little smaller in the background lane, on the same floor
+    const backY = F - 2;
+    const spr = this.add.sprite(x, backY, 'couple-muted', 0).setOrigin(0.5, 1).setScale(S * BACK).setDepth(0.7);
     spr.play('couple-back-m');
     // the wall in your lane while they're in front: too tall to clear, bumping it costs Cool
     const zone = this.add.rectangle(spr.x, F - 108, 62 * S, 216, 0x000000, 0);
@@ -2103,55 +2154,53 @@ export abstract class BaseLevel extends Phaser.Scene {
     const zb = zone.body as Phaser.Physics.Arcade.StaticBody;
     zb.enable = false;
     let state: 'back' | 'turning' | 'front' = 'back';
-    let dir = 1;
     const say = (text: string, color: string = CSS.ink) => this.floatText(spr.x, spr.y - spr.displayHeight + 14, text, color);
 
-    const swerveIn = () => {
+    // a spin in place: they narrow to edge-on halfway, swap which way they face, and widen back out
+    const spin = (toFront: boolean, onDone: () => void) => {
       state = 'turning';
-      this.tweens.add({
-        targets: spr, y: F, scale: S, duration: 480, ease: 'Sine.inOut',
+      const from = { y: spr.y, s: spr.scaleY };
+      const to = toFront ? { y: F, s: S } : { y: backY, s: S * BACK };
+      let swapped = false;
+      this.tweens.addCounter({
+        from: 0, to: 1, duration: 520, ease: 'Sine.inOut',
         onUpdate: (tw) => {
-          // halfway round: now we see the front of the cart, in full color
-          if (tw.progress > 0.5 && spr.texture.key !== 'couple') {
-            spr.setTexture('couple', hazardsMeta.couple.hidden[0]).anims.stop();
-            spr.setDepth(6);
+          const t = tw.getValue() ?? 0;
+          const sc = Phaser.Math.Linear(from.s, to.s, t);
+          spr.setY(Phaser.Math.Linear(from.y, to.y, t)).setScale(sc * Math.max(0.08, Math.abs(Math.cos(t * Math.PI))), sc);
+          if (t >= 0.5 && !swapped) {
+            swapped = true;
+            if (toFront) spr.setTexture('couple', hazardsMeta.couple.hidden[0]).setDepth(6).anims.stop();
+            else spr.setTexture('couple-muted', 0).setDepth(0.7).play('couple-back-m');
           }
         },
-        onComplete: () => {
-          state = 'front';
-          zone.setPosition(spr.x, F - 108);
-          zb.updateFromGameObject();
-          zb.enable = true;
-          this.cameras.main.shake(90, 0.002);
-          // a beat, then their heads pop out from behind the stack and she points again
-          this.time.delayedCall(Phaser.Math.Between(900, 1500), () => {
-            if (!spr.active) return;
-            spr.play('couple-peek');
-            spr.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
-              say(Phaser.Utils.Array.GetRandom(['No, THERE.', 'Harold. HAROLD.', 'The other way!', 'Ooh, samples!']), CSS.coral);
-              this.time.delayedCall(700, swerveOut);
-            });
-          });
-        },
+        onComplete: () => onDone(),
       });
     };
 
+    const swerveIn = () => spin(true, () => {
+      state = 'front';
+      zone.setPosition(spr.x, F - 108);
+      zb.updateFromGameObject();
+      zb.enable = true;
+      this.cameras.main.shake(90, 0.002);
+      // a beat, then their heads pop out from behind the stack and she points again
+      this.time.delayedCall(Phaser.Math.Between(900, 1500), () => {
+        if (!spr.active) return;
+        spr.play('couple-peek');
+        spr.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+          say(Phaser.Utils.Array.GetRandom(['No, THERE.', 'Harold. HAROLD.', 'The other way!', 'Ooh, samples!']), CSS.coral);
+          this.time.delayedCall(700, swerveOut);
+        });
+      });
+    });
+
     const swerveOut = () => {
       if (!spr.active) return;
-      state = 'turning';
       zb.enable = false;
-      this.tweens.add({
-        targets: spr, y: backY, scale: S * BACK, duration: 480, ease: 'Sine.inOut',
-        onUpdate: (tw) => {
-          if (tw.progress > 0.5 && spr.texture.key !== 'couple-muted') {
-            spr.setTexture('couple-muted', 0).setDepth(0.7);
-            spr.play('couple-back-m');
-          }
-        },
-        onComplete: () => {
-          state = 'back';
-          planPoint();
-        },
+      spin(false, () => {
+        state = 'back';
+        planPoint();
       });
     };
 
@@ -2164,14 +2213,6 @@ export abstract class BaseLevel extends Phaser.Scene {
       });
     };
     planPoint();
-
-    // drifting slowly along the aisle while they're in the back
-    this.tickers.push((_time, delta) => {
-      if (state !== 'back' || !spr.active) return;
-      spr.x += (dir * 16 * delta) / 1000;
-      if (spr.x > x2) dir = -1;
-      if (spr.x < x1) dir = 1;
-    });
 
     // they can't hear you
     const onAction = (action: PlayerAction) => {
@@ -2220,22 +2261,43 @@ export abstract class BaseLevel extends Phaser.Scene {
     let inside = false;
     let insideSince = 0;
     const train: Npc[] = [];
+    const silhouettes: Phaser.GameObjects.Sprite[] = [];
     // the train starts when you get close to the cooler
     this.once(() => this.player.x >= coolerX - 140 && this.player.x < x2, () => {
       // just off the right edge of the screen, so they're coming right away
       const startX = Math.min(x2, this.player.x + 240);
-      for (let i = 0; i < 9; i++) {
-        const npc = this.addNpc(new Npc(this, startX + i * 22, F, { texture: i % 3 === 1 ? 'npc-kid' : i % 2 ? 'family' : 'npc', minX: -99999, maxX: 99999, speed: 80 }));
+      // a packed train of shoppers (in Costmore, the Costmore crowd) ...
+      for (let i = 0; i < 14; i++) {
+        const npc = this.addNpc(new Npc(this, startX + i * 15, F, { texture: i % 4 === 2 ? 'npc-kid' : i % 2 ? 'family' : 'npc', minX: -99999, maxX: 99999, speed: 80 }));
         npc.dir = -1;
         npc.setTint(Phaser.Utils.Array.GetRandom(CROWD_TINTS));
         train.push(npc);
+      }
+      // ... and behind them, the rest of the stampede as dark silhouettes, two rows deep
+      if (this.textures.exists('shoppers')) {
+        for (let r = 0; r < 2; r++) {
+          for (let i = 0; i < 16; i++) {
+            const who = Phaser.Utils.Array.GetRandom(['yoga1', 'yoga2', 'gymbro1', 'gymbro2', 'wfdad', 'wfmom', 'frzw', 'frzm', 'dad', 'list']);
+            if (!this.anims.exists(`shopper-${who}-walk`)) continue;
+            const sil = this.add.sprite(startX - 6 + i * 14 + r * 7, F - 6 - r * 5, 'shoppers', shopperFrame(who))
+              .setOrigin(0.5, 1).setScale(0.92 - r * 0.08).setFlipX(true).setDepth(4.6 - r * 0.1)
+              .setTintFill(r ? 0x2a2d40 : 0x1f2233).setAlpha(r ? 0.75 : 0.9)
+              .play({ key: `shopper-${who}-walk`, startFrame: (i * 3) % 8, frameRate: 11 });
+            silhouettes.push(sil);
+          }
+        }
       }
       train[0].say('THEY HAVE THE TVs!', 1600, PALETTE.coral);
     });
     this.tickers.push(() => {
       const p = this.player;
       if (!p) return;
-      // keep the train walking left, and clear it out once it's well past
+      // keep the train walking left, and clear it out once it's well past (the silhouettes move with it)
+      for (const sil of silhouettes) {
+        if (!sil.active) continue;
+        sil.x -= (80 * this.game.loop.delta) / 1000;
+        if (sil.x < x1 - 200) sil.destroy();
+      }
       for (const npc of train) {
         if (npc.state === 'walk') (npc.body as Phaser.Physics.Arcade.Body).setVelocityX(-80);
         npc.setFlipX(true);
@@ -2681,7 +2743,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     if (zone.getData('slip')) {
       // one slip per puddle: you have to step off it before it can get you again
       if (this.slipZone === zone) return;
-      if (this.player.slip()) {
+      if (this.player.slip(zone.getData('slip') === 'cloth' ? 'cloth' : 'wet')) {
         this.slipZone = zone;
         // the yellow A-frame sign goes over on its side
         const aframe = zone.getData('aframe') as Phaser.GameObjects.Image | undefined;
@@ -2691,7 +2753,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         }
         this.cool.apply(COOL.slip, 'slip');
         this.cleanSince = 0;
-        this.time.delayedCall(700, () => this.playerSays(Phaser.Utils.Array.GetRandom(LINES.slip), PALETTE.blue));
+        this.time.delayedCall(700, () => this.playerSays(Phaser.Utils.Array.GetRandom(zone.getData('slip') === 'cloth' ? LINES.clothSlip : LINES.slip), PALETTE.blue));
       }
       return;
     }

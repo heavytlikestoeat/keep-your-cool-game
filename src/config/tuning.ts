@@ -218,6 +218,8 @@ export const LINES = {
   tugWin: ['MINE.', "It's DUCCI.", 'Unhand the tote.'],
   /** Heavy T after slipping into a ballroom dip. */
   slip: ['...and DIP.', 'I meant to do that.', '*twirl*', 'Dancing With the Stores.'],
+  // sliding on a Costmore sweatshirt and going over on his back
+  clothSlip: ['2 for $19.99, huh.', 'Surf\'s up.', 'Soft landing, at least.', 'I see why they\'re on sale.'],
   /** People watching the duckwalk. */
   vogue: ['...ok, work', 'is he voguing?', 'serve!', 'the duckwalk??', 'ten, ten, ten'],
 };
