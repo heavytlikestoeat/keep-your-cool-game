@@ -104,7 +104,8 @@ export class Level1Scene extends BaseLevel {
     const F = this.floorY;
     this.add.rectangle(4150, F - 80, 5840, 160, 0xeef0e6).setDepth(0);
     // the layered store interior, produce then the bakery (through to the start of aisle 1)
-    const hall = this.layeredStore(1180, 2552, 2200, 1440);
+    const hall = this.layeredStore(1180, 3420, 2200, 1440, 2552);
+    if (hall) this.shelfZones.push([2552, 3420]);
     if (hall) {
       // the back row (scenery, set back and a little darker): bins, barrels and scales in produce,
       // bread baskets in the bakery
@@ -115,7 +116,9 @@ export class Level1Scene extends BaseLevel {
       for (const x of [2270, 2390, 2510]) this.backProp(x % 2 ? 'back-bread-1' : 'back-bread-0', x);
       this.backProp('fx-sp-barrels1', 2330, 0.5);
       // the hanging layer: pendant lamps, ferns and the section signs, on their own speed
-      this.hangingLayer(1180, 2552, [{ key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }], [1275]);
+      this.hangingLayer(1180, 3420, [{ key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }, { key: 'sign-aisle-1', x: 2860 }], [1275, 2600]);
+      // into the aisles: the first end cap, on the back row, with its promo card
+      this.backProp('endcap-sashay-promo', 2600, 1, false);
       // the cream pies: on the back row, just before the bins, with their promo card
       this.backProp('foyer-pies-promo', 1275, 1, false);
       // out front: displays you can climb, barrels you can hop on
@@ -128,7 +131,8 @@ export class Level1Scene extends BaseLevel {
       }
     }
     this.ground(1180, 2552, 0xa59f8f);
-    this.ground(2552, 7020, 0xa59f8f);
+    this.ground(2552, 3420, 0xa59f8f);
+    this.ground(3420, 7020, 0xa59f8f);
 
     // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
     this.checkpoint(1450);
@@ -151,8 +155,14 @@ export class Level1Scene extends BaseLevel {
 
     // aisle 1: browsers, a Shamazon shopper, a stocker up a ladder, a puddle
     this.checkpoint(2510);
-    this.shelves(2540, 3380, 0x7b8fbf);
-    this.sign(2800, F - 112, 'AISLE 1: CEREAL · 40 KINDS OF THE SAME ONE', 8, CSS.ink);
+    if (!hall) {
+      this.shelves(2540, 3380, 0x7b8fbf);
+      this.sign(2800, F - 112, 'AISLE 1: CEREAL · 40 KINDS OF THE SAME ONE', 8, CSS.ink);
+    } else {
+      this.sign(2860, F - 124, '40 kinds of the same one', 7, '#e8d9a8').setDepth(0.05);
+      // the near aisle: stocked sections (scenery) around the empty ones (platforms, placed below)
+      this.nearAisle(2640, 3420, [[2750, 2830], [3044, 3120], [3324, 3400]]);
+    }
     this.shopper(2640, 2590, 2720, 16);
     this.platform(2750, 140, 80);
     this.addPickup('coupon', 2790, 128);
@@ -467,6 +477,25 @@ export class Level1Scene extends BaseLevel {
 
   // ---------- backdrop helpers ----------
 
+  /**
+   * The near aisle: a run of low stocked shelf sections right behind you (scenery), leaving gaps where
+   * the empty sections go (those are the platforms, drawn by platform() in a shelf zone).
+   */
+  private nearAisle(x1: number, x2: number, empties: [number, number][]): void {
+    const keys = ['aisle-near-0', 'aisle-near-1'];
+    if (!keys.every((k) => this.textures.exists(k))) return;
+    let x = x1, i = 0;
+    while (x < x2) {
+      const key = keys[i++ % keys.length];
+      const w = this.textures.get(key).getSourceImage().width;
+      const hit = empties.find(([a, b]) => x < b + 2 && x + w > a - 2);
+      if (hit) { x = hit[1] + 2; continue; }
+      if (x + w > x2) break;
+      this.add.image(x, this.floorY, key).setOrigin(0, 1).setDepth(0.45);
+      x += w + 2;
+    }
+  }
+
   /** A back-row prop (scale, barrels, bread baskets): set back against the cases, darker, drifting slower. */
   private backProp(key: string, x: number, scale = 1, dim = true): void {
     if (!this.textures.exists(key)) return;
@@ -512,7 +541,7 @@ export class Level1Scene extends BaseLevel {
    * ceiling (seamless, 0.55), the wall coolers or bakery racks and cases standing against it (0.7),
    * and the floor band. The back row, the front row, the characters and the lights go on top.
    */
-  private layeredStore(x1: number, x2: number, bakeryX: number, foyerTo = x1): boolean {
+  private layeredStore(x1: number, x2: number, bakeryX: number, foyerTo = x1, aisleX = x2): boolean {
     if (!['bg-sp-brick', 'cool-greens-0', 'bake-rack-0'].every((k) => this.textures.exists(k))) return false;
     const VW = this.cameras.main.width / this.cameras.main.zoom;
     const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, this.worldHeight).createGeometryMask();
@@ -523,16 +552,19 @@ export class Level1Scene extends BaseLevel {
     // the cases, end to end with a sliver of brick between; produce coolers, then the bakery
     const produce = ['cool-greens-0', 'cool-fruit-0', 'cool-greens-1', 'cool-fruit-1'];
     const bakery = ['bake-rack-0', 'bake-case-0', 'bake-rack-1', 'bake-case-1'];
+    const aisle = ['aisle-back-0', 'aisle-back-1', 'aisle-back-2', 'aisle-back-3'];
     const worldAt = (pos: number) => (pos - (VW / 2 + this.parallaxO) * (1 - CASE_F)) / CASE_F; // inverse of layerX
     let pos = this.layerStart(x1, CASE_F) - VW;
     const end = this.layerStart(x2, CASE_F) + VW;
-    let pi = 0, bi = 0;
+    let pi = 0, bi = 0, ai = 0;
     while (pos < end) {
       if (worldAt(pos) < foyerTo) { pos += 8; continue; } // the foyer: just brick behind the carts and pies
-      const inBakery = worldAt(pos) >= bakeryX;
-      const key = inBakery ? bakery[bi++ % bakery.length] : produce[pi++ % produce.length];
+      const wx = worldAt(pos);
+      const inAisle = wx >= aisleX;
+      const key = inAisle ? aisle[ai++ % aisle.length] : wx >= bakeryX ? bakery[bi++ % bakery.length] : produce[pi++ % produce.length];
       const img = this.add.image(Math.round(pos), BASE, key).setOrigin(0, 1).setScrollFactor(CASE_F, 1).setDepth(0.035).setMask(mask);
-      pos += img.width + 6;
+      if (inAisle) img.setTint(0xd6cabe); // the big back aisle sits a little dimmer
+      pos += img.width + (inAisle ? 2 : 6);
     }
     // the foyer: a corral of green carts, and the cream pies front and center
     if (foyerTo > x1) {

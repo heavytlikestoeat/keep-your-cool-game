@@ -441,9 +441,25 @@ export abstract class BaseLevel extends Phaser.Scene {
     return true;
   }
 
+  /**
+   * Stretches of the level drawn as painted aisles: a platform at shelf height there is drawn as an
+   * EMPTY shelf section (bare, nothing on it). The rule for players: if it's empty, you can stand on it.
+   */
+  protected shelfZones: [number, number][] = [];
+  private emptyShelf(x: number, w: number): boolean {
+    if (!this.shelfZones.some(([a, b]) => x >= a && x + w <= b) || !this.textures.exists('shelf-empty-mid')) return false;
+    const F = this.floorY;
+    this.add.tileSprite(x + 4, F, w - 8, 62, 'shelf-empty-mid').setOrigin(0, 1).setDepth(0.46);
+    this.add.image(x, F, 'shelf-empty-l').setOrigin(0, 1).setDepth(0.46);
+    this.add.image(x + w, F, 'shelf-empty-r').setOrigin(1, 1).setDepth(0.46);
+    this.add.image(x + w / 2 + 6, F - 37, 'tag-soldout').setDepth(0.47);
+    return true;
+  }
+
   /** A shelf you can jump up through and stand on. */
   protected platform(x: number, y: number, w: number, color: number = PALETTE.shelfDark): void {
-    const r = this.add.rectangle(x + w / 2, y + 3, w, 6, color).setDepth(3);
+    const drawn = y === 140 && this.emptyShelf(x, w);
+    const r = this.add.rectangle(x + w / 2, y + 3, w, 6, color).setDepth(3).setAlpha(drawn ? 0 : 1);
     this.solids.add(r);
     const body = r.body as Phaser.Physics.Arcade.StaticBody;
     body.checkCollision.down = false;
