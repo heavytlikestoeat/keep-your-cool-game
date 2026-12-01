@@ -559,8 +559,9 @@ export class Level1Scene extends BaseLevel {
         const hx = this.layerScreen(d.hinge, d.f);
         // a point on this face of the shelving, by its place along the run: out from the end cap's back
         // (u, negative: back along the shelving) and across (v, this face's side of the shelving)
-        // the gap to the end cap closes over the first stretch of the turn (and opens over the last)
-        const close = T.capGap * Phaser.Math.Easing.Sine.InOut(Math.min(1, th / T.gapCloseDeg));
+        // the shelving keeps its distance: the round display stands free in the gap, and the shelving
+        // (ending at its steel end plate) turns round it
+        const close = 0;
         const at = (q: number) => {
           const u = (d.side < 0 ? d.pos0 + q - d.hinge : d.hinge - (d.pos0 + q)) + close;
           const v = d.side * half;
@@ -623,13 +624,15 @@ export class Level1Scene extends BaseLevel {
     const tiers = tierKeys.map((key, k) => {
       const t = tex(key), sc = [1, 0.78, 0.56][k];
       const W = T.capWidth * sc, D = T.capBulge * sc;
-      const prof: { u: number; v: number }[] = [{ u: 0, v: -W / 2 }];
+      // two D's back to back: a round display standing free, the same from either aisle
+      const half: { u: number; v: number }[] = [];
       for (let i = 0; i <= T.capFacets; i++) {
         const a = -Math.PI / 2 + (Math.PI * i) / T.capFacets;
-        prof.push({ u: T.capStraight * sc + (D - T.capStraight * sc) * Math.cos(a), v: (W / 2) * Math.sin(a) });
+        half.push({ u: T.capStraight * sc + (D - T.capStraight * sc) * Math.cos(a), v: (W / 2) * Math.sin(a) });
       }
-      prof.push({ u: 0, v: W / 2 });
-      const faces = prof.slice(0, -1).map((p, i) => ({ p, q: prof[i + 1], len: Math.hypot(prof[i + 1].u - p.u, prof[i + 1].v - p.v) })).filter((f) => f.len > 0.5);
+      const prof = [...half, ...half.map((p) => ({ u: -p.u, v: p.v })).reverse()];
+      const ring = [...prof, prof[0]];
+      const faces = ring.slice(0, -1).map((p, i) => ({ p, q: ring[i + 1], len: Math.hypot(ring[i + 1].u - p.u, ring[i + 1].v - p.v) })).filter((f) => f.len > 0.5);
       let acc = 0;
       const arcAt = faces.map((f) => { const a0 = acc; acc += f.len; return a0; });
       const pools = faces.map((f) => Array.from({ length: Math.max(2, Math.ceil(f.len / 4)) }, () => this.add.image(0, 0, key).setOrigin(0, 0).setDepth(depth).setVisible(false)));
@@ -682,16 +685,20 @@ export class Level1Scene extends BaseLevel {
         });
       };
       // the shelving's steel end plate, the end cap's back against it
-      surface(panelPool, panel.width, panel.height, { u: -T.plateDepth, v: -half }, { u: -T.plateDepth, v: half }, F - panel.height, F, 0xd8d4d0);
+      const endU = -(T.capGap + T.plateDepth); // the shelving's end, back across the gap
+      surface(panelPool, panel.width, panel.height, { u: endU, v: -half }, { u: endU, v: half }, F - panel.height, F, 0xd8d4d0);
+      // walking normally the plate would be a sliver drifting against the shelving: it fades in with the turn
+      const plateA = Phaser.Math.Clamp(Math.sin(r) * 5, 0, 1);
+      panelPool.forEach((im) => im.setAlpha(plateA));
       // the sign on its posts along the back: edge-on from either aisle, full on halfway round
       const sTop = stackTop - T.signLift - sign.height, sBot = stackTop - T.signLift, sv = sign.width / 2;
       posts.clear();
-      const facingYou = proj(-1, sv, sBot).x - proj(-1, -sv, sBot).x > 0.3;
+      const facingYou = proj(0, sv, sBot).x - proj(0, -sv, sBot).x > 0.3;
       if (facingYou) for (const pv of [-(sv - 6), sv - 6]) {
-        const p0 = proj(-1, pv, stackTop), p1 = proj(-1, pv, sBot);
+        const p0 = proj(0, pv, stackTop), p1 = proj(0, pv, sBot);
         posts.lineStyle(Math.max(1, 2 * p0.s), 0x6e4a2e, 1).lineBetween(p0.x, p0.y, p1.x, p1.y);
       }
-      surface(signPool, sign.width, sign.height, { u: -1, v: -sv }, { u: -1, v: sv }, sTop, sBot, 0xffffff);
+      surface(signPool, sign.width, sign.height, { u: 0, v: -sv }, { u: 0, v: sv }, sTop, sBot, 0xffffff);
       // the pyramid, bottom tier up: its faces lit from the front, then its top
       for (const tr of tiers) {
         tr.faces.forEach((f, fi) => {

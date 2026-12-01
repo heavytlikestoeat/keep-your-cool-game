@@ -255,8 +255,7 @@ export const TUNE_AISLE = {
   capBulge: 34, // how far its rounded front sticks out
   capStraight: 6, // the short straight sides before the front rounds off
   capFacets: 5, // facets round the front (odd keeps one flat face in the middle)
-  capGap: 44, // walking normally, the shelving stops this far short of the end cap (room to breathe)
-  gapCloseDeg: 25, // ...and closes up against it over the first (and last) this-many degrees of the turn
+  capGap: 40, // the shelving stops this far from the end cap's middle (the round display stands free in the gap)
   plateDepth: 3, // the shelving's steel end plate, behind the end cap's flat back
   horizon: 176, // where the floor meets the wall: the turning aisles recede toward this line
   signLift: 12, // the sign's posts, above the case stack
