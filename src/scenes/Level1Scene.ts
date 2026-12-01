@@ -262,7 +262,8 @@ export class Level1Scene extends BaseLevel {
     const F = this.floorY;
     const L = 7980;
     const E = 11920;
-    if (!this.costmoreLot(L, E)) this.lotBackdrop(L, E);
+    // (its layers start at the exit doors' glass, so the lot is what you see through them)
+    if (!this.costmoreLot(L - 144, E)) this.lotBackdrop(L, E);
     // ground, with potholes, each with room around it
     const holes = [L + 380, L + 1770, L + 3150];
     let gx = L;
@@ -286,6 +287,7 @@ export class Level1Scene extends BaseLevel {
       [8, 0xc8b890], [9, 0x8aa88a], [10, 0xeeeae0], [11, 0x2a2a30], [12, 0xc8a878], [13, 0x34406a], [14, 0x55585e], [15, 0xe4e4e4],
     ].map(([i, tint]) => ({ key: `cm-car-${i}`, tint }));
     const pick = (...ids: number[]) => ids.map((i) => CM[i]);
+    this.carModels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 3, 4]; // (the traffic and the pumps: mostly fancy)
     this.parkedRow(rowA, ['backer', 'car', 'car', 'car', 'car', 'car', 'car', 'dibs', 'car', 'car', 'car', 'car', 'backer', 'backer'], 64,
       pick(0, 1, 3, 2, 4, 8, 5, 0, 6, 11, 13, 15, 7, 12));
     this.addPickup('coupon', rowA + 64 * 4, F - 14);
@@ -1279,21 +1281,14 @@ export class Level1Scene extends BaseLevel {
   private outsideTheExit(x1: number, x2: number, glassX: number): void {
     const VW = this.cameras.main.width / this.cameras.main.zoom, H = this.worldHeight;
     const mask = this.make.graphics({}, false).fillRect(glassX, 0, x2 - glassX, H).createGeometryMask();
-    const strip = (key: string, f: number, y: number, depth: number) => {
-      if (!this.textures.exists(key)) return;
-      this.add.tileSprite(this.layerStart(glassX, f) - VW, y, (x2 - glassX) * f + VW * 3, this.textures.get(key).getSourceImage().height, key)
-        .setOrigin(0, 0).setScrollFactor(f, 1).setDepth(depth).setMask(mask);
-    };
-    strip('bg-sky', 0.05, 0, 0.01);
-    strip('bg-skyline', 0.15, -64, 0.011);
-    strip('bg-l-track', 0.32, -14, 0.012);
-    strip('bg-neighborhood', 0.45, -14, 0.014);
+    void VW;
     // the sidewalk out front, slabs running across
     const sw = this.add.graphics().setDepth(0.0135).setMask(mask);
     for (let y = 166; y < H; y++) {
       const t = (y - 166) / (H - 166);
-      sw.fillStyle(Phaser.Display.Color.GetColor(Math.round(184 - 40 * t), Math.round(176 - 40 * t), Math.round(168 - 36 * t)), 1).fillRect(glassX, y, x2 - glassX, 1);
-      if ((y - 166) % 9 === 8) sw.fillStyle(0x8a8078, 1).fillRect(glassX, y, x2 - glassX, 1);
+      // (at dusk, like the lot it opens onto)
+      sw.fillStyle(Phaser.Display.Color.GetColor(Math.round(132 - 40 * t), Math.round(126 - 40 * t), Math.round(140 - 40 * t)), 1).fillRect(glassX, y, x2 - glassX, 1);
+      if ((y - 166) % 9 === 8) sw.fillStyle(0x5e5a68, 1).fillRect(glassX, y, x2 - glassX, 1);
     }
     void x1;
   }

@@ -1234,10 +1234,20 @@ export abstract class BaseLevel extends Phaser.Scene {
       const art = cars?.length ? cars[i % cars.length] : undefined;
       const tint = art ? art.tint : Phaser.Utils.Array.GetRandom(tints);
       const car = art && this.textures.exists(art.key)
-        ? this.add.image(x, F - 18, art.key).setOrigin(0.5, 1).setScale(0.8).setDepth(0.5).setData('art', true)
+        ? this.add.image(x, F - 18, art.key).setOrigin(0.5, 1).setScale(0.8).setDepth(0.5).setData('art', true).setData('sideKey', art.key.replace('cm-car-', 'cm-car-side-'))
         : this.add.image(x, F - 18, 'car-rear').setOrigin(0.5, 1).setScale(0.8).setDepth(0.5).setTint(tint);
       if (kind === 'backer') this.backingCar(car, tint);
     });
+  }
+
+  /** The painted car models this level's lot uses (cm-car-N from behind, -side-N, -front-N); none: generic tinted cars. */
+  protected carModels: number[] = [];
+  /** A painted car for something driving through: its front and side views, or nothing (use the generic one). */
+  private paintedCar(): { front: string; side: string } | undefined {
+    if (!this.carModels.length) return undefined;
+    const n = Phaser.Utils.Array.GetRandom(this.carModels);
+    const front = `cm-car-front-${n}`, side = `cm-car-side-${n}`;
+    return this.textures.exists(front) && this.textures.exists(side) ? { front, side } : undefined;
   }
 
   /** Backs out once, when you're coming up on it. */
@@ -1254,8 +1264,12 @@ export abstract class BaseLevel extends Phaser.Scene {
     const lot = this.outdoors.find(([a, b]) => car.x >= a && car.x <= b) ?? [car.x - 500, car.x + 500];
     const room = dir > 0 ? lot[1] - 90 - car.x : car.x - (lot[0] + 90);
     const dist = Phaser.Math.Clamp(room, 60, 300);
-    car.setTexture('car').setFlipX(dir < 0).setData('moving', true);
-    if (car.getData('tint') !== undefined) car.setTint(car.getData('tint') as number); // (painted cars: no side view yet)
+    const side = car.getData('sideKey') as string | undefined;
+    if (side && this.textures.exists(side)) car.setTexture(side).clearTint().setFlipX(dir < 0).setData('moving', true); // the same car, side-on
+    else {
+      car.setTexture('car').setFlipX(dir < 0).setData('moving', true);
+      if (car.getData('tint') !== undefined) car.setTint(car.getData('tint') as number);
+    }
     body.setSize(70, 22).setOffset(1, 6);
     this.tweens.chain({
       targets: car,
@@ -1294,7 +1308,7 @@ export abstract class BaseLevel extends Phaser.Scene {
   private pullOut(parked: Phaser.GameObjects.Image, view: 'rear' | 'front', tint: number): void {
     const F = this.floorY;
     const x = parked.x;
-    const key = view === 'rear' ? parked.texture.key : 'car-front';
+    const key = view === 'rear' || parked.getData('art') ? parked.texture.key : 'car-front';
     const art = !!parked.getData('art');
     const lights = view === 'rear' ? [-1, 1].map((sd) => this.add.rectangle(x + sd * 17, F - 33, 7, 4, 0xffffff).setDepth(0.6).setVisible(false)) : [];
     this.once(() => this.player.x < x && x - this.player.x < 200, () => {
@@ -1309,7 +1323,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         lights.forEach((l) => l.destroy());
         parked.setVisible(false);
         const car = this.movers.create(x, F - 18, key) as Phaser.Physics.Arcade.Image;
-        car.setOrigin(0.5, 1).setScale(0.8).setDepth(6).setData('moving', true).setData('rearKey', view === 'rear' ? key : undefined);
+        car.setOrigin(0.5, 1).setScale(0.8).setDepth(6).setData('moving', true).setData('rearKey', view === 'rear' ? key : parked.getData('rearKey')).setData('sideKey', parked.getData('sideKey'));
         if (!art) car.setTint(tint);
         else car.setData('tint', tint);
         const body = car.body as Phaser.Physics.Arcade.Body;
@@ -1344,8 +1358,10 @@ export abstract class BaseLevel extends Phaser.Scene {
       busy = true;
       const dir = Math.random() < 0.5 ? -1 : 1; // either way: the turn signal tells you
       const tint = Phaser.Utils.Array.GetRandom([0xffffff, 0xf2c8c8, 0xc8d8f2, 0xd8f2c8, 0xe0c070]);
+      const painted = this.paintedCar();
       // coming down the aisle toward the camera, headlights first
-      const front = this.add.image(mid, F - 46, 'car-front').setOrigin(0.5, 1).setScale(0.15).setAlpha(0).setDepth(0.6).setTint(tint);
+      const front = this.add.image(mid, F - 46, painted ? painted.front : 'car-front').setOrigin(0.5, 1).setScale(0.15).setAlpha(0).setDepth(0.6);
+      if (!painted) front.setTint(tint);
       this.tweens.chain({
         targets: front,
         tweens: [
@@ -1356,8 +1372,9 @@ export abstract class BaseLevel extends Phaser.Scene {
         onComplete: () => {
           front.destroy();
           // turns into your lane and drives across it
-          const car = this.movers.create(mid, F, 'car') as Phaser.Physics.Arcade.Image;
-          car.setOrigin(0.5, 1).setDepth(6).setFlipX(dir < 0).setTint(tint).setData('moving', true);
+          const car = this.movers.create(mid, F, painted ? painted.side : 'car') as Phaser.Physics.Arcade.Image;
+          car.setOrigin(0.5, 1).setDepth(6).setFlipX(dir < 0).setData('moving', true);
+          if (!painted) car.setTint(tint);
           const body = car.body as Phaser.Physics.Arcade.Body;
           body.setSize(70, 22).setOffset(1, 6);
           const to = dir < 0 ? x1 - 60 : x2 + 60;
@@ -1395,7 +1412,10 @@ export abstract class BaseLevel extends Phaser.Scene {
       if (kind === 'empty') return;
       // cars filling up, nose toward you
       const tint = Phaser.Utils.Array.GetRandom(tints);
-      const car = this.add.image(x, F - 18, 'car-front').setOrigin(0.5, 1).setScale(0.8).setDepth(0.5).setTint(tint);
+      const painted = this.paintedCar();
+      const car = this.add.image(x, F - 18, painted ? painted.front : 'car-front').setOrigin(0.5, 1).setScale(0.8).setDepth(0.5);
+      if (painted) car.setData('art', true).setData('sideKey', painted.side).setData('rearKey', painted.front.replace('cm-car-front-', 'cm-car-'));
+      else car.setTint(tint);
       if (kind === 'leaver') this.pullOut(car, 'front', tint);
     });
   }
@@ -1422,7 +1442,8 @@ export abstract class BaseLevel extends Phaser.Scene {
         ease: 'Quad.easeIn',
         onComplete: () => {
           // swerves off to the left
-          car.setTexture('car').setFlipX(true).setScale(1.6).setTint(k === 'car-front' ? 0xd94f4f : 0x2c2c34); // (no side view of the painted one yet)
+          if (k !== 'car-front' && this.textures.exists('cm-car-side-0')) car.setTexture('cm-car-side-0').setFlipX(true).setScale(1.6); // the black G, side-on
+          else car.setTexture('car').setFlipX(true).setScale(1.6).setTint(0xd94f4f);
           this.tweens.add({ targets: car, x: car.x - 420, duration: 500, ease: 'Quad.easeIn', onComplete: () => car.destroy() });
           this.cameras.main.shake(200, 0.006);
         },
