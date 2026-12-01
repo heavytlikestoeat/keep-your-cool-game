@@ -944,7 +944,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     const drawn = this.textures.exists(sheet) && this.anims.exists(`${opts.worker}-idle`);
     if (!dressed) this.sign(mid, F - (drawn ? 158 : 124), opts.title, 12, CSS.coral);
     const worker = drawn
-      ? this.add.sprite(mid, F - 74, sheet, 0).setOrigin(0.5, 1).setDepth(0.1).play(`${opts.worker}-idle`)
+      ? this.add.sprite(mid, F - (dressed ? 94 : 74), sheet, 0).setOrigin(0.5, 1).setDepth(0.1).play(`${opts.worker}-idle`)
       : this.add.image(mid, F - 82, opts.worker).setOrigin(0.5, 1).setDepth(0.1).setScale(0.8);
     const pace = this.tweens.add({ targets: worker, x: { from: x1 + 40, to: x2 - 40 }, duration: drawn ? COUNTER.paceMs : 2600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
     // he stops pacing to throw or laugh, then waddles on
@@ -967,14 +967,15 @@ export abstract class BaseLevel extends Phaser.Scene {
     }
     // middle layer: the crowd, with people who step out
     // the crowd at the case: backs to us, waving, hopping and reaching for the butcher's attention
-    for (let x = x1 + 8; x < x2 - 8; x += Phaser.Math.Between(11, 17)) {
+    const crowdScale = dressed ? 1 : 0.6; // dressed: full size, standing on the floor like everyone else
+    for (let x = x1 + 8; x < x2 - 8; x += dressed ? Phaser.Math.Between(16, 24) : Phaser.Math.Between(11, 17)) {
       const y = (dressed ? F - 8 : F - 24) - Phaser.Math.Between(0, 5); // standing on the floor in front of the cases
       if (!this.anims.exists('back-grandma')) {
         this.crowdPerson(x, y).setDepth(0.5);
         continue;
       }
       const who = Phaser.Utils.Array.GetRandom(EVERYDAY);
-      const c = this.add.sprite(x, y, 'crowd-back-muted').setOrigin(0.5, 1).setScale(0.6).setFlipX(Math.random() < 0.5).setDepth(0.5);
+      const c = this.add.sprite(x, y, 'crowd-back-muted').setOrigin(0.5, 1).setScale(crowdScale).setFlipX(Math.random() < 0.5).setDepth(0.5);
       c.play({ key: `back-${who}`, startFrame: Phaser.Math.Between(0, 3), frameRate: Phaser.Math.Between(4, 8) });
       // now and then somebody hops to be seen
       this.time.addEvent({
@@ -989,7 +990,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     // a couple of kids running laps between the crowd and the lane
     if (this.anims.exists('shopper-kid1-walk')) {
       ['kid1', 'kid2'].forEach((kid, i) => {
-        const k = this.add.sprite(i ? x2 - 40 : x1 + 40, dressed ? F - 2 : F - 14, 'shoppers-muted').setOrigin(0.5, 1).setScale(0.42).setDepth(0.55);
+        const k = this.add.sprite(i ? x2 - 40 : x1 + 40, dressed ? F - 2 : F - 14, 'shoppers-muted').setOrigin(0.5, 1).setScale(dressed ? 0.68 : 0.42).setDepth(0.55);
         k.play({ key: `shopper-${kid}-walk-m`, frameRate: 16 });
         const lap = (toRight: boolean) => {
           k.setFlipX(!toRight);

@@ -675,23 +675,38 @@ export class Level1Scene extends BaseLevel {
     const put = (key: string, x: number, sc = 0.6, y = bed, d = depth) =>
       this.textures.exists(key) ? this.add.image(Math.round(x), y, key).setOrigin(0.5, 1).setScale(sc).setDepth(d) : undefined;
     const [px, mx, fx] = xs;
-    // poultry: two cartons of eggs, the laying hen, the hen who sees what's next to her, two whole chickens
-    put('bc-eggs', px + 14); put('bc-eggs', px + 32);
+    // poultry: a wire basket of eggs, the hen laying them, the hen who sees what's next to her, two whole chickens
+    const bx = px + 22, by = bed - 1; // the basket, its bottom on the straw
+    put('bc-basket-back', bx, 1, by, depth - 0.0005);
+    const basket: Phaser.GameObjects.Image[] = [];
+    const slot = (n: number) => ({ x: bx - 10 + (n % 6) * 4 + (Math.floor(n / 6) % 2) * 2, y: by - 2 - Math.floor(n / 6) * 3 });
+    const egg = (x: number, y: number) => put('bc-egg', x, 0.3, y, depth + 0.0002);
+    for (let n = 0; n < 9; n++) { const p = slot(n); const e = egg(p.x, p.y); if (e) basket.push(e); }
+    put('bc-basket-front', bx, 1, by, depth + 0.0004);
     const layer = put('bc-hen', px + 52, 0.62, bed - 1);
     const scared = put('bc-hen', px + 74, 0.62, bed - 1);
     put('bc-whole-chicken', px + 94); put('bc-whole-chicken', px + 108, 0.58);
     if (layer) {
-      const laid: Phaser.GameObjects.Image[] = [];
       const lay = () => {
         layer.setTexture('bc-hen-lay');
         this.tweens.add({ targets: layer, x: layer.x + 0.8, duration: 70, yoyo: true, repeat: 5 });
         this.time.delayedCall(900, () => {
           layer.setTexture('bc-hen');
-          if (laid.length >= 3) laid.shift()?.destroy();
-          const egg = put('bc-egg', layer.x - 9 - laid.length * 3, 0.32, bed - 2, depth + 0.0005);
-          if (egg) {
-            laid.push(egg);
-            this.tweens.add({ targets: egg, y: egg.y - 4, duration: 120, yoyo: true, ease: 'Quad.out' });
+          // out it comes behind her, drops to the straw, and rolls over into the basket
+          const e = egg(layer.x - 8, bed - 6);
+          if (e) {
+            if (basket.length >= 14) basket.shift()?.destroy();
+            const to = slot(basket.length);
+            this.tweens.chain({
+              targets: e,
+              tweens: [
+                { y: bed - 1, duration: 160, ease: 'Bounce.easeOut' },
+                { x: bx + 12, angle: -360, duration: 520, ease: 'Sine.in' },
+                { x: to.x, y: to.y - 3, angle: -540, duration: 180, ease: 'Quad.out' },
+                { y: to.y, duration: 90, ease: 'Bounce.easeOut' },
+              ],
+            });
+            basket.push(e);
           }
           this.time.delayedCall(Phaser.Math.Between(3500, 6500), lay);
         });
@@ -726,16 +741,79 @@ export class Level1Scene extends BaseLevel {
       };
       this.time.delayedCall(600 + i * 500, flop);
     });
-    const octo = put('bc-octopus', fx + 74, 0.78, bed + 2, depth + 0.001);
-    if (octo) {
-      const push = () => {
-        // flattens itself against the glass, shoves, slides over a little, tries again
-        this.tweens.add({ targets: octo, scaleX: 0.9, scaleY: 0.86, duration: 260, yoyo: true, hold: 220, ease: 'Sine.inOut' });
-        this.tweens.add({ targets: octo, x: Phaser.Math.Clamp(octo.x + Phaser.Math.Between(-6, 6), fx + 60, fx + 96), duration: 600, ease: 'Sine.inOut' });
-        this.time.delayedCall(Phaser.Math.Between(1400, 2600), push);
-      };
-      this.time.delayedCall(1000, push);
-    }
+    this.octopus(fx, top, depth + 0.001);
+  }
+
+  /**
+   * The octopus in the fish case: its head is the drawn sprite, its eight arms are drawn live. Each arm
+   * reaches out and grabs a spot on the case (the side walls, the top, the glass in front, where it
+   * flattens into a suction pad), holds on, lets go and grabs somewhere else, and the body hauls itself
+   * toward whatever it's holding. It never gets out.
+   */
+  private octopus(fx: number, top: number, depth: number): void {
+    if (!this.textures.exists('bc-octopus')) return;
+    const L = fx + 52, R = fx + 114, T = top + 7, B = top + 37; // where it can reach: this end of the case
+    const HS = 0.75;
+    // just the head (the drawn arms take over from the sprite's); its top-left at (x - 7*HS, y)
+    const head = this.add.image(fx + 88, top + 9, 'bc-octopus').setOrigin(14.5 / 30, 0).setScale(HS).setDepth(depth + 0.0002);
+    head.setCrop(8, 0, 14, 18);
+    const g = this.add.graphics().setDepth(depth);
+    const pads = this.add.graphics().setDepth(depth + 0.0003); // arms pressed on the glass, in front
+    const RED = 0xc84a3c, DARK = 0x6e2018, LIGHT = 0xf0a090;
+    type Arm = { ax: number; ay: number; tx: number; ty: number; glass: boolean; phase: number; grip: number };
+    const pick = (a: Arm) => {
+      const r = Math.random();
+      const reach = (lo: number, hi: number) => Phaser.Math.Between(Math.round(lo), Math.round(hi));
+      const hx = head.x, hy = head.y + 12;
+      if (r < 0.3 && R - hx < 24) { a.tx = R; a.ty = reach(hy - 8, hy + 14); a.glass = false; }      // the end wall, if it's in reach
+      else if (r < 0.45) { a.tx = reach(hx - 16, hx + 16); a.ty = T; a.glass = false; }               // the top
+      else if (r < 0.6) { a.tx = reach(hx - 20, hx + 20); a.ty = B; a.glass = false; }                // the ice
+      else { a.tx = reach(hx - 22, hx + 22); a.ty = reach(T + 3, B - 2); a.glass = true; }            // the glass in front
+      a.tx = Phaser.Math.Clamp(a.tx, L, R); a.ty = Phaser.Math.Clamp(a.ty, T, B); a.grip = 0;
+    };
+    const arms: Arm[] = Array.from({ length: 8 }, (_, i) => {
+      const a: Arm = { ax: head.x, ay: head.y + 4, tx: 0, ty: 0, glass: false, phase: i * 0.8, grip: 0 };
+      pick(a); a.ax = a.tx; a.ay = a.ty; a.grip = 1;
+      return a;
+    });
+    // now and then an arm lets go and grabs somewhere else
+    this.time.addEvent({ delay: 380, loop: true, callback: () => pick(Phaser.Utils.Array.GetRandom(arms)) });
+    let t = 0;
+    const draw = (_time: number, delta: number) => {
+      if (!head.active) return;
+      t += delta / 1000;
+      // arms slide to their new holds; the body hauls itself toward what it's holding
+      let mx = 0, my = 0;
+      for (const a of arms) {
+        a.ax += (a.tx - a.ax) * 0.12; a.ay += (a.ty - a.ay) * 0.12;
+        a.grip = Math.min(1, a.grip + delta / 400);
+        mx += a.ax; my += a.ay;
+      }
+      head.x += (Phaser.Math.Clamp(mx / arms.length, L + 12, R - 8) - head.x) * 0.02;
+      head.y += (Phaser.Math.Clamp(my / arms.length - 12, T - 2, B - 22) - head.y) * 0.02;
+      const squish = 1 + Math.sin(t * 3) * 0.05;
+      head.setScale(HS * squish, HS / squish);
+      g.clear(); pads.clear();
+      arms.forEach((a, i) => {
+        const sx = head.x + (i - 3.5) * 1.3, sy = head.y + 11.5; // out from under the head
+        // a curl in the middle of each arm that moves along it
+        const cx = (sx + a.ax) / 2 + Math.sin(t * 4 + a.phase) * 3, cy = (sy + a.ay) / 2 + Math.cos(t * 3 + a.phase) * 2 + 2;
+        const N = 12;
+        const pts = Array.from({ length: N + 1 }, (_, k) => {
+          const u = k / N, v = 1 - u;
+          return { x: v * v * sx + 2 * v * u * cx + u * u * a.ax, y: v * v * sy + 2 * v * u * cy + u * u * a.ay, r: 1.4 - 0.9 * u };
+        });
+        for (const p of pts) g.fillStyle(DARK, 1).fillCircle(p.x, p.y, p.r + 0.45);
+        for (const p of pts) g.fillStyle(RED, 1).fillCircle(p.x, p.y, p.r);
+        for (let k = 4; k < N; k += 3) g.fillStyle(LIGHT, 1).fillCircle(pts[k].x, pts[k].y + 0.6, 0.5); // suckers
+        // holding on: pressed flat against the glass (a pad, its suckers showing) or curled on the wall
+        if (a.glass && a.grip > 0.5) {
+          pads.fillStyle(DARK, 1).fillEllipse(a.ax, a.ay, 4.4, 3.2).fillStyle(RED, 1).fillEllipse(a.ax, a.ay, 3.6, 2.4);
+          pads.fillStyle(LIGHT, 1).fillCircle(a.ax - 0.8, a.ay, 0.55).fillCircle(a.ax + 0.9, a.ay + 0.4, 0.55);
+        }
+      });
+    };
+    this.tickers.push(draw);
   }
 
   /** The produce and bakery seen back the way you came (the middle of the aisle 1 turn), as one texture. */

@@ -30,7 +30,7 @@ for k in (0, 1):
 im.save('assets/backdrops/butcher-wall.png')
 
 # a case: 118 x 76, standing on the floor
-CW, CH = 118, 76
+CW, CH = 118, 98
 GT, GB = 5, 38  # the glass window, top to bottom
 def case(bed, out):
     c = Image.new('RGBA', (CW, CH), (0, 0, 0, 0)); d = ImageDraw.Draw(c)
