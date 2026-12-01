@@ -115,7 +115,9 @@ export class Level1Scene extends BaseLevel {
       for (const x of [2170, 2290, 2410]) this.backProp(x % 2 ? 'back-bread-1' : 'back-bread-0', x);
       this.backProp('fx-sp-barrels1', 2230, 0.5);
       // the hanging layer: pendant lamps, ferns and the section signs, on their own speed
-      this.hangingLayer(1180, 2452, [{ key: 'sign-creampies', x: 1255 }, { key: 'sign-produce', x: 1700 }, { key: 'sign-bakery', x: 2280 }]);
+      this.hangingLayer(1180, 2452, [{ key: 'sign-produce', x: 1700 }, { key: 'sign-bakery', x: 2280 }], [1275]);
+      // the cream pies: on the back row, just before the bins, with their promo card
+      this.backProp('foyer-pies-promo', 1275, 1, false);
       // out front: displays you can climb, barrels you can hop on
       this.display('veg', 1410, 2);
       this.display('veg', 1915, 2, { start: 2 });
@@ -466,22 +468,23 @@ export class Level1Scene extends BaseLevel {
   // ---------- backdrop helpers ----------
 
   /** A back-row prop (scale, barrels, bread baskets): set back against the cases, darker, drifting slower. */
-  private backProp(key: string, x: number, scale = 1): void {
+  private backProp(key: string, x: number, scale = 1, dim = true): void {
     if (!this.textures.exists(key)) return;
     const f = 0.92;
-    this.add.image(this.layerX(x, f), this.worldHeight - 34, key).setOrigin(0.5, 1).setScale(scale)
-      .setScrollFactor(f, 1).setDepth(0.04).setTint(0xc9b8a6);
+    const img = this.add.image(this.layerX(x, f), this.worldHeight - 34, key).setOrigin(0.5, 1).setScale(scale)
+      .setScrollFactor(f, 1).setDepth(0.04);
+    if (dim) img.setTint(0xc9b8a6);
   }
 
   /**
    * The hanging layer (0.85): copper pendant lamps with warm light pools under them, macrame ferns in
    * between, and the big section signs on chains. Moving at its own speed breaks up the wall behind.
    */
-  private hangingLayer(x1: number, x2: number, signs: { key: string; x: number }[]): void {
+  private hangingLayer(x1: number, x2: number, signs: { key: string; x: number }[], clear: number[] = []): void {
     if (!this.textures.exists('hang-lamp')) return;
     const f = 0.85, TOP = 30;
     const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, this.worldHeight).createGeometryMask();
-    const signAt = signs.map((sg) => sg.x);
+    const signAt = signs.map((sg) => sg.x).concat(clear); // nothing hangs in front of these
     let i = 0;
     for (let x = x1 + 30; x < x2 + 60; x += 58, i++) {
       if (signAt.some((sx) => Math.abs(sx - x) < 70)) continue; // room for the signs
@@ -533,7 +536,7 @@ export class Level1Scene extends BaseLevel {
     }
     // the foyer: a corral of green carts, and the cream pies front and center
     if (foyerTo > x1) {
-      for (const [k, wx] of [['foyer-carts', x1 + 20], ['foyer-pies', (x1 + foyerTo) / 2 + 20]] as [string, number][])
+      for (const [k, wx] of [['foyer-carts', x1 + 40]] as [string, number][])
         if (this.textures.exists(k)) this.add.image(this.layerX(wx, CASE_F), BASE, k).setOrigin(0.5, 1).setScrollFactor(CASE_F, 1).setDepth(0.035).setMask(mask);
     }
     this.markPlated(x1, x2);
@@ -550,9 +553,12 @@ export class Level1Scene extends BaseLevel {
     if (!this.textures.exists('door-front')) return;
     const W = 120;
     // the floor under the doorway: store floor on your side of the wall's base, sidewalk past it
-    const fl = this.add.graphics().setDepth(0.031);
-    fl.fillStyle(0xa59f8f, 1).fillTriangle(x, this.worldHeight, x + W, this.worldHeight - 40, x + W, this.worldHeight);
-    fl.lineStyle(1, 0x3a302c, 1).lineBetween(x, this.worldHeight, x + W, this.worldHeight - 40);
+    // (the store's own floor texture, continued up to the angled base of the wall)
+    const tri = this.make.graphics({}, false).fillTriangle(x, this.worldHeight, x + W, this.worldHeight - 40, x + W, this.worldHeight);
+    this.add.tileSprite(x, this.worldHeight - 40, W, 40, 'floor-sp').setOrigin(0, 0).setDepth(0.031).setMask(tri.createGeometryMask());
+    this.add.graphics().setDepth(0.032).lineStyle(1, 0x3a302c, 1).lineBetween(x, this.worldHeight, x + W, this.worldHeight - 40);
+    // the corner where this wall meets the store's back wall: the building starts here
+    if (this.textures.exists('sp-corner')) this.add.image(x + W, 0, 'sp-corner').setOrigin(0.5, 0).setDepth(0.62);
     this.add.image(x, 0, 'door-back').setOrigin(0, 0).setDepth(0.6);
     const left = this.add.image(x, 0, 'door-panel-l').setOrigin(0, 0).setDepth(20);
     const right = this.add.image(x, 0, 'door-panel-r').setOrigin(0, 0).setDepth(0.61);

@@ -56,7 +56,7 @@ sign('PRODUCE', 'assets/backdrops/sign-produce.png', leaf)
 sign('BAKERY', 'assets/backdrops/sign-bakery.png', wheat)
 def bow(P, cx, cy):    # a little red bow
     for (a, b) in [(-2, -1), (-1, 0), (0, 0), (1, 0), (2, -1), (-2, 1), (2, 1), (0, 1), (-1, 2), (1, 2)]: P[cx + a, cy + b] = (220, 40, 50, 255)
-sign('GET YOUR CREAM PIES', 'assets/backdrops/sign-creampies.png', bow, S=1, board=(150, 30, 40, 255), ink=(250, 238, 214, 255))
+
 
 # pendant lamp: a big copper bell shade on a cord; the bulb peeks out of the bottom of the bell.
 # The cord is long (the game crops it to hang the lamp at different heights): the rim is 6 px from
