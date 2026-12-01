@@ -28,23 +28,23 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Grocery Shopping';
-  readonly worldWidth = 23160;
+  readonly worldWidth = 23360;
 
   constructor() {
     super('Level1');
   }
 
   // staff wear Costmore navy from the Costmore lot on
-  protected costmoreFrom = 7340;
+  protected costmoreFrom = 7540;
 
   protected buildLevel(): void {
     // the parking lots: no store staff out here, and cars stay in the lot
     this.outdoor(0, 1120); // the lot and the sidewalk, up to the doors
-    this.outdoor(7340, 11280);
+    this.outdoor(7540, 11480);
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
-    this.buildCostmore(11280);
+    this.buildCostmore(11480);
   }
 
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
@@ -99,13 +99,13 @@ export class Level1Scene extends BaseLevel {
     }
   }
 
-  // ---------- 2. Stole Paycheck (1400–7340) ----------
+  // ---------- 2. Stole Paycheck (1400–7540) ----------
   private buildStolePaycheck(): void {
     const F = this.floorY;
-    this.add.rectangle(4470, F - 80, 6160, 160, 0xeef0e6).setDepth(0);
+    this.add.rectangle(4570, F - 80, 6360, 160, 0xeef0e6).setDepth(0);
     // the layered store interior, produce then the bakery (through to the start of aisle 1)
-    const hall = this.layeredStore(1180, 4650, 2200, 1440, 2702, 2552);
-    if (hall) this.shelfZones.push([2702, 3570], [3780, 4650]);
+    const hall = this.layeredStore(1180, 4850, 2200, 1440, 2702, 2552);
+    if (hall) this.shelfZones.push([2702, 3570], [3980, 4850]);
     if (hall) {
       // the back row (scenery, set back and a little darker): bins, barrels and scales in produce,
       // bread baskets in the bakery
@@ -116,7 +116,7 @@ export class Level1Scene extends BaseLevel {
       for (const x of [2270, 2390, 2510]) this.backProp(x % 2 ? 'back-bread-1' : 'back-bread-0', x);
       this.backProp('fx-sp-barrels1', 2330, 0.5);
       // the hanging layer: pendant lamps, ferns and the section signs, on their own speed
-      this.hangingLayer(1180, 4650, [{ key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }, { key: 'sign-aisle-1', x: 3010 }, { key: 'sign-aisle-2', x: 4080 }], [1275, 2750, 3680]);
+      this.hangingLayer(1180, 4850, [{ key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }, { key: 'sign-aisle-1', x: 3010 }, { key: 'sign-aisle-2', x: 4280 }], [1275, 2750], [[3780 - 275, 3780 + 275]]);
       // into the aisles: the first end cap, on the back row, with its promo card
       this.backProp('endcap-sashay-promo', 2750, 1, false);
       // the cream pies: on the back row, just before the bins, with their promo card
@@ -131,8 +131,8 @@ export class Level1Scene extends BaseLevel {
       }
     }
     this.ground(1180, 2702, 0xa59f8f);
-    this.ground(2702, 4650, 0xa59f8f);
-    this.ground(4650, 7340, 0xa59f8f);
+    this.ground(2702, 4850, 0xa59f8f);
+    this.ground(4850, 7540, 0xa59f8f);
 
     // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
     this.checkpoint(1450);
@@ -163,8 +163,8 @@ export class Level1Scene extends BaseLevel {
       // the near aisle: stocked sections (scenery) around the empty ones (platforms, placed below)
       // the aisles: back (in shadow) and middle tiers, each aisle a run; between runs they swing
       this.aisleLayers([
-        { from: 2702, to: 3680, back: ['aisle-back-0', 'aisle-back-1', 'aisle-back-2', 'aisle-back-3'], mid: ['aisle-mid-0', 'aisle-mid-1'] },
-        { from: 3680, to: 4650, back: ['aisle2-back-0', 'aisle2-back-1'], mid: ['aisle2-mid-0', 'aisle2-mid-1'] },
+        { from: 2702, to: 3780, back: ['aisle-back-0', 'aisle-back-1', 'aisle-back-2', 'aisle-back-3'], mid: ['aisle-mid-0', 'aisle-mid-1'] },
+        { from: 3780, to: 4850, back: ['aisle2-back-0', 'aisle2-back-1'], mid: ['aisle2-mid-0', 'aisle2-mid-1'] },
       ]);
     }
     this.shopper(2790, 2740, 2870, 16);
@@ -174,30 +174,30 @@ export class Level1Scene extends BaseLevel {
     // the bag lesson: a Shamazon shopper you can't talk past, shelves on both sides to hide on
     this.bagLesson(3180);
     this.addPickup('ingredient', 3230, 128);
-    if (!this.turnCorner(3680, 'endcap-doo-side', 'endcap-doo-sign', 'gondola-end'))
-      this.endCap(3680, 'MOUNTAIN DOO\n24-PACKS', 'pyramid', 'for the kids. good luck.');
+    if (!this.turnCorner(3780, 'endcap-doo-side', 'endcap-doo-sign', 'gondola-end'))
+      this.endCap(3780, 'MOUNTAIN DOO\n24-PACKS', 'pyramid', 'for the kids. good luck.');
 
     // aisle 2: the cart baby, another ladder, browsers
-    this.checkpoint(3810);
+    this.checkpoint(4010);
     if (!hall) {
-      this.shelves(3830, 4680, 0xbf9a6b);
-      this.sign(4120, F - 112, 'AISLE 2: BAKING · PASTA · ONE (1) PACKET OF YEAST', 8, CSS.ink);
-    } else this.sign(4080, F - 124, 'pasta · one (1) packet of yeast', 7, '#e8d9a8').setDepth(0.05);
-    this.shopper(3940, 3890, 4010, 18);
-    this.cartBaby(4120);
-    this.platform(4200, 140, 70);
-    this.addPickup('coupon', 4235, 128);
-    this.wetFloor(4260);
-    this.ladderStocker(4360);
-    this.shopper(4460, 4420, 4520, 16, 'npc-kid');
-    this.shopper(4480, 4430, 4540, 16);
-    this.platform(4560, 140, 60);
-    this.addPickup('ingredient', 4590, 128);
-    this.endCap(4705, "HER-rero SASHAY'S\nshantay, you pay", 'cutout', 'chocolates, fierce');
+      this.shelves(4030, 4880, 0xbf9a6b);
+      this.sign(4320, F - 112, 'AISLE 2: BAKING · PASTA · ONE (1) PACKET OF YEAST', 8, CSS.ink);
+    } else this.sign(4280, F - 124, 'pasta · one (1) packet of yeast', 7, '#e8d9a8').setDepth(0.05);
+    this.shopper(4140, 4090, 4210, 18);
+    this.cartBaby(4320);
+    this.platform(4400, 140, 70);
+    this.addPickup('coupon', 4435, 128);
+    this.wetFloor(4460);
+    this.ladderStocker(4560);
+    this.shopper(4660, 4620, 4720, 16, 'npc-kid');
+    this.shopper(4680, 4630, 4740, 16);
+    this.platform(4760, 140, 60);
+    this.addPickup('ingredient', 4790, 128);
+    this.endCap(4905, "HER-rero SASHAY'S\nshantay, you pay", 'cutout', 'chocolates, fierce');
 
     // the butcher counter: the screen locks, the crowd steps out, the butcher throws three cuts over them
-    this.checkpoint(4780);
-    this.counterRound(4810, {
+    this.checkpoint(4980);
+    this.counterRound(5010, {
       title: 'BUTCHER COUNTER',
       worker: 'butcher',
       items: [
@@ -208,45 +208,45 @@ export class Level1Scene extends BaseLevel {
     });
 
     // aisle 3 (longer, more chaos): a low ladder to duckwalk under, two Shamazon shoppers, puddles
-    this.checkpoint(5240);
-    this.shelves(5260, 6100, 0x8fbf9a);
-    this.sign(5520, F - 112, 'AISLE 3: SNACKS FOR THE CAR RIDE HOME', 8, CSS.ink);
-    this.ladderStocker(5360, true);
-    this.addNpc(new AppShopper(this, 5520, F, 5440, 5640));
-    this.wetFloor(5690);
-    this.cartBaby(5810);
-    this.addNpc(new AppShopper(this, 5970, F, 5880, 6060));
-    this.platform(5480, 140, 70);
-    this.addPickup('coupon', 5515, 128);
-    this.addPickup('coffee', 5920, F - 52);
-    this.endCap(6125, '3 FOR $10\n1 FOR $4', 'stack', 'do the math. we did not.');
+    this.checkpoint(5440);
+    this.shelves(5460, 6300, 0x8fbf9a);
+    this.sign(5720, F - 112, 'AISLE 3: SNACKS FOR THE CAR RIDE HOME', 8, CSS.ink);
+    this.ladderStocker(5560, true);
+    this.addNpc(new AppShopper(this, 5720, F, 5640, 5840));
+    this.wetFloor(5890);
+    this.cartBaby(6010);
+    this.addNpc(new AppShopper(this, 6170, F, 6080, 6260));
+    this.platform(5680, 140, 70);
+    this.addPickup('coupon', 5715, 128);
+    this.addPickup('coffee', 6120, F - 52);
+    this.endCap(6325, '3 FOR $10\n1 FOR $4', 'stack', 'do the math. we did not.');
 
     // aisle 4: everything at once
-    this.checkpoint(6210);
-    this.mysteryBox(6270);
-    this.shelves(6230, 6820, 0xbf8fb5);
-    this.sign(6470, F - 112, 'AISLE 4: HOLIDAY · ALSO HALLOWEEN, STILL', 8, CSS.ink);
-    this.ladderStocker(6320);
-    this.shopper(6420, 6380, 6480, 20, 'family');
-    this.shopper(6440, 6390, 6500, 20, 'npc-kid');
-    this.wetFloor(6540);
-    this.ladderStocker(6650, true);
-    this.addNpc(new AppShopper(this, 6750, F, 6700, 6810));
-    this.platform(6380, 140, 60);
-    this.addPickup('ingredient', 6410, 128);
-    this.addPickup('coupon', 6590, F - 52);
+    this.checkpoint(6410);
+    this.mysteryBox(6470);
+    this.shelves(6430, 7020, 0xbf8fb5);
+    this.sign(6670, F - 112, 'AISLE 4: HOLIDAY · ALSO HALLOWEEN, STILL', 8, CSS.ink);
+    this.ladderStocker(6520);
+    this.shopper(6620, 6580, 6680, 20, 'family');
+    this.shopper(6640, 6590, 6700, 20, 'npc-kid');
+    this.wetFloor(6740);
+    this.ladderStocker(6850, true);
+    this.addNpc(new AppShopper(this, 6950, F, 6900, 7010));
+    this.platform(6580, 140, 60);
+    this.addPickup('ingredient', 6610, 128);
+    this.addPickup('coupon', 6790, F - 52);
 
     // self-checkout: the Lady in the Big Sunglasses (mini-boss). Checkpoint right before her cutscene.
-    this.checkpoint(6860);
-    this.selfCheckout(6890, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles']);
-    this.add.rectangle(7332, F - 30, 16, 60, SP_GREEN).setDepth(1);
+    this.checkpoint(7060);
+    this.selfCheckout(7090, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles']);
+    this.add.rectangle(7532, F - 30, 16, 60, SP_GREEN).setDepth(1);
   }
 
   // ---------- 3. Costmore parking lot (6520–10460) ----------
   private buildCostmoreLot(): void {
     const F = this.floorY;
-    const L = 7340;
-    const E = 11280;
+    const L = 7540;
+    const E = 11480;
     this.lotBackdrop(L, E);
     // ground, with potholes, each with room around it
     const holes = [L + 380, L + 1770, L + 3150];
@@ -500,16 +500,16 @@ export class Level1Scene extends BaseLevel {
       { f: 0.7, base: 176, tint: 0xb4a494, depth: 0.035, pick: (r: (typeof runs)[number]) => r.back },
       { f: 0.85, base: 189, tint: 0xe2d6ca, depth: 0.038, pick: (r: (typeof runs)[number]) => r.mid },
     ];
-    const VW = this.cameras.main.width / this.cameras.main.zoom;
-    const VPY = 118, Z = TUNE_AISLE.focal;
-    type Door = { f: number; base: number; tint: number; pos0: number; w: number; rtH: number; hinge: number; dir: number; flats: Phaser.GameObjects.Image[]; slices: Phaser.GameObjects.Image[]; angle: () => number };
+    const T = TUNE_AISLE, Z = T.focal, HZ = T.horizon;
+    type Door = { f: number; base: number; tint: number; pos0: number; w: number; rtH: number; hinge: number; cap: number; side: number; flats: Phaser.GameObjects.Image[]; slices: Phaser.GameObjects.Image[]; angle: () => number };
     const doors: Door[] = [];
     let n = 0;
     for (const t of tiers) {
       runs.forEach((run, ri) => {
         const keys = t.pick(run);
         if (!keys.every((k) => this.textures.exists(k))) return;
-        const p0 = this.layerX(run.from, t.f), p1 = this.layerX(run.to, t.f);
+        // each side stops at the end plate's edge (the plate is END px thick, behind the end cap)
+        const p0 = this.layerX(run.from, t.f) + (ri > 0 ? T.plateDepth : 0), p1 = this.layerX(run.to, t.f) - (ri < runs.length - 1 ? T.plateDepth : 0);
         const secs: { key: string; pos: number; w: number; h: number }[] = [];
         for (let pos = p0, i = 0; ; i++) {
           const key = keys[i % keys.length];
@@ -525,11 +525,11 @@ export class Level1Scene extends BaseLevel {
           for (const sct of secs) sct.pos += slack;
         }
         const flats = secs.map((sct) => this.add.image(Math.round(sct.pos), t.base, sct.key).setOrigin(0, 1).setScrollFactor(t.f, 1).setDepth(t.depth).setTint(t.tint));
-        // the hinge is the end cap in the middle of the gap: the aisle before it is the end cap's near
-        // side (seen until the turn passes 90°), the aisle after it is the far side (seen after 90°)
-        const hinges: { cap: number; dir: number; angle: () => number }[] = [];
-        if (ri < runs.length - 1) hinges.push({ cap: (run.to + runs[ri + 1].from) / 2, dir: -1, angle: () => this.turnPhi });
-        if (ri > 0) hinges.push({ cap: (runs[ri - 1].to + run.from) / 2, dir: 1, angle: () => 180 - this.turnPhi });
+        // the aisle before an end cap is the near face of the shelving it caps (seen until the turn
+        // passes 90°); the aisle after it is the far face (seen after 90°)
+        const hinges: { cap: number; side: number; angle: () => number }[] = [];
+        if (ri < runs.length - 1) hinges.push({ cap: (run.to + runs[ri + 1].from) / 2, side: -1, angle: () => this.turnPhi });
+        if (ri > 0) hinges.push({ cap: (runs[ri - 1].to + run.from) / 2, side: 1, angle: () => 180 - this.turnPhi });
         if (!hinges.length) return;
         const pos0 = secs[0].pos, w = Math.ceil(secs[secs.length - 1].pos + secs[secs.length - 1].w - pos0);
         const rtH = Math.max(...secs.map((g) => g.h));
@@ -540,41 +540,46 @@ export class Level1Scene extends BaseLevel {
         const N = Math.ceil(w / 6);
         for (const h of hinges) {
           const slices = Array.from({ length: N }, () => this.add.image(0, 0, tex).setOrigin(0, 0).setDepth(t.depth).setVisible(false));
-          doors.push({ f: t.f, base: t.base, tint: t.tint, pos0, w, rtH, hinge: this.layerX(h.cap, t.f), dir: h.dir, flats, slices, angle: h.angle });
+          doors.push({ f: t.f, base: t.base, tint: t.tint, pos0, w, rtH, hinge: this.layerX(h.cap, t.f), cap: h.cap, side: h.side, flats, slices, angle: h.angle });
         }
       });
     }
     const draw = () => {
       const V = this.cameras.main.worldView.x;
-      const vpx = VW / 2;
       // an aisle is flat only while no turn at either of its ends has started (angle 0)
       const turning = new Set(doors.filter((d) => d.angle() > 0).map((d) => d.flats));
       for (const d of doors) d.flats.forEach((im) => im.setVisible(!turning.has(d.flats)));
+      const phi = this.turnPhiShown(), r = Phaser.Math.DegToRad(phi);
+      const bx = Math.cos(r), bz = -Math.sin(r), vx = Math.sin(r), vz = Math.cos(r);
+      const half = T.capWidth / 2;
       for (const d of doors) {
         const th = d.angle();
         if (th <= 0 || th >= 90) { d.slices.forEach((im) => im.setVisible(false)); continue; }
-        const rad = Phaser.Math.DegToRad(th), cos = Math.cos(rad), sin = Math.sin(rad);
         const hx = this.layerScreen(d.hinge, d.f);
-        // a point on the shelf run, by its distance from the hinge: where it lands on screen, and how far back it is
-        const at = (u: number) => {
-          const dist = Math.abs(d.pos0 + u - d.hinge);
-          const s = Z / (Z + dist * sin);
-          return { x: vpx + (hx + d.dir * dist * cos - vpx) * s, s };
+        // a point on this face of the shelving, by its place along the run: out from the end cap's back
+        // (u, negative: back along the shelving) and across (v, this face's side of the shelving)
+        const at = (q: number) => {
+          const u = d.side < 0 ? d.pos0 + q - d.hinge : d.hinge - (d.pos0 + q);
+          const v = d.side * half;
+          const x = u * bx + v * vx, z = half + u * bz + v * vz;
+          const s = Z / (Z + z);
+          return { x: hx + x * s, s };
         };
+        const ends = [at(0), at(d.w)];
+        if (ends[1].x - ends[0].x < 0.3) { d.slices.forEach((im) => im.setVisible(false)); continue; } // turned away
         const c = Phaser.Display.Color.IntegerToColor(d.tint);
+        const shade = 1 - Math.sin(Phaser.Math.DegToRad(th)) * 0.35; // one shade for the whole face: no seams
+        const tint = Phaser.Display.Color.GetColor(c.red * shade, c.green * shade, c.blue * shade);
         const N = d.slices.length, du = Math.ceil(d.w / N);
         for (let i = 0; i < N; i++) {
           const u0 = i * du;
           if (u0 >= d.w) { d.slices[i].setVisible(false); continue; }
           const cw = Math.min(du, d.w - u0);
           const A = at(u0), B = at(u0 + cw), s = (A.s + B.s) / 2;
-          const top = VPY + (d.base - d.rtH - VPY) * s, bot = VPY + (d.base - VPY) * s;
-          const sx = Math.max(0.01, Math.abs(B.x - A.x) / cw), sy = (bot - top) / d.rtH;
-          // one shade for the whole run (strips shaded one by one show as seams), and each strip
-          // reaches a pixel into the next so no gap opens between them
-          const shade = 1 - sin * 0.35;
-          d.slices[i].setVisible(true).setCrop(u0, 0, Math.min(cw + 1, d.w - u0), d.rtH).setScale(sx, sy).setPosition(V + Math.min(A.x, B.x) - u0 * sx, top)
-            .setTint(Phaser.Display.Color.GetColor(c.red * shade, c.green * shade, c.blue * shade));
+          // heights shrink toward the horizon line where the floor meets the wall
+          const top = HZ + (d.base - d.rtH - HZ) * s, bot = HZ + (d.base - HZ) * s;
+          const sx = Math.max(0.01, (B.x - A.x) / cw), sy = (bot - top) / d.rtH;
+          d.slices[i].setVisible(true).setCrop(u0, 0, Math.min(cw + 1, d.w - u0), d.rtH).setScale(sx, sy).setPosition(V + A.x - u0 * sx, top).setTint(tint);
         }
       }
     };
@@ -585,54 +590,74 @@ export class Level1Scene extends BaseLevel {
 
   /** How far round the end cap you've come: 0 in the aisle before it, 180 in the aisle after. */
   private turnPhi = 0;
+  /** The turn as drawn: smooth, or snapped to a set of angles like hand-drawn frames. */
+  private turnPhiShown(): number {
+    const steps = TUNE_AISLE.turnSteps;
+    return steps > 0 ? Math.round(this.turnPhi / (180 / steps)) * (180 / steps) : this.turnPhi;
+  }
   private storeFloor?: Phaser.GameObjects.TileSprite;
 
   /**
-   * Turning the corner at the end of an aisle. The end cap is a D-shaped display bolted to the end of
-   * the shelving: flat back with the sign standing on it, rounded front stacked with cases. Walk up to
-   * it and the camera locks with Heavy T in the middle; walking on turns the end cap and the shelving
-   * together, 180°, so you see the end cap come round (side, front with the sign, other side) while
-   * the aisle you were in swings away and the next one swings in. Then the camera lets go. A clear
-   * breather: nothing to jump on, nobody about, and anyone chasing you lets it go.
+   * Turning the corner at the end of an aisle. The end cap is a D-shaped pyramid of Mountain Doo (cases,
+   * then cases, then cans) on the end of the shelving, its flat back against the shelving's steel end
+   * plate, the sign standing on posts along that back. Walk up to it and the camera locks with Heavy T
+   * in the middle; walking on turns the end cap and the shelving together, 180°: the end cap comes
+   * round (side, front with the sign, other side), the aisle you were in swings away round the plate's
+   * near edge and the next one swings in round its far edge. Then the camera lets go. It is always
+   * drawn as if from straight in front, so you never see its back. A clear breather: nothing to jump
+   * on, nobody about, nothing hanging overhead but the one fern over the end cap, and anyone chasing
+   * you lets it go.
    */
-  private turnCorner(capX: number, bodyKey: string, signKey: string, panelKey: string): boolean {
-    if (![bodyKey, signKey, panelKey].every((k) => this.textures.exists(k))) return false;
-    const T = TUNE_AISLE, F = this.floorY, VPY = 118;
-    const VW = this.cameras.main.width / this.cameras.main.zoom;
+  private turnCorner(capX: number, _bodyKey: string, signKey: string, panelKey: string): boolean {
+    const tierKeys = ['endcap-doo-tier0', 'endcap-doo-tier1', 'endcap-doo-tier2'];
+    if (![...tierKeys, signKey, panelKey].every((k) => this.textures.exists(k))) return false;
+    const T = TUNE_AISLE, F = this.floorY, VPY = 118, Z = T.focal;
     const tex = (k: string) => this.textures.get(k).getSourceImage() as { width: number; height: number };
-    const body = tex(bodyKey), sign = tex(signKey), panel = tex(panelKey);
-    const HB = body.height, W = T.capWidth, D = T.capBulge;
-    // the rounded front, in the end cap's own frame: u out from the flat back, v along it
-    const prof: { u: number; v: number }[] = [{ u: 0, v: -W / 2 }];
-    for (let i = 0; i <= T.capFacets; i++) {
-      const a = -Math.PI / 2 + (Math.PI * i) / T.capFacets;
-      prof.push({ u: T.capStraight + (D - T.capStraight) * Math.cos(a), v: (W / 2) * Math.sin(a) });
-    }
-    prof.push({ u: 0, v: W / 2 });
-    const faces = prof.slice(0, -1).map((p, i) => ({ p, q: prof[i + 1] })).filter((f) => Math.hypot(f.q.u - f.p.u, f.q.v - f.p.v) > 0.5);
-    let acc = 0;
-    const arcAt = faces.map((f) => { const a = acc; acc += Math.hypot(f.q.u - f.p.u, f.q.v - f.p.v); return a; });
-    const strips = (key: string, n: number, depth: number) => Array.from({ length: n }, () => this.add.image(0, 0, key).setOrigin(0, 0).setDepth(depth).setVisible(false));
-    const facePool = faces.map((f) => strips(bodyKey, Math.max(2, Math.ceil(Math.hypot(f.q.u - f.p.u, f.q.v - f.p.v) / 4)), 0.49));
-    const signPool = strips(signKey, 24, 0.47), panelPool = strips(panelKey, 16, 0.46);
-    const g = this.add.graphics().setDepth(0.475); // posts and the sign's back
-    const top = this.add.graphics().setDepth(0.495);
+    const sign = tex(signKey), panel = tex(panelKey);
+    const half = T.capWidth / 2;
+    // the pyramid: each tier a D (straight sides, then a rounded front), smaller and higher than the last
+    let y0 = F, depth = 0.488;
+    const tiers = tierKeys.map((key, k) => {
+      const t = tex(key), sc = [1, 0.78, 0.56][k];
+      const W = T.capWidth * sc, D = T.capBulge * sc;
+      const prof: { u: number; v: number }[] = [{ u: 0, v: -W / 2 }];
+      for (let i = 0; i <= T.capFacets; i++) {
+        const a = -Math.PI / 2 + (Math.PI * i) / T.capFacets;
+        prof.push({ u: T.capStraight * sc + (D - T.capStraight * sc) * Math.cos(a), v: (W / 2) * Math.sin(a) });
+      }
+      prof.push({ u: 0, v: W / 2 });
+      const faces = prof.slice(0, -1).map((p, i) => ({ p, q: prof[i + 1], len: Math.hypot(prof[i + 1].u - p.u, prof[i + 1].v - p.v) })).filter((f) => f.len > 0.5);
+      let acc = 0;
+      const arcAt = faces.map((f) => { const a0 = acc; acc += f.len; return a0; });
+      const pools = faces.map((f) => Array.from({ length: Math.max(2, Math.ceil(f.len / 4)) }, () => this.add.image(0, 0, key).setOrigin(0, 0).setDepth(depth).setVisible(false)));
+      const top = this.add.graphics().setDepth(depth + 0.001);
+      depth += 0.002;
+      const tier = { key, tw: t.width, th: t.height, yBot: y0, yTop: y0 - t.height, prof, faces, arcAt, pools, top };
+      y0 -= t.height;
+      return tier;
+    });
+    const stackTop = y0;
+    const strips = (key: string, n: number, d: number) => Array.from({ length: n }, () => this.add.image(0, 0, key).setOrigin(0, 0).setDepth(d).setVisible(false));
+    const signPool = strips(signKey, 1, 0.47), panelPool = strips(panelKey, 16, 0.46); // the sign in one piece: strips double up its lettering
+    const posts = this.add.graphics().setDepth(0.475);
+    // the fern over the end cap turns with it (it's the only thing hanging in view during the turn)
+    const fernKey = this.textures.exists('hang-fern-0') ? 'hang-fern-0' : undefined;
+    const fern = fernKey ? this.add.image(this.layerX(capX, 0.85), 30, fernKey).setOrigin(0.5, 0).setScrollFactor(0.85, 1).setDepth(0.046) : undefined;
+    if (fern) this.tweens.add({ targets: fern, angle: { from: -1.5, to: 1.5 }, duration: 2800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
     const draw = () => {
-      const V = this.cameras.main.worldView.x, cx = V + VW / 2, vpx = VW / 2;
-      const step = T.turnSteps > 0 ? 180 / T.turnSteps : 0;
-      const phi = step ? Math.round(this.turnPhi / step) * step : this.turnPhi;
-      const r = Phaser.Math.DegToRad(phi);
+      const V = this.cameras.main.worldView.x;
+      const phi = this.turnPhiShown(), r = Phaser.Math.DegToRad(phi);
       const bx = Math.cos(r), bz = -Math.sin(r), vx = Math.sin(r), vz = Math.cos(r); // out of the front; along the back
-      const world = (u: number, v: number) => ({ x: capX + u * bx + v * vx, z: T.capBack + u * bz + v * vz });
+      // seen from straight in front of the end cap, wherever the camera is: never its back
       const proj = (u: number, v: number, y: number) => {
-        const w = world(u, v), s = T.focal / (T.focal + w.z);
-        return { x: V + vpx + (w.x - cx) * s, y: VPY + (y - VPY) * s, s };
+        const x = u * bx + v * vx, z = half + u * bz + v * vz, s = Z / (Z + z);
+        return { x: capX + x * s, y: VPY + (y - VPY) * s, s };
       };
-      // one flat textured surface, from (u0,v0) to (u1,v1), between two heights, in strips
+      // one flat textured surface from (a) to (b), between two heights, drawn in overlapping strips
       const surface = (pool: Phaser.GameObjects.Image[], tw: number, th: number, a: { u: number; v: number }, b: { u: number; v: number }, yTop: number, yBot: number, tint: number, u0 = 0, uLen = tw) => {
         const P = proj(a.u, a.v, yBot), Q = proj(b.u, b.v, yBot);
-        if (Q.x - P.x < 0.3) { pool.forEach((im) => im.setVisible(false)); return false; }
+        if (Q.x - P.x < 0.3) { pool.forEach((im) => im.setVisible(false)); return; } // turned away from you
         const n = pool.length;
         pool.forEach((im, i) => {
           const t0 = i / n, t1 = (i + 1) / n;
@@ -642,36 +667,31 @@ export class Level1Scene extends BaseLevel {
           const sx = (B.x - A.x) / cw;
           im.setVisible(true).setCrop(c0, 0, Math.min(cw + 1, tw - c0), th).setScale(sx, (yB - yT) / th).setPosition(A.x - c0 * sx, yT).setTint(tint);
         });
-        return true;
       };
-      const half = W / 2 + 2;
-      // the end of the shelving, standing behind everything (its back is bolted to the shelving)
-      surface(panelPool, panel.width, panel.height, { u: -3, v: -half }, { u: -3, v: half }, F - panel.height, F, 0xd8d4d0);
-      // the sign on its posts along the flat back: edge-on from either aisle, full on from the front
-      const sTop = F - HB - T.signLift - sign.height, sBot = F - HB - T.signLift, sv = sign.width / 2;
-      g.clear();
-      for (const pv of [-(sv - 6), sv - 6]) {
-        const a = proj(-1, pv, F - HB), b = proj(-1, pv, sBot);
-        g.lineStyle(Math.max(1, 2 * a.s), 0x6e4a2e, 1).lineBetween(a.x, a.y, b.x, b.y);
+      // the shelving's steel end plate, the end cap's back against it
+      surface(panelPool, panel.width, panel.height, { u: -T.plateDepth, v: -half }, { u: -T.plateDepth, v: half }, F - panel.height, F, 0xd8d4d0);
+      // the sign on its posts along the back: edge-on from either aisle, full on halfway round
+      const sTop = stackTop - T.signLift - sign.height, sBot = stackTop - T.signLift, sv = sign.width / 2;
+      posts.clear();
+      const facingYou = proj(-1, sv, sBot).x - proj(-1, -sv, sBot).x > 0.3;
+      if (facingYou) for (const pv of [-(sv - 6), sv - 6]) {
+        const p0 = proj(-1, pv, stackTop), p1 = proj(-1, pv, sBot);
+        posts.lineStyle(Math.max(1, 2 * p0.s), 0x6e4a2e, 1).lineBetween(p0.x, p0.y, p1.x, p1.y);
       }
-      if (!surface(signPool, sign.width, sign.height, { u: -1, v: -sv }, { u: -1, v: sv }, sTop, sBot, 0xffffff)) {
-        // seen from behind: the plain back of the board
-        const corners = [proj(-1, sv, sTop), proj(-1, -sv, sTop), proj(-1, -sv, sBot), proj(-1, sv, sBot)];
-        if (Math.abs(corners[0].x - corners[1].x) > 0.3) g.fillStyle(0x4a3a2e, 1).fillPoints(corners.map((c) => new Phaser.Math.Vector2(c.x, c.y)), true);
+      surface(signPool, sign.width, sign.height, { u: -1, v: -sv }, { u: -1, v: sv }, sTop, sBot, 0xffffff);
+      // the pyramid, bottom tier up: its faces lit from the front, then its top
+      for (const tr of tiers) {
+        tr.faces.forEach((f, fi) => {
+          const nu = (f.q.v - f.p.v) / f.len, nv = -(f.q.u - f.p.u) / f.len; // outward, in the end cap's frame
+          const light = Phaser.Math.Clamp(0.62 + 0.45 * -(nu * bz + nv * vz), 0.5, 1.05);
+          const tint = Phaser.Display.Color.GetColor(Math.min(255, 240 * light), Math.min(255, 236 * light), Math.min(255, 228 * light));
+          surface(tr.pools[fi], tr.tw, tr.th, f.p, f.q, tr.yTop, tr.yBot, tint, tr.arcAt[fi], f.len);
+        });
+        const ring = tr.prof.map((p) => proj(p.u, p.v, tr.yTop)).map((p) => new Phaser.Math.Vector2(p.x, p.y));
+        tr.top.clear().fillStyle(0x2c4a26, 1).fillPoints(ring, true).lineStyle(1, 0x1a2c16, 1).strokePoints(ring, true);
       }
-      // the case stack round the front, lit from the front, then its top
-      faces.forEach((f, fi) => {
-        const du = f.q.u - f.p.u, dv = f.q.v - f.p.v, len = Math.hypot(du, dv);
-        // the face's outward direction in the world, and how much of it turns toward you
-        const nu = dv / len, nv = -du / len; // outward in the end cap's own frame
-        const nzw = nu * bz + nv * vz;
-        const light = Phaser.Math.Clamp(0.62 + 0.45 * -nzw, 0.5, 1.05);
-        const tint = Phaser.Display.Color.GetColor(Math.min(255, 240 * light), Math.min(255, 236 * light), Math.min(255, 228 * light));
-        surface(facePool[fi], body.width, body.height, f.p, f.q, F - HB, F, tint, arcAt[fi], len);
-      });
-      const ring = prof.map((p) => proj(p.u, p.v, F - HB));
-      top.clear().fillStyle(0x2c4a26, 1).fillPoints(ring.map((p) => new Phaser.Math.Vector2(p.x, p.y)), true)
-        .lineStyle(1, 0x1a2c16, 1).strokePoints(ring.map((p) => new Phaser.Math.Vector2(p.x, p.y)), true);
+      void V;
+      if (fern) fern.setScale(0.72 + 0.28 * Math.abs(Math.cos(r)), 1).setFlipX(phi > 90);
     };
 
     // the turn itself: lock the camera on Heavy T at the end cap; walking turns the end cap instead
@@ -726,7 +746,7 @@ export class Level1Scene extends BaseLevel {
    * The hanging layer (0.85): copper pendant lamps with warm light pools under them, macrame ferns in
    * between, and the big section signs on chains. Moving at its own speed breaks up the wall behind.
    */
-  private hangingLayer(x1: number, x2: number, signs: { key: string; x: number }[], clear: number[] = []): void {
+  private hangingLayer(x1: number, x2: number, signs: { key: string; x: number }[], clear: number[] = [], clearRanges: [number, number][] = []): void {
     if (!this.textures.exists('hang-lamp')) return;
     const f = 0.85, TOP = 30;
     const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, this.worldHeight).createGeometryMask();
@@ -734,6 +754,7 @@ export class Level1Scene extends BaseLevel {
     let i = 0;
     for (let x = x1 + 30; x < x2 + 60; x += 58, i++) {
       if (signAt.some((sx) => Math.abs(sx - x) < 70)) continue; // room for the signs
+      if (clearRanges.some(([a, b]) => x >= a && x <= b)) continue; // kept out of view (a corner turn)
       const L = this.layerX(x, f);
       if (i % 3 === 2 && this.textures.exists('hang-fern-0')) {
         const fern = this.add.image(L, TOP, i % 2 ? 'hang-fern-1' : 'hang-fern-0').setOrigin(0.5, 0).setScrollFactor(f, 1).setDepth(0.046).setMask(mask);
