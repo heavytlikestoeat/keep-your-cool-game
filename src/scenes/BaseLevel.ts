@@ -270,7 +270,65 @@ export abstract class BaseLevel extends Phaser.Scene {
   /** The stretches of the level covered by a painted backdrop plate. */
   private plates: [number, number][] = [];
   protected plated(x1: number, x2: number): boolean {
-    return this.plates.some(([a, b]) => x1 >= a - 1 && x2 <= b + 1);
+    // covered by the union of the plates (two plates side by side cover a ground that spans both)
+    let reach = x1;
+    const sorted = [...this.plates].sort((p, q) => p[0] - q[0]);
+    for (const [a, b] of sorted) {
+      if (a - 1 > reach) break;
+      reach = Math.max(reach, b + 1);
+      if (reach >= x2) return true;
+    }
+    return reach >= x2;
+  }
+
+  /**
+   * The far layer (Street Fighter style): wall bays drawn straight-on, all sharing one horizon,
+   * repeated across world x1–x2 and scrolling at `factor` of the camera speed for depth. Only shows
+   * inside x1–x2 (a world-space mask), so a section's wall hands off cleanly to the next one.
+   * `wallH` is how much of each bay is wall; the rest of the screen below it is the near floor band.
+   */
+  protected farWall(keys: string[], x1: number, x2: number, opts: { factor?: number; wallH?: number; floorKey?: string; floorColor?: number } = {}): boolean {
+    if (!keys.every((k) => this.textures.exists(k))) return false;
+    const f = opts.factor ?? 0.8;
+    const wallH = opts.wallH ?? 176;
+    const viewW = this.cameras.main.width / this.cameras.main.zoom;
+    const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, this.worldHeight).createGeometryMask();
+    // layer x where the wall is visible: camera scroll s runs from x1 - viewW to x2; screen = L - s*f
+    const from = (x1 - viewW) * f;
+    const to = x2 * f + viewW;
+    let i = 0;
+    for (let L = from; L < to; i++) {
+      const key = keys[i % keys.length];
+      const img = this.add.image(Math.round(L), 0, key).setOrigin(0, 0).setScrollFactor(f, 1).setDepth(0.02);
+      img.setCrop(0, 0, img.width, wallH).setMask(mask);
+      L += img.width;
+    }
+    // the near floor band, wall base to the bottom of the screen, moving with you
+    const band = this.worldHeight - wallH;
+    if (opts.floorKey && this.textures.exists(opts.floorKey)) {
+      this.add.tileSprite(x1, wallH, x2 - x1, band, opts.floorKey).setOrigin(0, 0).setDepth(0.03);
+    } else {
+      this.add.rectangle((x1 + x2) / 2, wallH + band / 2, x2 - x1, band, opts.floorColor ?? PALETTE.floor).setDepth(0.03);
+    }
+    this.plates.push([x1, x2]);
+    return true;
+  }
+
+  /** A fixture standing on the floor (mid layer), drawn in front of the wall and behind the characters. */
+  protected fixture(key: string, x: number, opts: { y?: number; flip?: boolean; depth?: number } = {}): Phaser.GameObjects.Image | null {
+    if (!this.textures.exists(key)) return null;
+    return this.add.image(x, opts.y ?? this.floorY + 2, key).setOrigin(0.5, 1).setFlipX(!!opts.flip).setDepth(opts.depth ?? 0.5);
+  }
+
+  /** Foreground pieces (a pillar, hanging plants) sliding past in front of everything, a bit faster than you. */
+  protected foreground(key: string, xs: number[], factor = 1.3): void {
+    if (!this.textures.exists(key)) return;
+    const viewW = this.cameras.main.width / this.cameras.main.zoom;
+    for (const x of xs) {
+      // pass in front of the player when the camera centres on world x
+      const s = x - viewW / 2;
+      this.add.image(s * factor + viewW / 2, this.worldHeight, key).setOrigin(0.5, 1).setScrollFactor(factor, 1).setDepth(60);
+    }
   }
 
   /**

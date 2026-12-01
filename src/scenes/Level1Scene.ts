@@ -50,11 +50,13 @@ export class Level1Scene extends BaseLevel {
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
   private buildStolePaycheckLot(): void {
     const F = this.floorY;
-    // the painted lot: the street corner and lot, then the storefront, its doors lined up on the way in
-    // (the entrance plate starts at its brick pillar; its doors end where the store starts, at 900)
-    const painted = this.backdrop('bg-sp-lot', 0, 735) && this.backdrop('bg-sp-entrance', 735, 165, 30);
+    // layered lot: the street far behind (slow), the asphalt band, then the storefront as a fixture,
+    // cropped at its brick pillar so the building ends where the store starts (900)
+    const painted = this.farWall(['bg-sp-street'], 0, 900, { factor: 0.5, floorKey: 'floor-street' });
     if (!painted) this.lotBackdrop(0, 900);
-    this.sign(120, F - 74, 'STOLE PAYCHECK PARKING\n(compact cars only. so, none)', 8, CSS.ink);
+    const front = this.fixture('fx-sp-storefront', 900 - 81, { y: F - 18 });
+    front?.setCrop(0, 0, 162, front.height);
+    this.sign(120, F - 74, 'STOLE PAYCHECK PARKING\n(compact cars only. so, none)', 8, CSS.ink, CSS.paper);
 
     this.ground(0, 620, 0x5d6168);
     this.pothole(620);
@@ -86,25 +88,33 @@ export class Level1Scene extends BaseLevel {
     this.addPickup('coupon', 635, F - 56); // over the potholes
     this.addPickup('coupon', 775, F - 56);
 
-    // the store front
-    this.add.rectangle(875, F - 90, 50, 180, SP_GREEN).setDepth(0);
-    this.sign(875, F - 150, 'STOLE\nPAYCHECK', 11, CSS.paper, SP_GREEN_CSS);
-    this.sign(875, F - 112, 'organic-ish', 8, CSS.paper);
+    // the store front (greybox, if the art is missing)
+    if (!front) {
+      this.add.rectangle(875, F - 90, 50, 180, SP_GREEN).setDepth(0);
+      this.sign(875, F - 150, 'STOLE\nPAYCHECK', 11, CSS.paper, SP_GREEN_CSS);
+    }
   }
 
   // ---------- 2. Stole Paycheck (900–6520) ----------
   private buildStolePaycheck(): void {
     const F = this.floorY;
     this.add.rectangle(3710, F - 80, 5620, 160, 0xeef0e6).setDepth(0);
-    // the painted produce section (through to the start of aisle 1)
-    this.backdrop('bg-sp-produce', 900);
-    this.backdrop('bg-sp-produce-end', 1668);
+    // the layered produce hall (through to the start of aisle 1): brick bays behind, stands in front
+    const hall = this.farWall(['bg-sp-wall-a', 'bg-sp-wall-b', 'bg-sp-wall-b', 'bg-sp-wall-a', 'bg-sp-wall-b'], 900, 2052, { factor: 0.8, floorKey: 'floor-sp' });
+    if (hall) {
+      const stands: [string, number, boolean?][] = [
+        ['fx-sp-table1', 1040], ['fx-sp-barrels1', 1215], ['fx-sp-table2', 1375, true], ['fx-sp-barrels2', 1600],
+        ['fx-sp-table1', 1700, true], ['fx-sp-barrels1', 1905, true], ['fx-sp-table2', 1990],
+      ];
+      for (const [k, x, flip] of stands) this.fixture(k, x, { flip, y: F - 6 })?.setScale(0.62);
+      this.foreground('fg-sp-pillar', [1130, 1560, 1960]);
+    }
     this.ground(900, 2052, 0xa59f8f);
     this.ground(2052, 6520, 0xa59f8f);
 
     // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
     this.checkpoint(950);
-    for (let x = 1000; x < 1960; x += 70) this.add.rectangle(x, F - 120, 60, 10, SP_GREEN).setDepth(0).setAlpha(0.8);
+    if (!hall) for (let x = 1000; x < 1960; x += 70) this.add.rectangle(x, F - 120, 60, 10, SP_GREEN).setDepth(0).setAlpha(0.8);
     this.sign(1450, F - 128, 'PRODUCE', 12, SP_GREEN_CSS);
     this.produceStocker(1160);
     this.shopper(1300, 1250, 1360, 16);
