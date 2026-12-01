@@ -10,8 +10,8 @@ sky = Image.open('assets/backdrops/bg-sky.png').convert('RGBA'); sk = Image.open
 L = Image.open('assets/backdrops/bg-l-track.png'); trs = Image.open('assets/backdrops/l-train.png')
 tr = [trs.crop((0, 0, trs.width, 26)), trs.crop((0, 26, trs.width, 52))]
 nb = Image.open('art/neighborhood/bg-neighborhood.png')
-cars = [Image.open(f'assets/backdrops/car-{i}.png') for i in range(12)]
-random.seed(3); order = [0, 7, 4, 2, 9, 5, 1, 10, 3, 8, 6, 11, 0, 4, 7, 2, 9, 1]
+cars = [Image.open(f'assets/backdrops/car-{i}.png') for i in range(12)] + [Image.open('assets/backdrops/prop-dibs.png')]
+random.seed(3); order = [0, 7, 4, 2, 9, 12, 5, 1, 10, 3, 8, 6, 11, 0, 4, 7, 2, 9, 1]
 PITCH = 70
 ht = Image.open('assets/sprites/heavy-t.png').crop((0, 0, 48, 64))
 def asphalt(f):
@@ -55,5 +55,5 @@ frames = []
 for n, s in enumerate(range(0, 517, 6)):
     frames.append(frame(s, n).convert('RGB').resize((768, 432), Image.NEAREST))
 frames[0].save('/tmp/lot.gif', save_all=True, append_images=frames[1:], duration=60, loop=0)
-frames[30].save('/tmp/lot-still.png')
+frames[int(sys.argv[2]) if len(sys.argv) > 2 else 30].save('/tmp/lot-still.png')
 print('ok')

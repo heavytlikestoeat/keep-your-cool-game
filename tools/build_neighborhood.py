@@ -11,5 +11,11 @@ row = Image.new('RGBA', (W, 216), (0, 0, 0, 0)); x = 0
 for k in order:
     if k: row.alpha_composite(ims[k], (x, BASE - ims[k].height)); x += ims[k].width
     else: x += GAP
+# the Chicago street sign on the corner of the first cross street
+x = 0
+for k in order:
+    if k is None:
+        sg = Image.open('assets/backdrops/prop-streetsign.png'); row.alpha_composite(sg, (x - 20, BASE - sg.height)); break
+    x += ims[k].width
 row.save('art/neighborhood/bg-neighborhood.png')
 print(W)
