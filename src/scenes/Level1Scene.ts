@@ -262,7 +262,7 @@ export class Level1Scene extends BaseLevel {
     const F = this.floorY;
     const L = 7980;
     const E = 11920;
-    this.lotBackdrop(L, E);
+    if (!this.costmoreLot(L, E)) this.lotBackdrop(L, E);
     // ground, with potholes, each with room around it
     const holes = [L + 380, L + 1770, L + 3150];
     let gx = L;
@@ -274,13 +274,20 @@ export class Level1Scene extends BaseLevel {
     this.ground(gx, E, 0x5d6168);
 
     // walking out of Stole Paycheck: a car races straight at you (cutscene), then a checkpoint
-    this.lotIntro(L + 150);
+    this.lotIntro(L + 150, 'car-douche-front'); // the douchiest car in the lot
     this.checkpoint(L + 290);
 
     // row A: 14 spots. Backers at the start and two at the end, one space holder in the middle.
     const rowA = L + 460;
     this.sign(rowA + 120, F - 96, 'COSTMORE PARKING · ROW A', 8, CSS.ink);
-    this.parkedRow(rowA, ['backer', 'car', 'car', 'car', 'car', 'car', 'car', 'dibs', 'car', 'car', 'car', 'car', 'backer', 'backer']);
+    // Costmore money: knockoff G-wagons, Teslas, Audi Qs, 7 Series, S-Classes; the occasional clunker
+    const CM: { key: string; tint: number }[] = [
+      [0, 0x2a2a2e], [1, 0xe8e8e8], [2, 0x7a7f88], [3, 0x2c3a5a], [4, 0xb8bcc2], [5, 0xe0e0e0], [6, 0xb83a3a], [7, 0x303034],
+      [8, 0xc8b890], [9, 0x8aa88a], [10, 0xeeeae0], [11, 0x2a2a30], [12, 0xc8a878], [13, 0x34406a], [14, 0x55585e], [15, 0xe4e4e4],
+    ].map(([i, tint]) => ({ key: `cm-car-${i}`, tint }));
+    const pick = (...ids: number[]) => ids.map((i) => CM[i]);
+    this.parkedRow(rowA, ['backer', 'car', 'car', 'car', 'car', 'car', 'car', 'dibs', 'car', 'car', 'car', 'car', 'backer', 'backer'], 64,
+      pick(0, 1, 3, 2, 4, 8, 5, 0, 6, 11, 13, 15, 7, 12));
     this.addPickup('coupon', rowA + 64 * 4, F - 14);
     this.addPickup('coupon', rowA + 64 * 10, F - 14);
 
@@ -291,7 +298,8 @@ export class Level1Scene extends BaseLevel {
     this.checkpoint(L + 1700);
     const rowB = L + 1900;
     this.sign(rowB + 120, F - 96, 'ROW B · (B is for "bring snacks")', 8, CSS.ink);
-    this.parkedRow(rowB, ['backer', 'car', 'car', 'car', 'car', 'car', 'dibs', 'car', 'car', 'car', 'car', 'car', 'backer', 'backer']);
+    this.parkedRow(rowB, ['backer', 'car', 'car', 'car', 'car', 'car', 'dibs', 'car', 'car', 'car', 'car', 'car', 'backer', 'backer'], 64,
+      pick(14, 10, 0, 7, 9, 1, 0, 3, 15, 2, 4, 6, 12, 11));
     this.addPickup('coffee', rowB + 64 * 3, F - 60);
     this.addPickup('coupon', rowB + 64 * 9, F - 14);
 
@@ -1381,6 +1389,44 @@ export class Level1Scene extends BaseLevel {
 
 
   /** A parking lot: pale sky band, parked cars and light poles in the background. */
+  /**
+   * The Costmore lot in layers, at Clybourn & Diversey at dusk (world x1–x2): the evening sky 0.05, the
+   * skyline 0.15 (dimmed for the hour), the block across the lot 0.45 (river lofts, Lathrop Homes, the
+   * Diversey bridge over the North Branch, BEST BYE, the street sign), dusk asphalt, and the lot's lights
+   * (0.8) just come on, each with its warm pool on the asphalt.
+   */
+  private costmoreLot(x1: number, x2: number): boolean {
+    if (!['bg-sky-dusk', 'bg-clybourn', 'bg-skyline'].every((k) => this.textures.exists(k))) return false;
+    const VW = this.cameras.main.width / this.cameras.main.zoom, H = this.worldHeight;
+    const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, H).createGeometryMask();
+    const strip = (key: string, f: number, y: number, depth: number, tint?: number) => {
+      const t = this.add.tileSprite(this.layerStart(x1, f) - VW, y, (x2 - x1) * f + VW * 3, this.textures.get(key).getSourceImage().height, key)
+        .setOrigin(0, 0).setScrollFactor(f, 1).setDepth(depth).setMask(mask);
+      if (tint !== undefined) t.setTint(tint);
+    };
+    strip('bg-sky-dusk', 0.05, 0, 0.01);
+    strip('bg-skyline', 0.15, -64, 0.011, 0x8c88c4);
+    strip('bg-clybourn', 0.45, -14, 0.014);
+    // the asphalt, darker toward you, a little of the dusk on it far off
+    const g = this.add.graphics().setDepth(0.013).setMask(mask);
+    for (let y = 166; y < H; y++) {
+      const t = (y - 166) / (H - 166);
+      g.fillStyle(Phaser.Display.Color.GetColor(Math.round(96 - 46 * t), Math.round(88 - 44 * t), Math.round(104 - 46 * t)), 1).fillRect(x1, y, x2 - x1, 1);
+    }
+    // the lot's lights, just come on
+    if (this.textures.exists('cm-lightpole')) {
+      const f = 0.8;
+      for (let x = x1 + 140; x < x2 - 60; x += 250) {
+        const L = this.layerX(x, f);
+        this.add.ellipse(L, 190, 90, 12, 0xffa860, 0.22).setScrollFactor(f, 1).setDepth(0.0135).setBlendMode(Phaser.BlendModes.ADD).setMask(mask);
+        this.add.image(L, 190, 'cm-lightpole').setOrigin(0.5, 1).setScrollFactor(f, 1).setDepth(0.016).setMask(mask);
+        for (const hx of [-14, 12]) this.add.image(L + hx, 190 - 125, 'cm-lightglow').setOrigin(0.5, 0).setScrollFactor(f, 1).setDepth(0.0161).setBlendMode(Phaser.BlendModes.ADD).setMask(mask);
+      }
+    }
+    this.markPlated(x1, x2);
+    return true;
+  }
+
   private lotBackdrop(x1: number, x2: number): void {
     const F = this.floorY;
     this.add.rectangle((x1 + x2) / 2, F - 60, x2 - x1, 120, 0xdfe3ea).setDepth(0);
