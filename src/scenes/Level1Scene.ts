@@ -104,7 +104,7 @@ export class Level1Scene extends BaseLevel {
     const F = this.floorY;
     this.add.rectangle(4570, F - 80, 6360, 160, 0xeef0e6).setDepth(0);
     // the layered store interior, produce then the bakery (through to the start of aisle 1)
-    const hall = this.layeredStore(1180, 4850, 2200, 1440, 2702, 2552);
+    const hall = this.layeredStore(1180, 5430, 2200, 1440, 2702, 2552);
     if (hall) this.shelfZones.push([2702, 3570], [3980, 4850]);
     if (hall) {
       // the back row (scenery, set back and a little darker): bins, barrels and scales in produce,
@@ -116,7 +116,7 @@ export class Level1Scene extends BaseLevel {
       for (const x of [2270, 2390, 2510]) this.backProp(x % 2 ? 'back-bread-1' : 'back-bread-0', x);
       this.backProp('fx-sp-barrels1', 2330, 0.5);
       // the hanging layer: pendant lamps, ferns and the section signs, on their own speed
-      this.hangingLayer(1180, 4850, [{ key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }, { key: 'sign-aisle-1', x: 3010 }, { key: 'sign-aisle-2', x: 4280 }], [1275, 2750], [[3780 - 275, 3780 + 275]]);
+      this.hangingLayer(1180, 5430, [{ key: 'sign-butcher', x: 5202 }, { key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }, { key: 'sign-aisle-1', x: 3010 }, { key: 'sign-aisle-2', x: 4280 }], [1275, 2750], [[3780 - 275, 3780 + 275], [4990, 5070], [5320, 5415]]); // the turn, and the butcher's chalkboards
       // into the aisles: the first end cap, on the back row, with its promo card
       this.backProp('endcap-sashay-promo', 2750, 1, false);
       // the cream pies: on the back row, just before the bins, with their promo card
@@ -132,7 +132,8 @@ export class Level1Scene extends BaseLevel {
     }
     this.ground(1180, 2702, 0xa59f8f);
     this.ground(2702, 4850, 0xa59f8f);
-    this.ground(4850, 7540, 0xa59f8f);
+    this.ground(4850, 5430, 0xa59f8f);
+    this.ground(5430, 7540, 0xa59f8f);
 
     // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
     this.checkpoint(1450);
@@ -193,13 +194,14 @@ export class Level1Scene extends BaseLevel {
     this.shopper(4680, 4630, 4740, 16);
     this.platform(4760, 140, 60);
     this.addPickup('ingredient', 4790, 128);
-    this.endCap(4905, "HER-rero SASHAY'S\nshantay, you pay", 'cutout', 'chocolates, fierce');
+    if (!hall) this.endCap(4905, "HER-rero SASHAY'S\nshantay, you pay", 'cutout', 'chocolates, fierce'); // (the Sashay's joke opens aisle 1 now)
 
     // the butcher counter: the screen locks, the crowd steps out, the butcher throws three cuts over them
     this.checkpoint(4980);
     this.counterRound(5010, {
       title: 'BUTCHER COUNTER',
       worker: 'butcher',
+      dressed: hall ? { cases: ['butcher-case-0', 'butcher-case-1', 'butcher-case-2'], tile: 'butcher-tile', boards: ['butcher-board-l', 'butcher-board-r'] } : undefined,
       items: [
         { kind: 'meat', key: 'meat-rib', call: 'PRIME RIB!' },
         { kind: 'meat', key: 'meat-turkey', call: 'TURKEY!' },

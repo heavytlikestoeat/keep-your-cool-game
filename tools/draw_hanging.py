@@ -94,3 +94,8 @@ print('ok')
 
 sign('1 CEREAL', 'assets/backdrops/sign-aisle-1.png', leaf)
 sign('2 BAKING', 'assets/backdrops/sign-aisle-2.png', wheat)
+def cleaver(P, cx, cy):  # a little cleaver
+    for a in range(-2, 2):
+        for b in range(-2, 1): P[cx + a, cy + b] = (200, 204, 210, 255)
+    for b in range(1, 4): P[cx + 1, cy + b] = (112, 72, 46, 255)
+sign('BUTCHER', 'assets/backdrops/sign-butcher.png', cleaver, board=(150, 40, 36, 255))

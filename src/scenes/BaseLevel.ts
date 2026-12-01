@@ -905,6 +905,8 @@ export abstract class BaseLevel extends Phaser.Scene {
       items: { kind: PickupKind; key: string; call: string }[];
       shufflers?: number;
       tint?: number;
+      /** painted art for the counter: the cases across the front, the tiled backsplash, two boards on it (the title hangs in the level's own hanging layer) */
+      dressed?: { cases: string[]; tile: string; boards: [string, string] };
     },
   ): void {
     const F = this.floorY;
@@ -912,12 +914,24 @@ export abstract class BaseLevel extends Phaser.Scene {
     const x2 = x1 + W;
     const mid = (x1 + x2) / 2;
     // back layer: a long counter across the screen, the worker pacing behind it
-    this.add.rectangle(mid, F - 86, W - 24, 10, opts.tint ?? 0xb5473a).setDepth(0.2);
-    this.add.rectangle(mid, F - 70, W - 24, 24, 0xf2f0ea).setDepth(0.2).setStrokeStyle(1, PALETTE.ink);
+    const dressed = opts.dressed && [...opts.dressed.cases, opts.dressed.tile, ...opts.dressed.boards].every((k) => this.textures.exists(k)) ? opts.dressed : undefined;
+    if (dressed) {
+      // the tiled wall behind him, the boards on it, and the cases across the front (they hide his legs)
+      this.add.tileSprite(x1 + 10, F - 152, W - 20, 62, dressed.tile).setOrigin(0, 0).setDepth(0.042); // behind the lamps and the hanging sign
+      this.add.image(x1 + 22, F - 146, dressed.boards[0]).setOrigin(0, 0).setDepth(0.043);
+      this.add.image(x2 - 22, F - 146, dressed.boards[1]).setOrigin(1, 0).setDepth(0.043);
+      const ws = dressed.cases.map((k) => this.textures.get(k).getSourceImage().width);
+      const total = ws.reduce((a, b) => a + b, 0) + 4 * (ws.length - 1);
+      let cx = mid - total / 2;
+      dressed.cases.forEach((k, i) => { this.add.image(Math.round(cx), F - 52, k).setOrigin(0, 1).setDepth(0.2); cx += ws[i] + 4; });
+    } else {
+      this.add.rectangle(mid, F - 86, W - 24, 10, opts.tint ?? 0xb5473a).setDepth(0.2);
+      this.add.rectangle(mid, F - 70, W - 24, 24, 0xf2f0ea).setDepth(0.2).setStrokeStyle(1, PALETTE.ink);
+    }
     // a drawn worker (the butcher) is big: his legs hide behind the counter and the sign sits above his hat
     const sheet = `${opts.worker}-sp`;
     const drawn = this.textures.exists(sheet) && this.anims.exists(`${opts.worker}-idle`);
-    this.sign(mid, F - (drawn ? 158 : 124), opts.title, 12, CSS.coral);
+    if (!dressed) this.sign(mid, F - (drawn ? 158 : 124), opts.title, 12, CSS.coral);
     const worker = drawn
       ? this.add.sprite(mid, F - 74, sheet, 0).setOrigin(0.5, 1).setDepth(0.1).play(`${opts.worker}-idle`)
       : this.add.image(mid, F - 82, opts.worker).setOrigin(0.5, 1).setDepth(0.1).setScale(0.8);
