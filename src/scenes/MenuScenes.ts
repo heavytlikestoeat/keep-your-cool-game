@@ -124,15 +124,16 @@ export class SnapScene extends Phaser.Scene {
 
 /** Playtesting: start Level 1 at any section (the checkpoint signs). */
 const JUMPS: { name: string; x: number; chaseSkip?: number }[] = [
+  // (keep these in step with Level1Scene: the store and Costmore move when sections get room)
   { name: 'Stole Paycheck lot', x: 40 },
   { name: 'Stole Paycheck store', x: 962 },
-  { name: 'Butcher counter', x: 3972 },
-  { name: 'Sunglasses Lady', x: 6052 },
-  { name: 'Costmore lot', x: 6822 },
-  { name: 'Costmore store', x: 10502 },
-  { name: 'Freezers + trains', x: 14162 },
-  { name: 'Chicken chase', x: 17272 },
-  { name: 'Chase: last stretch', x: 17272, chaseSkip: 0.72 },
+  { name: 'Butcher counter', x: 4972 }, // its checkpoint (4980)
+  { name: 'Sunglasses Lady', x: 7382 }, // the self-checkout checkpoint (7390)
+  { name: 'Costmore lot', x: 7884 }, // in the exit doors, so the near miss plays as you walk out
+  { name: 'Costmore store', x: 11962 }, // C + 42
+  { name: 'Freezers + trains', x: 15622 }, // C + 3702
+  { name: 'Chicken chase', x: 18732 }, // C + 6812
+  { name: 'Chase: last stretch', x: 18732, chaseSkip: 0.72 },
 ];
 
 export class JumpScene extends Phaser.Scene {
