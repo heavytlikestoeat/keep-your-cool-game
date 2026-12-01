@@ -684,8 +684,27 @@ export class Level1Scene extends BaseLevel {
     // the back row in front of them, a little darker: a scale and barrels in produce, bread in the bakery
     const back: [string, number][] = [['back-scale', 60], ['back-bread-0', bakeryAt + 40], ['back-scale', 150]];
     for (const [k, kx] of back) if (this.textures.exists(k)) rt.draw(k, kx, H - 34 - h(k), 1, 0xc9b8a6);
-    // the section signs hanging over them
-    for (const [k, cx] of [['sign-produce', bakeryAt / 2], ['sign-bakery', (bakeryAt + W) / 2]] as [string, number][])
+    // the hanging layer, like the real one: lamps at three heights with their light, ferns between,
+    // the section signs over each section
+    const TOP = 30;
+    if (this.textures.exists('hang-lamp'))
+      [36, 176, 262, 300, 436].forEach((lx, i) => {
+        if (lx > W - 6) return;
+        const rimY = TOP + 44 + [0, 18, 9][i % 3];
+        if (this.textures.exists('hang-glow')) {
+          const glow = this.make.image({ x: lx, y: rimY - 6, key: 'hang-glow' }, false).setOrigin(0.5, 0).setBlendMode(Phaser.BlendModes.ADD);
+          rt.draw(glow); glow.destroy();
+        }
+        const lamp = this.make.image({ x: lx, y: rimY + 6, key: 'hang-lamp' }, false).setOrigin(0.5, 1);
+        lamp.setCrop(0, lamp.height - (rimY + 6 - TOP), lamp.width, rimY + 6 - TOP);
+        rt.draw(lamp); lamp.destroy();
+      });
+    for (const [k, fx] of [['hang-fern-0', 220], ['hang-fern-1', 380]] as [string, number][])
+      if (this.textures.exists(k) && fx < W - 10) {
+        const fern = this.make.image({ x: fx, y: TOP, key: k }, false).setOrigin(0.5, 0);
+        rt.draw(fern); fern.destroy();
+      }
+    for (const [k, cx] of [['sign-produce', bakeryAt / 2 - 20], ['sign-bakery', (bakeryAt + W) / 2 + 30]] as [string, number][])
       if (this.textures.exists(k)) rt.draw(k, Math.round(cx - w(k) / 2), 24);
     rt.saveTexture(KEY);
     return KEY;
