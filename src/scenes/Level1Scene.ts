@@ -50,7 +50,10 @@ export class Level1Scene extends BaseLevel {
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
   private buildStolePaycheckLot(): void {
     const F = this.floorY;
-    this.lotBackdrop(0, 900);
+    // the painted lot: the street corner and lot, then the storefront, its doors lined up on the way in
+    // (the entrance plate starts at its brick pillar; its doors end where the store starts, at 900)
+    const painted = this.backdrop('bg-sp-lot', 0, 735) && this.backdrop('bg-sp-entrance', 735, 165, 30);
+    if (!painted) this.lotBackdrop(0, 900);
     this.sign(120, F - 74, 'STOLE PAYCHECK PARKING\n(compact cars only. so, none)', 8, CSS.ink);
 
     this.ground(0, 620, 0x5d6168);
@@ -93,7 +96,11 @@ export class Level1Scene extends BaseLevel {
   private buildStolePaycheck(): void {
     const F = this.floorY;
     this.add.rectangle(3710, F - 80, 5620, 160, 0xeef0e6).setDepth(0);
-    this.ground(900, 6520, 0xa59f8f);
+    // the painted produce section (through to the start of aisle 1)
+    this.backdrop('bg-sp-produce', 900);
+    this.backdrop('bg-sp-produce-end', 1668);
+    this.ground(900, 2052, 0xa59f8f);
+    this.ground(2052, 6520, 0xa59f8f);
 
     // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
     this.checkpoint(950);

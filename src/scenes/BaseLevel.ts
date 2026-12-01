@@ -259,7 +259,33 @@ export abstract class BaseLevel extends Phaser.Scene {
   protected ground(x1: number, x2: number, color: number = PALETTE.floor): void {
     const r = this.add.rectangle((x1 + x2) / 2, this.floorY + 8, x2 - x1, 16, color).setDepth(2);
     this.solids.add(r);
-    this.add.rectangle((x1 + x2) / 2, this.floorY + 0.5, x2 - x1, 1, PALETTE.ink).setDepth(3);
+    const line = this.add.rectangle((x1 + x2) / 2, this.floorY + 0.5, x2 - x1, 1, PALETTE.ink).setDepth(3);
+    // where a painted backdrop covers this stretch, its own floor shows instead (the physics stays)
+    if (this.plated(x1, x2)) {
+      r.setAlpha(0);
+      line.setAlpha(0);
+    }
+  }
+
+  /** The stretches of the level covered by a painted backdrop plate. */
+  private plates: [number, number][] = [];
+  protected plated(x1: number, x2: number): boolean {
+    return this.plates.some(([a, b]) => x1 >= a - 1 && x2 <= b + 1);
+  }
+
+  /**
+   * A painted background plate (Street Fighter style), 216 px tall, shown from world x. Optional `width`
+   * shows only that much of it, starting `srcX` px into the image (to trim an edge, or to line up a
+   * doorway). Later plates draw over earlier ones. They sit just above the greybox walls and under
+   * everything else. Returns false (and draws nothing) if the art isn't loaded, so the greybox stays.
+   */
+  protected backdrop(key: string, x: number, width?: number, srcX = 0): boolean {
+    if (!this.textures.exists(key)) return false;
+    const img = this.add.image(x - srcX, 0, key).setOrigin(0, 0).setDepth(0.02 + this.plates.length * 0.0001);
+    const w = width ?? img.width - srcX;
+    img.setCrop(srcX, 0, w, img.height);
+    this.plates.push([x, x + w]);
+    return true;
   }
 
   /** A shelf you can jump up through and stand on. */
