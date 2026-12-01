@@ -246,12 +246,15 @@ export const SCORE = {
   ],
 };
 
-/** Turning the corner at an aisle end cap (Level 1): the aisles swing like a door, the end cap is a block. */
+/** Turning the corner at an aisle end cap (Level 1): the end cap and the shelving turn 180° together. */
 export const TUNE_AISLE = {
   focal: 240, // perspective strength: smaller = deeper, more dramatic
-  capDepth: 130, // how far back the end-cap block runs
-  capRadius: 18, // how round its corners are (each corner is 3 facets)
-  capFrontL: -29, // the flat front of the case stack, from the end cap's center
-  capFrontR: 32,
-  capHeight: 29, // the case stack's height off the floor
+  turnDistance: 300, // how far you walk (in place) to get all the way round, px
+  turnSteps: 0, // 0 = smooth; 8 or 16 = snaps between that many angles, like hand-drawn frames
+  capWidth: 64, // the end cap along its flat back (the width of the shelving)
+  capBulge: 34, // how far its rounded front sticks out
+  capStraight: 6, // the short straight sides before the front rounds off
+  capFacets: 5, // facets round the front (odd keeps one flat face in the middle)
+  capBack: 40, // how far back from your lane the end cap's flat back sits
+  signLift: 12, // the sign's posts, above the case stack
 };

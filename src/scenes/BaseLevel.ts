@@ -487,7 +487,7 @@ export abstract class BaseLevel extends Phaser.Scene {
   protected things!: Phaser.Physics.Arcade.Group;
   /** Solid things that move (the spot stealer's car). Stand on them; get hit while they move and it costs Cool. */
   protected movers!: Phaser.Physics.Arcade.Group;
-  private tickers: ((time: number, delta: number) => void)[] = [];
+  protected tickers: ((time: number, delta: number) => void)[] = [];
 
   /** Is Heavy T within `range` px (horizontally) of x? */
   protected near(x: number, range: number): boolean {
