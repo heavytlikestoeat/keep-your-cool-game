@@ -256,6 +256,7 @@ export const TUNE_AISLE = {
   capStraight: 6, // the short straight sides before the front rounds off
   capFacets: 5, // facets round the front (odd keeps one flat face in the middle)
   capGap: 40, // the shelving stops this far from the end cap's middle (the round display stands free in the gap)
+  plateBase: 189, // the end plate stands where the near shelving row stands (its floor line)
   plateDepth: 3, // the shelving's steel end plate, behind the end cap's flat back
   horizon: 176, // where the floor meets the wall: the turning aisles recede toward this line
   signThick: 3, // the sign board's thickness (its edge is what you see from either aisle)

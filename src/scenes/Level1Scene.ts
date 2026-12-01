@@ -625,6 +625,7 @@ export class Level1Scene extends BaseLevel {
     const T = TUNE_AISLE, F = this.floorY, VPY = 118, Z = T.focal;
     const tex = (k: string) => this.textures.get(k).getSourceImage() as { width: number; height: number };
     const sign = tex(signKey), panel = tex(panelKey);
+    const postH = this.textures.exists('gondola-upright') ? tex('gondola-upright').height : panel.height;
     const half = T.capWidth / 2;
     // the pyramid: each tier a D (straight sides, then a rounded front), smaller and higher than the last
     let y0 = F, depth = 0.488;
@@ -678,14 +679,14 @@ export class Level1Scene extends BaseLevel {
         return { x: capX + x * s, y: VPY + (y - VPY) * s, s };
       };
       // one flat textured surface from (a) to (b), between two heights, drawn in overlapping strips
-      const surface = (pool: Phaser.GameObjects.Image[], tw: number, th: number, a: { u: number; v: number }, b: { u: number; v: number }, yTop: number, yBot: number, tint: number, u0 = 0, uLen = tw) => {
+      const surface = (pool: Phaser.GameObjects.Image[], tw: number, th: number, a: { u: number; v: number }, b: { u: number; v: number }, yTop: number, yBot: number, tint: number, u0 = 0, uLen = tw, hy = VPY) => {
         const P = proj(a.u, a.v, yBot), Q = proj(b.u, b.v, yBot);
         if (Q.x - P.x < 0.3) { pool.forEach((im) => im.setVisible(false)); return; } // turned away from you
         const n = pool.length;
         pool.forEach((im, i) => {
           const t0 = i / n, t1 = (i + 1) / n;
           const A = proj(a.u + (b.u - a.u) * t0, a.v + (b.v - a.v) * t0, yBot), B = proj(a.u + (b.u - a.u) * t1, a.v + (b.v - a.v) * t1, yBot);
-          const s = (A.s + B.s) / 2, yT = VPY + (yTop - VPY) * s, yB = VPY + (yBot - VPY) * s;
+          const s = (A.s + B.s) / 2, yT = hy + (yTop - hy) * s, yB = hy + (yBot - hy) * s;
           const c0 = Math.floor(u0 + uLen * t0) % tw, cw = Math.max(1, Math.min(Math.ceil(uLen / n), tw - c0));
           const sx = (B.x - A.x) / cw;
           im.setVisible(true).setCrop(c0, 0, Math.min(cw + 1, tw - c0), th).setScale(sx, (yB - yT) / th).setPosition(A.x - c0 * sx, yT).setTint(tint);
@@ -693,7 +694,9 @@ export class Level1Scene extends BaseLevel {
       };
       // the shelving's steel end plate, the end cap's back against it
       const endU = -(T.capGap + T.plateDepth); // the shelving's end, back across the gap
-      surface(panelPool, panel.width, panel.height, { u: endU, v: -half }, { u: endU, v: half }, F - panel.height, F, 0xd8d4d0);
+      // it belongs to the shelving, so it stands on the shelving's floor line, as tall as its end posts,
+      // and recedes like the shelving does (toward the floor/wall line)
+      surface(panelPool, panel.width, panel.height, { u: endU, v: -half }, { u: endU, v: half }, T.plateBase - postH, T.plateBase, 0xd8d4d0, 0, panel.width, T.horizon);
       // walking normally the plate would be a sliver drifting against the shelving: it fades in with the turn
       const plateA = Phaser.Math.Clamp(Math.sin(r) * 5, 0, 1);
       panelPool.forEach((im) => im.setAlpha(plateA));
