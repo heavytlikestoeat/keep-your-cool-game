@@ -509,7 +509,8 @@ export class Level1Scene extends BaseLevel {
         const keys = t.pick(run);
         if (!keys.every((k) => this.textures.exists(k))) return;
         // each side stops at the end plate's edge (the plate is END px thick, behind the end cap)
-        const p0 = this.layerX(run.from, t.f) + (ri > 0 ? T.plateDepth : 0), p1 = this.layerX(run.to, t.f) - (ri < runs.length - 1 ? T.plateDepth : 0);
+        // and, walking normally, a gap short of that: room around the end cap (it closes as the turn starts)
+        const p0 = this.layerX(run.from, t.f) + (ri > 0 ? T.plateDepth + T.capGap : 0), p1 = this.layerX(run.to, t.f) - (ri < runs.length - 1 ? T.plateDepth + T.capGap : 0);
         const secs: { key: string; pos: number; w: number; h: number }[] = [];
         for (let pos = p0, i = 0; ; i++) {
           const key = keys[i % keys.length];
@@ -558,8 +559,10 @@ export class Level1Scene extends BaseLevel {
         const hx = this.layerScreen(d.hinge, d.f);
         // a point on this face of the shelving, by its place along the run: out from the end cap's back
         // (u, negative: back along the shelving) and across (v, this face's side of the shelving)
+        // the gap to the end cap closes over the first stretch of the turn (and opens over the last)
+        const close = T.capGap * Phaser.Math.Easing.Sine.InOut(Math.min(1, th / T.gapCloseDeg));
         const at = (q: number) => {
-          const u = d.side < 0 ? d.pos0 + q - d.hinge : d.hinge - (d.pos0 + q);
+          const u = (d.side < 0 ? d.pos0 + q - d.hinge : d.hinge - (d.pos0 + q)) + close;
           const v = d.side * half;
           const x = u * bx + v * vx, z = half + u * bz + v * vz;
           const s = Z / (Z + z);
@@ -640,10 +643,20 @@ export class Level1Scene extends BaseLevel {
     const strips = (key: string, n: number, d: number) => Array.from({ length: n }, () => this.add.image(0, 0, key).setOrigin(0, 0).setDepth(d).setVisible(false));
     const signPool = strips(signKey, 1, 0.47), panelPool = strips(panelKey, 16, 0.46); // the sign in one piece: strips double up its lettering
     const posts = this.add.graphics().setDepth(0.475);
-    // the fern over the end cap turns with it (it's the only thing hanging in view during the turn)
-    const fernKey = this.textures.exists('hang-fern-0') ? 'hang-fern-0' : undefined;
-    const fern = fernKey ? this.add.image(this.layerX(capX, 0.85), 30, fernKey).setOrigin(0.5, 0).setScrollFactor(0.85, 1).setDepth(0.046) : undefined;
-    if (fern) this.tweens.add({ targets: fern, angle: { from: -1.5, to: 1.5 }, duration: 2800, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // the fern over the end cap, in front of the plate, turns with it (the only thing hanging in view
+    // during the turn): a pot on three ropes and fronds all the way round, each drawn by where it is
+    // facing, so it really turns: side fronds full length, front and back ones end-on, back ones in shade
+    const fernOk = ['fern-pot', 'fern-frond-long', 'fern-frond-mid', 'fern-frond-up'].every((k) => this.textures.exists(k));
+    const HOOK = 33, RIM = 66, PR = 6;
+    const pot = fernOk ? this.add.image(capX, RIM - 1, 'fern-pot').setOrigin(0.5, 0).setDepth(0.5) : undefined;
+    const ropes = this.add.graphics().setDepth(0.5005);
+    const kinds: [string, number, number][] = [['fern-frond-long', 8, 0], ['fern-frond-mid', 8, 0], ['fern-frond-long', 8, 0], ['fern-frond-up', 10, 1]];
+    const fronds = fernOk ? Array.from({ length: 20 }, (_, i) => {
+      const [key, oy, up] = kinds[i % kinds.length];
+      const im = this.add.image(0, 0, key).setOrigin(0, oy / this.textures.get(key).getSourceImage().height);
+      return { im, a0: i * (360 / 20) + (i % 3) * 5, up };
+    }) : [];
+    let sway = 0;
 
     const draw = () => {
       const V = this.cameras.main.worldView.x;
@@ -691,7 +704,23 @@ export class Level1Scene extends BaseLevel {
         tr.top.clear().fillStyle(0x2c4a26, 1).fillPoints(ring, true).lineStyle(1, 0x1a2c16, 1).strokePoints(ring, true);
       }
       void V;
-      if (fern) fern.setScale(0.72 + 0.28 * Math.abs(Math.cos(r)), 1).setFlipX(phi > 90);
+      if (pot) {
+        sway += 0.02;
+        const lean = Math.sin(sway) * 0.6; // a little sway on the ropes
+        ropes.clear().fillStyle(0xd8d8d8, 1).fillCircle(capX, HOOK - 2, 1.5);
+        for (let k = 0; k < 3; k++) {
+          const a = Phaser.Math.DegToRad(k * 120 + phi);
+          ropes.lineStyle(1, Math.cos(a) > 0 ? 0x8a7050 : 0xc4a47b, 1).lineBetween(capX, HOOK, capX + lean + PR * Math.sin(a), RIM + 2 + Math.cos(a));
+        }
+        pot.setX(capX + lean);
+        for (const f of fronds) {
+          const a = Phaser.Math.DegToRad(f.a0 + phi), sx = Math.sin(a), back = Math.cos(a) > 0; // +cos: the far side
+          const k = Math.max(0.14, Math.abs(sx)) * (f.up ? 0.9 : 1);
+          f.im.setPosition(capX + lean + PR * sx * 0.9, RIM + 2 + Math.cos(a) * 1.5 - (f.up ? 1 : 0))
+            .setScale(k * Math.sign(sx || 1), f.up ? 1 : 0.85 + 0.15 * Math.abs(sx))
+            .setDepth(back ? 0.4995 : 0.501).setTint(back ? 0x8a948a : 0xffffff);
+        }
+      }
     };
 
     // the turn itself: lock the camera on Heavy T at the end cap; walking turns the end cap instead
