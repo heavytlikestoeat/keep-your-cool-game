@@ -906,7 +906,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.once(() => locked && shopper.state === 'dizzy', () => {
       locked = false;
       walls.forEach((r) => ((r.body as Phaser.Physics.Arcade.StaticBody).enable = false));
-      this.cameras.main.startFollow(this.player, true, 0.12, 0.12, 0, 0);
+      this.easeFollow();
     });
   }
 
@@ -1914,7 +1914,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.leaveSetPiece();
       walls.forEach((r) => ((r.body as Phaser.Physics.Arcade.StaticBody).enable = false));
       this.playerSays('Receipt: $212.40. Worth it.', PALETTE.blue);
-      this.cameras.main.startFollow(p, true, 0.12, 0.12, 0, 0);
+      this.easeFollow();
       p.frozen = false;
     });
   }

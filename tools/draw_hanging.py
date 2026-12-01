@@ -99,3 +99,5 @@ def cleaver(P, cx, cy):  # a little cleaver
         for b in range(-2, 1): P[cx + a, cy + b] = (200, 204, 210, 255)
     for b in range(1, 4): P[cx + 1, cy + b] = (112, 72, 46, 255)
 sign('BUTCHER', 'assets/backdrops/sign-butcher.png', cleaver, board=(150, 40, 36, 255))
+sign('3 SNACKS', 'assets/backdrops/sign-aisle-3.png', leaf)
+sign('4 HOLIDAY', 'assets/backdrops/sign-aisle-4.png', bow)

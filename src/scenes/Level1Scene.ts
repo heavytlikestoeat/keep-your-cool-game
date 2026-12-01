@@ -28,23 +28,23 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Grocery Shopping';
-  readonly worldWidth = 23360;
+  readonly worldWidth = 23690;
 
   constructor() {
     super('Level1');
   }
 
   // staff wear Costmore navy from the Costmore lot on
-  protected costmoreFrom = 7540;
+  protected costmoreFrom = 7870;
 
   protected buildLevel(): void {
     // the parking lots: no store staff out here, and cars stay in the lot
     this.outdoor(0, 1120); // the lot and the sidewalk, up to the doors
-    this.outdoor(7540, 11480);
+    this.outdoor(7870, 11810);
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
-    this.buildCostmore(11480);
+    this.buildCostmore(11810);
   }
 
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
@@ -99,13 +99,13 @@ export class Level1Scene extends BaseLevel {
     }
   }
 
-  // ---------- 2. Stole Paycheck (1400–7540) ----------
+  // ---------- 2. Stole Paycheck (1400–7870) ----------
   private buildStolePaycheck(): void {
     const F = this.floorY;
-    this.add.rectangle(4570, F - 80, 6360, 160, 0xeef0e6).setDepth(0);
+    this.add.rectangle(4735, F - 80, 6690, 160, 0xeef0e6).setDepth(0);
     // the layered store interior, produce then the bakery (through to the start of aisle 1)
-    const hall = this.layeredStore(1180, 5430, 2200, 1440, 2702, 2552);
-    if (hall) this.shelfZones.push([2702, 3570], [3980, 4850]);
+    const hall = this.layeredStore(1180, 7370, 2200, 1440, 2702, 2552);
+    if (hall) this.shelfZones.push([2702, 3570], [3980, 4850], [5460, 6300], [6760, 7350]);
     if (hall) {
       // the back row (scenery, set back and a little darker): bins, barrels and scales in produce,
       // bread baskets in the bakery
@@ -116,7 +116,7 @@ export class Level1Scene extends BaseLevel {
       for (const x of [2270, 2390, 2510]) this.backProp(x % 2 ? 'back-bread-1' : 'back-bread-0', x);
       this.backProp('fx-sp-barrels1', 2330, 0.5);
       // the hanging layer: pendant lamps, ferns and the section signs, on their own speed
-      this.hangingLayer(1180, 5430, [{ key: 'sign-butcher', x: 5202 }, { key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }, { key: 'sign-aisle-1', x: 3010 }, { key: 'sign-aisle-2', x: 4280 }], [1275, 2750], [[3780 - 275, 3780 + 275], [4990, 5070], [5320, 5415]]); // the turn, and the butcher's chalkboards
+      this.hangingLayer(1180, 7370, [{ key: 'sign-butcher', x: 5202 }, { key: 'sign-aisle-3', x: 5720 }, { key: 'sign-aisle-4', x: 7000 }, { key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }, { key: 'sign-aisle-1', x: 3010 }, { key: 'sign-aisle-2', x: 4280 }], [1275, 2750], [[3780 - 275, 3780 + 275], [4990, 5070], [5320, 5415], [6520 - 275, 6520 + 275]]); // the turn, and the butcher's chalkboards
       // into the aisles: the first end cap, on the back row, with its promo card
       this.backProp('endcap-sashay-promo', 2750, 1, false);
       // the cream pies: on the back row, just before the bins, with their promo card
@@ -133,7 +133,8 @@ export class Level1Scene extends BaseLevel {
     this.ground(1180, 2702, 0xa59f8f);
     this.ground(2702, 4850, 0xa59f8f);
     this.ground(4850, 5430, 0xa59f8f);
-    this.ground(5430, 7540, 0xa59f8f);
+    this.ground(5430, 7370, 0xa59f8f);
+    this.ground(7370, 7870, 0xa59f8f);
 
     // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
     this.checkpoint(1450);
@@ -167,6 +168,10 @@ export class Level1Scene extends BaseLevel {
         { from: 2702, to: 3780, back: ['aisle-back-0', 'aisle-back-1', 'aisle-back-2', 'aisle-back-3'], mid: ['aisle-mid-0', 'aisle-mid-1'] },
         { from: 3780, to: 4850, back: ['aisle2-back-0', 'aisle2-back-1'], mid: ['aisle2-mid-0', 'aisle2-mid-1'] },
       ]);
+      this.aisleLayers([
+        { from: 5440, to: 6520, back: ['aisle3-back-0', 'aisle3-back-1'], mid: ['aisle3-mid-0', 'aisle3-mid-1'] },
+        { from: 6520, to: 7360, back: ['aisle4-back-0', 'aisle4-back-1'], mid: ['aisle4-mid-0', 'aisle4-mid-1'] },
+      ]);
     }
     this.shopper(2790, 2740, 2870, 16);
     this.platform(2900, 140, 80);
@@ -175,7 +180,7 @@ export class Level1Scene extends BaseLevel {
     // the bag lesson: a Shamazon shopper you can't talk past, shelves on both sides to hide on
     this.bagLesson(3180);
     this.addPickup('ingredient', 3230, 128);
-    if (!this.turnCorner(3780, 'endcap-doo-side', 'endcap-doo-sign', 'gondola-end'))
+    if (!this.turnCorner(3780, { tiers: ['endcap-doo-tier0', 'endcap-doo-tier1', 'endcap-doo-tier2'], sign: 'endcap-doo-sign', panel: 'gondola-end', middle: this.behindYou() }))
       this.endCap(3780, 'MOUNTAIN DOO\n24-PACKS', 'pyramid', 'for the kids. good luck.');
 
     // aisle 2: the cart baby, another ladder, browsers
@@ -211,8 +216,10 @@ export class Level1Scene extends BaseLevel {
 
     // aisle 3 (longer, more chaos): a low ladder to duckwalk under, two Shamazon shoppers, puddles
     this.checkpoint(5440);
-    this.shelves(5460, 6300, 0x8fbf9a);
-    this.sign(5720, F - 112, 'AISLE 3: SNACKS FOR THE CAR RIDE HOME', 8, CSS.ink);
+    if (!hall) {
+      this.shelves(5460, 6300, 0x8fbf9a);
+      this.sign(5720, F - 112, 'AISLE 3: SNACKS FOR THE CAR RIDE HOME', 8, CSS.ink);
+    } else this.sign(5720, F - 124, 'for the car ride home', 7, '#e8d9a8').setDepth(0.05);
     this.ladderStocker(5560, true);
     this.addNpc(new AppShopper(this, 5720, F, 5640, 5840));
     this.wetFloor(5890);
@@ -221,34 +228,38 @@ export class Level1Scene extends BaseLevel {
     this.platform(5680, 140, 70);
     this.addPickup('coupon', 5715, 128);
     this.addPickup('coffee', 6120, F - 52);
-    this.endCap(6325, '3 FOR $10\n1 FOR $4', 'stack', 'do the math. we did not.');
+    // the second turn: round the chips end cap; halfway round, the store's end wall (EMPLOYEES ONLY)
+    if (!hall || !this.turnCorner(6520, { tiers: ['endcap-chips-tier0', 'endcap-chips-tier1', 'endcap-chips-tier2'], sign: 'endcap-chips-sign', panel: 'gondola-end', middle: 'bg-sp-endwall', top: 0x5a3e28 }))
+      this.endCap(6325, '3 FOR $10\n1 FOR $4', 'stack', 'do the math. we did not.');
 
     // aisle 4: everything at once
-    this.checkpoint(6410);
-    this.mysteryBox(6470);
-    this.shelves(6430, 7020, 0xbf8fb5);
-    this.sign(6670, F - 112, 'AISLE 4: HOLIDAY · ALSO HALLOWEEN, STILL', 8, CSS.ink);
-    this.ladderStocker(6520);
-    this.shopper(6620, 6580, 6680, 20, 'family');
-    this.shopper(6640, 6590, 6700, 20, 'npc-kid');
-    this.wetFloor(6740);
-    this.ladderStocker(6850, true);
-    this.addNpc(new AppShopper(this, 6950, F, 6900, 7010));
-    this.platform(6580, 140, 60);
-    this.addPickup('ingredient', 6610, 128);
-    this.addPickup('coupon', 6790, F - 52);
+    this.checkpoint(6740);
+    this.mysteryBox(6800);
+    if (!hall) {
+      this.shelves(6760, 7350, 0xbf8fb5);
+      this.sign(7000, F - 112, 'AISLE 4: HOLIDAY · ALSO HALLOWEEN, STILL', 8, CSS.ink);
+    } else this.sign(7000, F - 124, 'also halloween, still', 7, '#e8d9a8').setDepth(0.05);
+    this.ladderStocker(6850);
+    this.shopper(6950, 6910, 7010, 20, 'family');
+    this.shopper(6970, 6920, 7030, 20, 'npc-kid');
+    this.wetFloor(7070);
+    this.ladderStocker(7180, true);
+    this.addNpc(new AppShopper(this, 7280, F, 7230, 7340));
+    this.platform(6910, 140, 60);
+    this.addPickup('ingredient', 6940, 128);
+    this.addPickup('coupon', 7120, F - 52);
 
     // self-checkout: the Lady in the Big Sunglasses (mini-boss). Checkpoint right before her cutscene.
-    this.checkpoint(7060);
-    this.selfCheckout(7090, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles']);
-    this.add.rectangle(7532, F - 30, 16, 60, SP_GREEN).setDepth(1);
+    this.checkpoint(7390);
+    this.selfCheckout(7420, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles']);
+    this.add.rectangle(7862, F - 30, 16, 60, SP_GREEN).setDepth(1);
   }
 
   // ---------- 3. Costmore parking lot (6520–10460) ----------
   private buildCostmoreLot(): void {
     const F = this.floorY;
-    const L = 7540;
-    const E = 11480;
+    const L = 7870;
+    const E = 11810;
     this.lotBackdrop(L, E);
     // ground, with potholes, each with room around it
     const holes = [L + 380, L + 1770, L + 3150];
@@ -505,7 +516,6 @@ export class Level1Scene extends BaseLevel {
     const T = TUNE_AISLE, Z = T.focal, HZ = T.horizon;
     type Door = { f: number; base: number; tint: number; pos0: number; w: number; rtH: number; hinge: number; cap: number; side: number; flats: Phaser.GameObjects.Image[]; slices: Phaser.GameObjects.Image[]; angle: () => number };
     const doors: Door[] = [];
-    let n = 0;
     for (const t of tiers) {
       runs.forEach((run, ri) => {
         const keys = t.pick(run);
@@ -538,14 +548,14 @@ export class Level1Scene extends BaseLevel {
         // the aisle before an end cap is the near face of the shelving it caps (seen until the turn
         // passes 90°); the aisle after it is the far face (seen after 90°)
         const hinges: { cap: number; side: number; angle: () => number }[] = [];
-        if (ri < runs.length - 1) hinges.push({ cap: (run.to + runs[ri + 1].from) / 2, side: -1, angle: () => this.turnPhi });
-        if (ri > 0) hinges.push({ cap: (runs[ri - 1].to + run.from) / 2, side: 1, angle: () => 180 - this.turnPhi });
+        if (ri < runs.length - 1) { const cap = (run.to + runs[ri + 1].from) / 2; hinges.push({ cap, side: -1, angle: () => this.turnPhiShown(cap) }); }
+        if (ri > 0) { const cap = (runs[ri - 1].to + run.from) / 2; hinges.push({ cap, side: 1, angle: () => 180 - this.turnPhiShown(cap) }); }
         if (!hinges.length) return;
         const pos0 = secs[0].pos, w = Math.ceil(secs[secs.length - 1].pos + secs[secs.length - 1].w - pos0);
         const rtH = Math.max(...secs.map((g) => g.h));
         const rt = this.make.renderTexture({ width: w, height: rtH }, false);
         for (const g of secs) rt.draw(g.key, g.pos - pos0, rtH - g.h);
-        const tex = `aisle-door-${n++}`;
+        const tex = `aisle-door-${this.doorTexN++}`; // unique across every set of aisles
         rt.saveTexture(tex);
         const N = Math.ceil(w / 6);
         for (const h of hinges) {
@@ -559,10 +569,10 @@ export class Level1Scene extends BaseLevel {
       // an aisle is flat only while no turn at either of its ends has started (angle 0)
       const turning = new Set(doors.filter((d) => d.angle() > 0).map((d) => d.flats));
       for (const d of doors) d.flats.forEach((im) => im.setVisible(!turning.has(d.flats)));
-      const phi = this.turnPhiShown(), r = Phaser.Math.DegToRad(phi);
-      const bx = Math.cos(r), bz = -Math.sin(r), vx = Math.sin(r), vz = Math.cos(r);
       const half = T.capWidth / 2;
       for (const d of doors) {
+        const phi = this.turnPhiShown(d.cap), r = Phaser.Math.DegToRad(phi);
+        const bx = Math.cos(r), bz = -Math.sin(r), vx = Math.sin(r), vz = Math.cos(r);
         const th = d.angle();
         if (th <= 0 || th >= 90) { d.slices.forEach((im) => im.setVisible(false)); continue; }
         const hx = this.layerScreen(d.hinge, d.f);
@@ -606,7 +616,6 @@ export class Level1Scene extends BaseLevel {
     x1: number; x2: number;
     brick: Phaser.GameObjects.TileSprite;
     front: { im: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; f: number; x0: number }[];
-    end: Phaser.GameObjects.Image;
     corners: Phaser.GameObjects.Graphics;
     brickClip: Phaser.GameObjects.Graphics; frontClip: Phaser.GameObjects.Graphics;
     ghosts: { im: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; of: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; k: number }[];
@@ -645,24 +654,92 @@ export class Level1Scene extends BaseLevel {
     if (this.textures.exists('win-letters'))
       for (let k = 0, x = wx0 + tile / 2; x < wx0 + (x2 - x1) * 0.55 + VW * 3; k++, x += tile)
         if (k % 4 === 2) front.push({ im: this.add.image(Math.round(x), 52, 'win-letters').setOrigin(0.5, 0).setScrollFactor(0.55, 1).setDepth(0.021).setMask(frontMask).setVisible(false), f: 0.55, x0: Math.round(x) });
-    // what you face halfway round: back the way you came, the produce and the bakery (built from the
-    // same pieces as the real thing). The EMPLOYEES ONLY end wall (bg-sp-endwall) is saved for the turn
-    // after the butcher counter.
-    const end = this.add.image(0, 0, this.behindYou()).setOrigin(0, 0).setDepth(0.02).setVisible(false);
     // motion blur, the old way: faint trailing copies of each wall, spread by how fast you're turning
     const ghosts: { im: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; of: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image; k: number }[] = [];
-    const blurOf = [brick, end, ...front.filter((o) => o.im instanceof Phaser.GameObjects.TileSprite && ['bg-sp-windows', 'bg-neighborhood'].includes(o.im.texture.key)).map((o) => o.im)];
-    for (const of of blurOf)
-      for (let k = 1; k <= 3; k++) {
-        const im = of instanceof Phaser.GameObjects.TileSprite
-          ? this.add.tileSprite(of.x, of.y, of.width, of.height, of.texture.key).setOrigin(0, 0).setScrollFactor(of.scrollFactorX, 1)
-          : this.add.image(of.x, of.y, of.texture.key).setOrigin(0, 0);
-        im.setDepth(of.depth + 0.0001 * k).setVisible(false).setAlpha(0);
-        if (of.mask) im.setMask(of.mask);
-        ghosts.push({ im, of, k });
-      }
     const corners = this.add.graphics().setDepth(0.0215); // where the walls meet: a corner in shadow
-    this.turnWalls = { x1, x2, brick, front, end, corners, brickClip, frontClip, ghosts };
+    this.turnWalls = { x1, x2, brick, front, corners, brickClip, frontClip, ghosts };
+    for (const of of [brick, ...front.filter((o) => o.im instanceof Phaser.GameObjects.TileSprite && ['bg-sp-windows', 'bg-neighborhood'].includes(o.im.texture.key)).map((o) => o.im)]) this.ghostsOf(of);
+    let speed = 0, lastT = 0, lastPhi = 0, lastCap = NaN;
+    const draw = () => this.drawWalls((ph) => {
+      const now = this.time.now, dt = Math.max(1, now - lastT);
+      speed = Phaser.Math.Linear(speed, (Math.abs(ph.phi - (ph.capX === lastCap ? lastPhi : ph.phi)) / dt) * 1000, 0.25);
+      lastT = now; lastPhi = ph.phi; lastCap = ph.capX;
+      return speed;
+    });
+    this.events.on(Phaser.Scenes.Events.UPDATE, draw);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, draw));
+  }
+
+  /** Faint trailing copies of a wall (its motion blur in a turn). */
+  private ghostsOf(of: Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image): void {
+    const tw = this.turnWalls;
+    if (!tw) return;
+    for (let k = 1; k <= 3; k++) {
+      const im = of instanceof Phaser.GameObjects.TileSprite
+        ? this.add.tileSprite(of.x, of.y, of.width, of.height, of.texture.key).setOrigin(0, 0).setScrollFactor(of.scrollFactorX, 1)
+        : this.add.image(of.x, of.y, of.texture.key).setOrigin(0, 0);
+      im.setDepth(of.depth + 0.0001 * k).setVisible(false).setAlpha(0);
+      if (of.mask) im.setMask(of.mask);
+      tw.ghosts.push({ im, of, k });
+    }
+  }
+
+  /**
+   * The walls, every frame. Walking normally it's one wall across the store: the brick, then the front
+   * windows once you've come round the first end cap, the brick again after the second (each turn is a
+   * U-turn). In a turn the room goes round you as one strip, sliding right: the wall you were facing,
+   * then what's halfway round (that end cap's own view), then the wall you'll face, each clipped to its
+   * share of the screen, with trailing copies for motion blur while you're moving.
+   */
+  private drawWalls(speedOf: (t: { capX: number; phi: number }) => number): void {
+    const tw = this.turnWalls;
+    if (!tw) return;
+    const T = TUNE_AISLE, V = this.cameras.main.worldView.x, H = this.worldHeight;
+    const VWs = this.cameras.main.width / this.cameras.main.zoom, sx = (a: number) => V + a;
+    const done = this.turns.filter((t) => this.turnPhiShown(t.capX) >= 180).length;
+    const active = this.turns.find((t) => { const p = this.turnPhiShown(t.capX); return p > 0 && p < 180; });
+    const setFront = (vis: boolean, off: number) => tw.front.forEach((o) => {
+      o.im.setVisible(vis);
+      if (o.im instanceof Phaser.GameObjects.TileSprite) o.im.tilePositionX = off; // a turn moves near and far alike
+      else o.im.x = o.x0 - off;
+    });
+    tw.corners.clear();
+    for (const t of this.turns) t.middle.setVisible(false);
+    tw.brickClip.clear().fillStyle(0xffffff);
+    tw.frontClip.clear().fillStyle(0xffffff);
+    let blur = 0;
+    if (!active) {
+      const windows = done % 2 === 1;
+      if (windows) tw.frontClip.fillRect(tw.x1, 0, tw.x2 - tw.x1, H);
+      else tw.brickClip.fillRect(tw.x1, 0, tw.x2 - tw.x1, H);
+      tw.brick.setVisible(!windows).tilePositionX = 0;
+      setFront(windows, 0);
+      blur = speedOf({ capX: NaN, phi: 0 }) * 0;
+    } else {
+      const phi = this.turnPhiShown(active.capX), EW = active.middle.width;
+      const panMax = VWs + EW, pan = (panMax * phi) / 180;
+      // which wall you came from: brick before an even-numbered turn, windows before an odd one
+      const fromWindows = this.turns.indexOf(active) % 2 === 1;
+      const fromClip = fromWindows ? tw.frontClip : tw.brickClip, toClip = fromWindows ? tw.brickClip : tw.frontClip;
+      fromClip.fillRect(sx(pan), 0, VWs + 4, H);
+      if (pan - EW > 0) toClip.fillRect(sx(-4), 0, pan - EW + 4, H);
+      if (fromWindows) { setFront(true, -pan); tw.brick.setVisible(true).tilePositionX = panMax - pan; }
+      else { tw.brick.setVisible(true).tilePositionX = -pan; setFront(true, panMax - pan); }
+      active.middle.setVisible(true).setPosition(sx(pan - EW), 0);
+      for (const cxs of [pan, pan - EW]) {
+        tw.corners.fillStyle(0x1a1410, 0.18).fillRect(sx(cxs - 7), 30, 14, 142);
+        tw.corners.fillStyle(0x1a1410, 0.35).fillRect(sx(cxs - 2), 30, 4, 142);
+      }
+      blur = speedOf({ capX: active.capX, phi });
+    }
+    // blur by how fast you're turning, not by where you are: stand still and it's sharp
+    const st = active ? Phaser.Math.Clamp(blur / 90, 0, 1) : 0;
+    for (const g of tw.ghosts) {
+      const d = g.k * T.blurMax * st, a = st * [0, 0.42, 0.28, 0.16][g.k]; // trailing behind: to the left
+      g.im.setVisible(g.of.visible && a > 0.02).setAlpha(a);
+      if (g.im instanceof Phaser.GameObjects.TileSprite && g.of instanceof Phaser.GameObjects.TileSprite) g.im.tilePositionX = g.of.tilePositionX + d;
+      else g.im.setPosition(g.of.x - d, g.of.y);
+    }
   }
 
   /**
@@ -863,12 +940,15 @@ export class Level1Scene extends BaseLevel {
     return KEY;
   }
 
-  /** How far round the end cap you've come: 0 in the aisle before it, 180 in the aisle after. */
-  private turnPhi = 0;
-  /** The turn as drawn: smooth, or snapped to a set of angles like hand-drawn frames. */
-  private turnPhiShown(): number {
-    const steps = TUNE_AISLE.turnSteps;
-    return steps > 0 ? Math.round(this.turnPhi / (180 / steps)) * (180 / steps) : this.turnPhi;
+  /** How far round each end cap you've come: 0 in the aisle before it, 180 in the aisle after. */
+  private turnPhis = new Map<number, number>();
+  private doorTexN = 0;
+  /** The end caps you turn round, in order, with what you see halfway round each. */
+  private turns: { capX: number; middle: Phaser.GameObjects.Image }[] = [];
+  /** The turn at an end cap as drawn: smooth, or snapped to a set of angles like hand-drawn frames. */
+  private turnPhiShown(capX: number): number {
+    const phi = this.turnPhis.get(capX) ?? 0, steps = TUNE_AISLE.turnSteps;
+    return steps > 0 ? Math.round(phi / (180 / steps)) * (180 / steps) : phi;
   }
   private storeFloor?: Phaser.GameObjects.TileSprite;
 
@@ -883,9 +963,14 @@ export class Level1Scene extends BaseLevel {
    * on, nobody about, nothing hanging overhead but the one fern over the end cap, and anyone chasing
    * you lets it go.
    */
-  private turnCorner(capX: number, _bodyKey: string, signKey: string, panelKey: string): boolean {
-    const tierKeys = ['endcap-doo-tier0', 'endcap-doo-tier1', 'endcap-doo-tier2'];
+  private turnCorner(capX: number, o: { tiers: string[]; sign: string; panel: string; middle: string; top?: number }): boolean {
+    const tierKeys = o.tiers, signKey = o.sign, panelKey = o.panel;
     if (![...tierKeys, signKey, panelKey].every((k) => this.textures.exists(k))) return false;
+    // what's halfway round this one (the room turns as a strip: see drawWalls)
+    const middle = this.add.image(0, 0, o.middle).setOrigin(0, 0).setDepth(0.02).setVisible(false);
+    this.turns.push({ capX, middle });
+    this.turns.sort((a, b) => a.capX - b.capX);
+    this.ghostsOf(middle);
     const T = TUNE_AISLE, F = this.floorY, VPY = 118, Z = T.focal;
     const tex = (k: string) => this.textures.get(k).getSourceImage() as { width: number; height: number };
     const sign = tex(signKey), panel = tex(panelKey);
@@ -931,11 +1016,11 @@ export class Level1Scene extends BaseLevel {
       const im = this.add.image(0, 0, key).setOrigin(0, oy / this.textures.get(key).getSourceImage().height);
       return { im, a0: i * (360 / 20) + (i % 3) * 5, up };
     }) : [];
-    let sway = 0, speed = 0, lastT = 0, lastPhi = 0;
+    let sway = 0;
 
     const draw = () => {
       const V = this.cameras.main.worldView.x;
-      const phi = this.turnPhiShown(), r = Phaser.Math.DegToRad(phi);
+      const phi = this.turnPhiShown(capX), r = Phaser.Math.DegToRad(phi);
       const bx = Math.cos(r), bz = -Math.sin(r), vx = Math.sin(r), vz = Math.cos(r); // out of the front; along the back
       // seen from straight in front of the end cap, wherever the camera is: never its back
       const proj = (u: number, v: number, y: number) => {
@@ -990,49 +1075,9 @@ export class Level1Scene extends BaseLevel {
           surface(tr.pools[fi], tr.tw, tr.th, f.p, f.q, tr.yTop, tr.yBot, tint, tr.arcAt[fi], f.len);
         });
         const ring = tr.prof.map((p) => proj(p.u, p.v, tr.yTop)).map((p) => new Phaser.Math.Vector2(p.x, p.y));
-        tr.top.clear().fillStyle(0x2c4a26, 1).fillPoints(ring, true).lineStyle(1, 0x1a2c16, 1).strokePoints(ring, true);
+        tr.top.clear().fillStyle(o.top ?? 0x2c4a26, 1).fillPoints(ring, true).lineStyle(1, 0x1a2c16, 1).strokePoints(ring, true);
       }
       void V;
-      // the room comes round too: the brick whips away and goes soft, everything blurs past, and the
-      // front windows come out of the blur and settle
-      const tw = this.turnWalls;
-      if (tw) {
-        // one strip all the way round, sliding right as you turn (the room goes round you the same way
-        // the shelving does): the brick, then the store's end wall (a screen wide, square on at 90°),
-        // then the front windows. Each wall is clipped to its share of the screen.
-        const VWs = this.cameras.main.width / this.cameras.main.zoom, EW = tw.end.width;
-        const panMax = VWs + EW, pan = (panMax * phi) / 180;
-        const H = this.worldHeight, sx = (a: number) => V + a;
-        tw.brickClip.clear().fillStyle(0xffffff).fillRect(phi <= 0 ? tw.x1 : sx(pan), 0, phi <= 0 ? tw.x2 - tw.x1 : VWs + 4, H);
-        tw.frontClip.clear().fillStyle(0xffffff);
-        if (phi >= 180) tw.frontClip.fillRect(tw.x1, 0, tw.x2 - tw.x1, H);
-        else if (pan - EW > 0) tw.frontClip.fillRect(sx(-4), 0, pan - EW + 4, H);
-        tw.brick.setVisible(phi < 180).tilePositionX = -pan;
-        tw.end.setVisible(phi > 0 && phi < 180).setPosition(sx(pan - EW), 0);
-        tw.corners.clear();
-        if (phi > 0 && phi < 180)
-          for (const cxs of [pan, pan - EW]) {
-            tw.corners.fillStyle(0x1a1410, 0.18).fillRect(sx(cxs - 7), 30, 14, 142);
-            tw.corners.fillStyle(0x1a1410, 0.35).fillRect(sx(cxs - 2), 30, 4, 142);
-          }
-        for (const o of tw.front) {
-          o.im.setVisible(phi > 0);
-          const off = panMax - pan; // left of where it settles, by what's still to come
-          if (o.im instanceof Phaser.GameObjects.TileSprite) o.im.tilePositionX = off; // a turn moves near and far alike
-          else o.im.x = o.x0 - off;
-        }
-        // blur by how fast you're turning, not by where you are: stand still and it's sharp
-        const now = this.time.now, dt = Math.max(1, now - lastT);
-        speed = Phaser.Math.Linear(speed, (Math.abs(phi - lastPhi) / dt) * 1000, 0.25);
-        lastT = now; lastPhi = phi;
-        const st = Phaser.Math.Clamp(speed / 90, 0, 1);
-        for (const g of tw.ghosts) {
-          const d = g.k * T.blurMax * st, a = st * [0, 0.42, 0.28, 0.16][g.k]; // trailing behind: to the left
-          g.im.setVisible(g.of.visible && a > 0.02).setAlpha(a);
-          if (g.im instanceof Phaser.GameObjects.TileSprite && g.of instanceof Phaser.GameObjects.TileSprite) g.im.tilePositionX = g.of.tilePositionX + d;
-          else g.im.setPosition(g.of.x - d, g.of.y);
-        }
-      }
       if (pot) {
         sway += 0.02;
         const lean = Math.sin(sway) * 0.6; // a little sway on the ropes
@@ -1070,17 +1115,19 @@ export class Level1Scene extends BaseLevel {
       const p = this.player;
       if (Number.isNaN(prevX)) prevX = p.x;
       if (!locked) {
-        if (p.x > capX + 24) this.turnPhi = 180; // came back from a checkpoint in the next aisle
-        else if (p.x < capX - 24) this.turnPhi = 0;
-        if ((this.turnPhi < 180 && prevX < capX && p.x >= capX) || (this.turnPhi > 0 && prevX > capX && p.x <= capX)) lock();
+        if (p.x > capX + 24) this.turnPhis.set(capX, 180); // came back from a checkpoint in the next aisle
+        else if (p.x < capX - 24) this.turnPhis.set(capX, 0);
+        const ph = this.turnPhis.get(capX) ?? 0;
+        if ((ph < 180 && prevX < capX && p.x >= capX) || (ph > 0 && prevX > capX && p.x <= capX)) lock();
       }
       if (locked) {
         // this frame's step (physics has moved the body, Heavy T catches up after this)
         const b = p.body as Phaser.Physics.Arcade.Body;
         const dx = b.position.x - b.prev.x;
-        this.turnPhi = Phaser.Math.Clamp(this.turnPhi + (dx / T.turnDistance) * 180, 0, 180);
+        const ph = Phaser.Math.Clamp((this.turnPhis.get(capX) ?? 0) + (dx / T.turnDistance) * 180, 0, 180);
+        this.turnPhis.set(capX, ph);
         if (this.storeFloor) this.storeFloor.tilePositionX += dx; // the floor slides under him
-        if ((this.turnPhi >= 180 && dx > 0) || (this.turnPhi <= 0 && dx < 0)) unlock();
+        if ((ph >= 180 && dx > 0) || (ph <= 0 && dx < 0)) unlock();
         else b.position.x = b.prev.x + (capX - p.x); // he walks in place, right at the end cap
       }
       prevX = p.x;
