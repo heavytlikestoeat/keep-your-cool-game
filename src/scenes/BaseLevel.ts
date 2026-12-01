@@ -287,15 +287,20 @@ export abstract class BaseLevel extends Phaser.Scene {
    * inside x1–x2 (a world-space mask), so a section's wall hands off cleanly to the next one.
    * `wallH` is how much of each bay is wall; the rest of the screen below it is the near floor band.
    */
-  protected farWall(keys: string[], x1: number, x2: number, opts: { factor?: number; wallH?: number; floorKey?: string; floorColor?: number } = {}): boolean {
+  protected farWall(keys: string[], x1: number, x2: number, opts: { factor?: number; wallH?: number; floorKey?: string; floorColor?: number; anchor?: number } = {}): boolean {
     if (!keys.every((k) => this.textures.exists(k))) return false;
     const f = opts.factor ?? 0.8;
     const wallH = opts.wallH ?? 176;
     const viewW = this.cameras.main.width / this.cameras.main.zoom;
     const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, this.worldHeight).createGeometryMask();
     // layer x where the wall is visible: camera scroll s runs from x1 - viewW to x2; screen = L - s*f
-    const from = (x1 - viewW) * f;
+    let from = (x1 - viewW) * f;
     const to = x2 * f + viewW;
+    // line a bay boundary up with `anchor` (a set piece, like the entrance, sits next to it)
+    if (opts.anchor !== undefined) {
+      const w0 = this.textures.get(keys[0]).getSourceImage().width;
+      from = opts.anchor - Math.ceil((opts.anchor - from) / w0) * w0;
+    }
     let i = 0;
     for (let L = from; L < to; i++) {
       const key = keys[i % keys.length];
@@ -318,6 +323,49 @@ export abstract class BaseLevel extends Phaser.Scene {
   protected fixture(key: string, x: number, opts: { y?: number; flip?: boolean; depth?: number } = {}): Phaser.GameObjects.Image | null {
     if (!this.textures.exists(key)) return null;
     return this.add.image(x, opts.y ?? this.floorY + 2, key).setOrigin(0.5, 1).setFlipX(!!opts.flip).setDepth(opts.depth ?? 0.5);
+  }
+
+  /** Where to put something on a layer moving at `factor` so it sits at world x when the camera centres on x. */
+  protected layerX(x: number, factor: number): number {
+    const viewW = this.cameras.main.width / this.cameras.main.zoom;
+    return (x - viewW / 2) * factor + viewW / 2;
+  }
+
+  /** An invisible ledge you can jump up through and stand on (the top of a display, a barrel, a crate). */
+  protected ledge(x: number, y: number, w: number): void {
+    const r = this.add.rectangle(x + w / 2, y + 3, w, 6, 0x000000).setAlpha(0).setDepth(3);
+    this.solids.add(r);
+    const body = r.body as Phaser.Physics.Arcade.StaticBody;
+    body.checkCollision.down = false;
+    body.checkCollision.left = false;
+    body.checkCollision.right = false;
+  }
+
+  /**
+   * A straight-on market display, stretched to `bins` bins (cycling the painted ones, the end post last),
+   * starting at world x. Front displays stand on the floor and you can stand on top of them. Back ones
+   * stand against the wall, a little darker and drifting slower, and are just scenery. Returns its width.
+   */
+  protected display(kind: string, x: number, bins: number, opts: { back?: boolean; start?: number } = {}): number {
+    const keys: string[] = [];
+    for (let i = 0; this.textures.exists(`dsp-${kind}-${i}`); i++) keys.push(`dsp-${kind}-${i}`);
+    if (!keys.length) return 0;
+    const parts = Array.from({ length: bins }, (_, i) => keys[(i + (opts.start ?? 0)) % keys.length]).concat(`dsp-${kind}-end`);
+    const back = !!opts.back;
+    const f = back ? 0.92 : 1;
+    const baseY = back ? this.worldHeight - 34 : this.floorY + 2;
+    let w = 0;
+    for (const k of parts) w += this.textures.get(k).getSourceImage().width;
+    let L = back ? this.layerX(x + w / 2, f) - w / 2 : x;
+    let h = 0;
+    for (const k of parts) {
+      const img = this.add.image(Math.round(L), baseY, k).setOrigin(0, 1).setScrollFactor(f, 1).setDepth(back ? 0.04 : 0.5);
+      if (back) img.setTint(0xc9b8a6);
+      L += img.width;
+      h = Math.max(h, img.height);
+    }
+    if (!back) this.ledge(x + 2, baseY - h + 8, w - 4);
+    return w;
   }
 
   /** Foreground pieces (a pillar, hanging plants) sliding past in front of everything, a bit faster than you. */
@@ -508,7 +556,9 @@ export abstract class BaseLevel extends Phaser.Scene {
       npc.setFrame(row * STOCKERS.columns).setFlipX(true);
       (npc.body as Phaser.Physics.Arcade.Body).setSize(40, 28).setOffset(12, 36);
       toss = () => npc.play(`stockers-sp-${STOCKERS.rows[row]}-toss`);
+      this.ledge(x - 10, F - 30, 40); // the crate: you can stand on it
     } else {
+      this.ledge(x + 3, F - 30, 34);
       // the display crate behind them, piled with fruit
       this.add.rectangle(x + 20, F - 14, 34, 28, 0x8a5a3c).setDepth(2).setStrokeStyle(1, PALETTE.ink);
       for (let i = 0; i < 7; i++) this.add.circle(x + 6 + i * 4.5, F - 30 - (i % 2) * 3, 3, i % 3 ? 0xf29330 : 0xd8c48a).setDepth(2);

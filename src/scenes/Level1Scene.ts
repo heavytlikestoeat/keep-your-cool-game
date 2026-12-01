@@ -50,12 +50,14 @@ export class Level1Scene extends BaseLevel {
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
   private buildStolePaycheckLot(): void {
     const F = this.floorY;
-    // layered lot: the street far behind (slow), the asphalt band, then the storefront as a fixture,
-    // cropped at its brick pillar so the building ends where the store starts (900)
+    // layered lot: the street far behind (slow) and the asphalt band; the store's own sign out front
     const painted = this.farWall(['bg-sp-street'], 0, 900, { factor: 0.5, floorKey: 'floor-street' });
     if (!painted) this.lotBackdrop(0, 900);
-    const front = this.fixture('fx-sp-storefront', 900 - 81, { y: F - 18 });
-    front?.setCrop(0, 0, 162, front.height);
+    const pole = this.fixture('fx-sp-polesign', 815, { y: F - 4 });
+    if (pole) {
+      this.sign(815, F - 96, 'STOLE\nPAYCHECK', 7, CSS.paper).setDepth(0.6);
+      this.sign(815, F - 72, 'organic-ish', 6, '#e8d9a8').setDepth(0.6);
+    }
     this.sign(120, F - 74, 'STOLE PAYCHECK PARKING\n(compact cars only. so, none)', 8, CSS.ink, CSS.paper);
 
     this.ground(0, 620, 0x5d6168);
@@ -88,8 +90,8 @@ export class Level1Scene extends BaseLevel {
     this.addPickup('coupon', 635, F - 56); // over the potholes
     this.addPickup('coupon', 775, F - 56);
 
-    // the store front (greybox, if the art is missing)
-    if (!front) {
+    // the greybox store front, if the art is missing
+    if (!painted) {
       this.add.rectangle(875, F - 90, 50, 180, SP_GREEN).setDepth(0);
       this.sign(875, F - 150, 'STOLE\nPAYCHECK', 11, CSS.paper, SP_GREEN_CSS);
     }
@@ -99,15 +101,30 @@ export class Level1Scene extends BaseLevel {
   private buildStolePaycheck(): void {
     const F = this.floorY;
     this.add.rectangle(3710, F - 80, 5620, 160, 0xeef0e6).setDepth(0);
-    // the layered produce hall (through to the start of aisle 1): brick bays behind, stands in front
-    const hall = this.farWall(['bg-sp-wall-a', 'bg-sp-wall-b', 'bg-sp-wall-b', 'bg-sp-wall-a', 'bg-sp-wall-b'], 900, 2052, { factor: 0.8, floorKey: 'floor-sp' });
+    // the layered produce hall (through to the start of aisle 1): the entrance and brick bays behind,
+    // a back row of displays against the wall (scenery), then the displays, barrels and crates you can
+    // stand on, out front with the shoppers
+    const WALL_F = 0.8;
+    const doorL = this.layerX(960, WALL_F) - 95; // the doorway lines up with you just inside, at ~960
+    const hall = this.farWall(['bg-sp-wall-a', 'bg-sp-wall-b', 'bg-sp-wall-b', 'bg-sp-wall-a', 'bg-sp-wall-b'], 900, 2052, {
+      factor: WALL_F, floorKey: 'floor-sp', anchor: Math.round(doorL) + 192,
+    });
     if (hall) {
-      const stands: [string, number, boolean?][] = [
-        ['fx-sp-table1', 1040], ['fx-sp-barrels1', 1215], ['fx-sp-table2', 1375, true], ['fx-sp-barrels2', 1600],
-        ['fx-sp-table1', 1700, true], ['fx-sp-barrels1', 1905, true], ['fx-sp-table2', 1990],
-      ];
-      for (const [k, x, flip] of stands) this.fixture(k, x, { flip, y: F - 6 })?.setScale(0.62);
-      this.foreground('fg-sp-pillar', [1130, 1560, 1960]);
+      this.entranceDoors(Math.round(doorL), WALL_F);
+      // the seam between the lot and the store: a brick column
+      this.add.image(900, 0, 'col-sp-brick').setOrigin(0.5, 0).setDepth(0.6);
+      // the back row, against the wall
+      for (const [x, n, k] of [[1010, 4, 'fruit'], [1290, 5, 'veg'], [1640, 4, 'fruit'], [1860, 3, 'veg']] as [number, number, string][])
+        this.display(k, x, n, { back: true, start: x % 5 });
+      // out front: displays you can climb, barrels you can hop on
+      this.display('veg', 1010, 2);
+      this.display('veg', 1515, 2, { start: 2 });
+      this.display('fruit', 1712, 2, { start: 3 });
+      for (const [x, k] of [[1235, 'fx-sp-barrels1'], [1395, 'fx-sp-barrels2'], [1900, 'fx-sp-barrels1']] as [number, string][]) {
+        this.fixture(k, x, { y: F + 2 })?.setScale(0.5);
+        this.ledge(x - 22, F - 30, 44);
+      }
+      this.foreground('fg-sp-pillar', [1320, 1880]);
     }
     this.ground(900, 2052, 0xa59f8f);
     this.ground(2052, 6520, 0xa59f8f);
@@ -119,12 +136,13 @@ export class Level1Scene extends BaseLevel {
     this.produceStocker(1160);
     this.shopper(1300, 1250, 1360, 16);
     this.produceStocker(1480);
-    this.platform(1540, 140, 50);
-    this.addPickup('coffee', 1565, 128);
+    if (!hall) this.platform(1540, 140, 50);
+    this.addPickup('coffee', 1555, 128); // over the greens display
+    this.addPickup('coupon', 1050, F - 76); // over the first display
     this.shopper(1640, 1600, 1700, 22, 'family');
     this.shopper(1665, 1620, 1720, 22, 'npc-kid');
     this.produceStocker(1820);
-    this.addPickup('coupon', 1240, F - 14);
+    this.addPickup('coupon', 1235, F - 46); // on a barrel
     this.addPickup('coupon', 1745, F - 52);
 
     // a mystery box at the end of produce: land on it
@@ -447,6 +465,38 @@ export class Level1Scene extends BaseLevel {
   }
 
   // ---------- backdrop helpers ----------
+
+  /**
+   * The store entrance seen from inside: angled glass doors on the back wall, on the wall's layer (L is
+   * its layer x). The two middle panels slide apart as you come near, like a real grocery store's.
+   */
+  private entranceDoors(L: number, f: number): void {
+    if (!this.textures.exists('door-sp-base')) return;
+    const y = -6; // its floor line on the wall's horizon
+    // inside the store only (the lot is left of 900)
+    const mask = this.make.graphics({}, false).fillRect(900, 0, 400, this.worldHeight).createGeometryMask();
+    const add = (k: string, d: number) => this.add.image(L, y, k).setOrigin(0, 0).setScrollFactor(f, 1).setDepth(d).setMask(mask);
+    add('door-sp-base', 0.035);
+    const left = add('door-sp-l', 0.036);
+    const right = add('door-sp-r', 0.036);
+    add('door-sp-fixed', 0.037);
+    const SLIDE = 32;
+    let open = false;
+    const check = () => {
+      // where the doorway is on screen vs where you are
+      const cam = this.cameras.main;
+      const doorScreen = L + 95 - cam.scrollX * f;
+      const youScreen = this.player.x - cam.scrollX;
+      const want = Math.abs(youScreen - doorScreen) < 70;
+      if (want === open) return;
+      open = want;
+      this.tweens.killTweensOf([left, right]);
+      this.tweens.add({ targets: left, x: L - (open ? SLIDE : 0), duration: 380, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: right, x: L + (open ? SLIDE : 0), duration: 380, ease: 'Sine.easeInOut' });
+    };
+    this.events.on(Phaser.Scenes.Events.UPDATE, check);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, check));
+  }
 
   /** A parking lot: pale sky band, parked cars and light poles in the background. */
   private lotBackdrop(x1: number, x2: number): void {
