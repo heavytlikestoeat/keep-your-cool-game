@@ -245,3 +245,13 @@ export const SCORE = {
     { name: 'Skip', min: 0 },
   ],
 };
+
+/** Turning the corner at an aisle end cap (Level 1): the aisles swing like a door, the end cap is a block. */
+export const TUNE_AISLE = {
+  focal: 240, // perspective strength: smaller = deeper, more dramatic
+  capDepth: 130, // how far back the end-cap block runs
+  capRadius: 18, // how round its corners are (each corner is 3 facets)
+  capFrontL: -29, // the flat front of the case stack, from the end cap's center
+  capFrontR: 32,
+  capHeight: 29, // the case stack's height off the floor
+};

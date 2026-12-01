@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BaseLevel } from './BaseLevel';
 import { AppShopper, Npc, NpcGroup } from '../entities/Npc';
 import { CSS, PALETTE } from '../config/palette';
-import { PLAYER } from '../config/tuning';
+import { PLAYER, TUNE_AISLE } from '../config/tuning';
 
 /** Stole Paycheck green. */
 const SP_GREEN = 0x2f7d4a;
@@ -174,7 +174,7 @@ export class Level1Scene extends BaseLevel {
     // the bag lesson: a Shamazon shopper you can't talk past, shelves on both sides to hide on
     this.bagLesson(3180);
     this.addPickup('ingredient', 3230, 128);
-    if (!this.perspectiveEndCap(3680, 'endcap-doo-promo', 'endcap-doo-promo', 'endcap-doo-promo', 0.86))
+    if (!this.perspectiveEndCap(3680, 'endcap-doo-promo', 'endcap-doo-side'))
       this.endCap(3680, 'MOUNTAIN DOO\n24-PACKS', 'pyramid', 'for the kids. good luck.');
 
     // aisle 2: the cart baby, another ladder, browsers
@@ -493,15 +493,19 @@ export class Level1Scene extends BaseLevel {
    * it replaces exactly.
    */
   private aisleLayers(runs: { from: number; to: number; back: string[]; mid: string[] }[]): void {
+    // Turning the corner at an end cap, like a door on a hinge at the end cap: the aisle you're in
+    // points at 9 o'clock, swings back to 12 (edge-on, gone) as you reach the end cap, then the next
+    // aisle comes out of 12 and swings round to 3 o'clock and lies flat again.
     const tiers = [
       { f: 0.7, base: 176, tint: 0xb4a494, depth: 0.035, pick: (r: (typeof runs)[number]) => r.back },
       { f: 0.85, base: 189, tint: 0xe2d6ca, depth: 0.038, pick: (r: (typeof runs)[number]) => r.mid },
     ];
     const VW = this.cameras.main.width / this.cameras.main.zoom;
-    const VPY = 118, D = 0.3, N = 24, PANEL = 140;
-    type Panel = { f: number; base: number; tint: number; pos0: number; pos1: number; rtH: number; slices: Phaser.GameObjects.Image[]; swing: () => number; atEnd: boolean };
-    const panels: Panel[] = [];
+    const VPY = 118, Z = TUNE_AISLE.focal;
+    type Door = { f: number; base: number; tint: number; pos0: number; w: number; rtH: number; hinge: number; dir: number; flats: Phaser.GameObjects.Image[]; slices: Phaser.GameObjects.Image[]; angle: () => number };
+    const doors: Door[] = [];
     let n = 0;
+    const camC = () => this.cameras.main.worldView.x + VW / 2;
     for (const t of tiers) {
       runs.forEach((run, ri) => {
         const keys = t.pick(run);
@@ -516,59 +520,59 @@ export class Level1Scene extends BaseLevel {
           pos += src.width + 1;
         }
         if (!secs.length) return;
-        const take = (fromEnd: boolean) => {
-          const out: typeof secs = [];
-          let w = 0;
-          while (w < PANEL && out.length < secs.length - 1) {
-            const sct = fromEnd ? secs[secs.length - 1 - out.length] : secs[out.length];
-            out.push(sct);
-            w += sct.w + 1;
-          }
-          return fromEnd ? out.reverse() : out;
-        };
-        const endP = ri < runs.length - 1 ? take(true) : [];
-        const startP = ri > 0 ? take(false) : [];
-        const inPanel = new Set([...endP, ...startP]);
-        for (const sct of secs) {
-          if (inPanel.has(sct)) continue;
-          this.add.image(Math.round(sct.pos), t.base, sct.key).setOrigin(0, 1).setScrollFactor(t.f, 1).setDepth(t.depth).setTint(t.tint);
+        const flats = secs.map((sct) => this.add.image(Math.round(sct.pos), t.base, sct.key).setOrigin(0, 1).setScrollFactor(t.f, 1).setDepth(t.depth).setTint(t.tint));
+        // the hinge is the end cap in the middle of the gap; which way this aisle swings depends on the side
+        const hinges: { cap: number; dir: number; angle: () => number }[] = [];
+        if (ri < runs.length - 1) {
+          const cap = (run.to + runs[ri + 1].from) / 2, a = run.to;
+          hinges.push({ cap, dir: -1, angle: () => Phaser.Math.Clamp((camC() - a) / (cap - a), 0, 1) * 90 });
         }
-        const gapOf = (a: number, b: number) => () => {
-          const c = this.cameras.main.worldView.x + VW / 2;
-          return Phaser.Math.Clamp((c - a) / (b - a), 0, 1);
-        };
-        for (const [group, atEnd] of [[endP, true], [startP, false]] as const) {
-          if (!group.length) continue;
-          const pos0 = group[0].pos, pos1 = group[group.length - 1].pos + group[group.length - 1].w;
-          const rtH = Math.max(...group.map((g) => g.h));
-          const rt = this.make.renderTexture({ width: Math.ceil(pos1 - pos0), height: rtH }, false);
-          for (const g of group) rt.draw(g.key, g.pos - pos0, rtH - g.h);
-          const tex = `aisle-panel-${n++}`;
-          rt.saveTexture(tex);
-          const slices = Array.from({ length: N }, () => this.add.image(0, 0, tex).setOrigin(0, 0).setDepth(t.depth));
-          const gap = atEnd ? gapOf(run.to, runs[ri + 1].from) : gapOf(runs[ri - 1].to, run.from);
-          panels.push({ f: t.f, base: t.base, tint: t.tint, pos0, pos1, rtH, slices, atEnd, swing: () => (atEnd ? gap() : 1 - gap()) });
+        if (ri > 0) {
+          const cap = (runs[ri - 1].to + run.from) / 2, b = run.from;
+          hinges.push({ cap, dir: 1, angle: () => (1 - Phaser.Math.Clamp((camC() - cap) / (b - cap), 0, 1)) * 90 });
+        }
+        if (!hinges.length) return;
+        const pos0 = secs[0].pos, w = Math.ceil(secs[secs.length - 1].pos + secs[secs.length - 1].w - pos0);
+        const rtH = Math.max(...secs.map((g) => g.h));
+        const rt = this.make.renderTexture({ width: w, height: rtH }, false);
+        for (const g of secs) rt.draw(g.key, g.pos - pos0, rtH - g.h);
+        const tex = `aisle-door-${n++}`;
+        rt.saveTexture(tex);
+        const N = Math.ceil(w / 6);
+        for (const h of hinges) {
+          const slices = Array.from({ length: N }, () => this.add.image(0, 0, tex).setOrigin(0, 0).setDepth(t.depth).setVisible(false));
+          doors.push({ f: t.f, base: t.base, tint: t.tint, pos0, w, rtH, hinge: this.layerX(h.cap, t.f), dir: h.dir, flats, slices, angle: h.angle });
         }
       });
     }
     const draw = () => {
       const V = this.cameras.main.worldView.x;
       const vpx = VW / 2;
-      for (const pn of panels) {
-        const s = 1 - (1 - D) * pn.swing(); // the gap end's depth: 1 flat, D swung all the way back
-        const width = pn.pos1 - pn.pos0;
-        // how far back each point along the panel is: the far end stays flat, the gap end swings
-        const k = (tt: number) => (pn.atEnd ? 1 + (s - 1) * tt : 1 + (s - 1) * (1 - tt));
-        const X = (tt: number) => vpx + (this.layerScreen(pn.pos0 + width * tt, pn.f) - vpx) * k(tt);
-        const c = Phaser.Display.Color.IntegerToColor(pn.tint);
+      // an aisle that is mid-turn at one end overrides being flat
+      const turning = new Set(doors.filter((d) => d.angle() > 0).map((d) => d.flats));
+      for (const d of doors) d.flats.forEach((im) => im.setVisible(!turning.has(d.flats)));
+      for (const d of doors) {
+        const th = d.angle();
+        if (th <= 0 || th >= 90) { d.slices.forEach((im) => im.setVisible(false)); continue; }
+        const rad = Phaser.Math.DegToRad(th), cos = Math.cos(rad), sin = Math.sin(rad);
+        const hx = this.layerScreen(d.hinge, d.f);
+        // a point on the shelf run, by its distance from the hinge: where it lands on screen, and how far back it is
+        const at = (u: number) => {
+          const dist = Math.abs(d.pos0 + u - d.hinge);
+          const s = Z / (Z + dist * sin);
+          return { x: vpx + (hx + d.dir * dist * cos - vpx) * s, s };
+        };
+        const c = Phaser.Display.Color.IntegerToColor(d.tint);
+        const N = d.slices.length, du = Math.ceil(d.w / N);
         for (let i = 0; i < N; i++) {
-          const ta = i / N, tb = (i + 1) / N;
-          const xa = X(ta), xb = X(tb), km = k((ta + tb) / 2);
-          const top = VPY + (pn.base - pn.rtH - VPY) * km, bot = VPY + (pn.base - VPY) * km;
-          const u0 = Math.floor(ta * width), du = Math.max(1, Math.ceil(width / N));
-          const sx = Math.max(0.01, (xb - xa) / du), sy = (bot - top) / pn.rtH;
-          const shade = 1 - (1 - km) * 0.6; // darker as it swings away
-          pn.slices[i].setCrop(u0, 0, du, pn.rtH).setScale(sx, sy).setPosition(V + xa - u0 * sx, top)
+          const u0 = i * du;
+          if (u0 >= d.w) { d.slices[i].setVisible(false); continue; }
+          const cw = Math.min(du, d.w - u0);
+          const A = at(u0), B = at(u0 + cw), s = (A.s + B.s) / 2;
+          const top = VPY + (d.base - d.rtH - VPY) * s, bot = VPY + (d.base - VPY) * s;
+          const sx = Math.max(0.01, Math.abs(B.x - A.x) / cw), sy = (bot - top) / d.rtH;
+          const shade = 1 - (1 - s) * 0.7 - sin * 0.15; // darker the further it turns away from you
+          d.slices[i].setVisible(true).setCrop(u0, 0, cw, d.rtH).setScale(sx, sy).setPosition(V + Math.min(A.x, B.x) - u0 * sx, top)
             .setTint(Phaser.Display.Color.GetColor(c.red * shade, c.green * shade, c.blue * shade));
         }
       }
@@ -579,53 +583,56 @@ export class Level1Scene extends BaseLevel {
   }
 
   /**
-   * The corner-turn end cap, by forced perspective: the end cap's face sits in your lane's row, and
-   * the shelving run behind it is a box going away from you toward a vanishing point in the middle of
-   * the screen. Its side faces are redrawn every frame from that point of view, so walking up you see
-   * the side of the aisle you're in receding, and as you pass, that side folds away and the other
-   * aisle's side swings into view: you've come around the end of the aisle.
+   * The corner-turn end cap as a solid block you walk around: the promo face always sits flat toward
+   * you, and behind it the case stack is a rounded block (front, two facets per corner, two sides, a
+   * top) drawn in perspective from where you stand, so its corners come round as you pass.
    */
-  private perspectiveEndCap(x: number, faceKey: string, leftKey: string, rightKey: string, DEPTH = 0.42): boolean {
-    if (![faceKey, leftKey, rightKey].every((k) => this.textures.exists(k))) return false;
+  private perspectiveEndCap(x: number, faceKey: string, sideKey: string): boolean {
+    if (![faceKey, sideKey].every((k) => this.textures.exists(k))) return false;
     const F = this.floorY;
-    const face = this.add.image(x, F, faceKey).setOrigin(0.5, 1).setDepth(0.5);
-    const W = face.width, H = face.height;
+    this.add.image(x, F, faceKey).setOrigin(0.5, 1).setDepth(0.5);
+    const { focal: Z, capDepth: DZ, capRadius: R, capFrontL, capFrontR, capHeight: HB } = TUNE_AISLE;
     const VW = this.cameras.main.width / this.cameras.main.zoom;
-    const VPY = 118, N = 28;
-    const make = (key: string) => {
-      const tw = this.textures.get(key).getSourceImage().width;
-      return Array.from({ length: N }, () => this.add.image(0, 0, key).setOrigin(0, 0).setDepth(0.49).setVisible(false).setTint(0xd8ccc0)).map((im) => ({ im, tw }));
-    };
-    const sides = { left: make(leftKey), right: make(rightKey) };
-    const shade = this.add.graphics().setDepth(0.495);
+    const VPY = 118, tw = this.textures.get(sideKey).getSourceImage().width, th = this.textures.get(sideKey).getSourceImage().height;
+    // the footprint, left back corner round the front to the right back corner (x across, z away from you)
+    const L = x + capFrontL, Rt = x + capFrontR;
+    const ring: { x: number; z: number }[] = [{ x: L - R, z: DZ }];
+    const K = 3; // facets per corner
+    for (let i = K; i >= 0; i--) { const a = (Math.PI / 2) * (i / K); ring.push({ x: L - R * Math.sin(a), z: R - R * Math.cos(a) }); }
+    for (let i = 0; i <= K; i++) { const a = (Math.PI / 2) * (i / K); ring.push({ x: Rt + R * Math.sin(a), z: R - R * Math.cos(a) }); }
+    ring.push({ x: Rt + R, z: DZ });
+    const faces = ring.slice(0, -1).map((p, i) => ({ p, q: ring[i + 1] })).filter((f) => Math.hypot(f.q.x - f.p.x, f.q.z - f.p.z) > 0.5);
+    const SL = 6;
+    const pool = faces.map((f) => Array.from({ length: Math.max(2, Math.ceil(Math.hypot(f.q.x - f.p.x, f.q.z - f.p.z) / SL)) }, () =>
+      this.add.image(0, 0, sideKey).setOrigin(0, 0).setDepth(0.49).setVisible(false)));
+    const top = this.add.graphics().setDepth(0.485);
+    let arc0 = 0;
+    const arcAt = faces.map((f) => { const a = arc0; arc0 += Math.hypot(f.q.x - f.p.x, f.q.z - f.p.z); return a; });
     const draw = () => {
-      const V = this.cameras.main.worldView.x;
-      const vpx = V + VW / 2;
-      const L = x - W / 2, R = x + W / 2, T = F - H, B = F; // the box: as tall as its face
-      const back = (px: number, py: number) => [vpx + (px - vpx) * DEPTH, VPY + (py - VPY) * DEPTH];
-      shade.clear();
-      for (const which of ['left', 'right'] as const) {
-        const slices = sides[which];
-        const edge = which === 'left' ? L : R;
-        const visible = which === 'left' ? edge > vpx + 2 : edge < vpx - 2;
-        if (!visible) { slices.forEach((s) => s.im.setVisible(false)); continue; }
-        const [bx, bT] = back(edge, T);
-        const [, bB] = back(edge, B);
-        for (let i = 0; i < N; i++) {
-          const t0 = i / N, t1 = (i + 1) / N;
-          const xa = edge + (bx - edge) * t0, xb = edge + (bx - edge) * t1;
-          const top = T + (bT - T) * t0, bot = B + (bB - B) * t0;
-          const { im, tw } = slices[i];
-          const th = im.height;
-          const u0 = Math.floor(t0 * tw) % tw, du = Math.max(1, Math.ceil(tw / N));
-          const sx = Math.abs(xb - xa) / du, sy = (bot - top) / th;
-          im.setVisible(true).setCrop(u0, 0, du, th).setScale(sx, sy).setFlipX(which === 'left');
-          im.setPosition(Math.min(xa, xb) - (which === 'left' ? (tw - u0 - du) * sx : u0 * sx), top);
-          im.setTint(Phaser.Display.Color.GetColor(176 - 40 * t0, 168 - 40 * t0, 160 - 40 * t0)); // the sides are in shade
-        }
-        // the floor line along the bottom of the run
-        shade.lineStyle(1, 0x3a302c, 0.8).lineBetween(edge, B, bx, bB);
-      }
+      const V = this.cameras.main.worldView.x, cx = V + VW / 2;
+      const proj = (px: number, pz: number, py: number) => { const s = Z / (Z + pz); return { x: cx + (px - cx) * s, y: VPY + (py - VPY) * s, s }; };
+      top.clear().fillStyle(0x2c4a26, 1).fillPoints(
+        [...ring, ...ring.slice().reverse().map((p) => ({ x: p.x, z: DZ + 0.01 }))].map((p) => proj(p.x, p.z, F - HB)).map((p) => new Phaser.Math.Vector2(p.x, p.y)), true);
+      faces.forEach((f, fi) => {
+        const slices = pool[fi];
+        const a = proj(f.p.x, f.p.z, F), b = proj(f.q.x, f.q.z, F);
+        if (b.x - a.x < 0.2) { slices.forEach((im) => im.setVisible(false)); return; } // facing away
+        const len = Math.hypot(f.q.x - f.p.x, f.q.z - f.p.z);
+        const nx = (f.q.z - f.p.z) / len, nz = -(f.q.x - f.p.x) / len; // outward normal; facing you is nz < 0
+        const light = 0.55 + 0.45 * Math.max(0, -nz) + 0.1 * nx; // front is brightest, the far sides in shade
+        const tint = Phaser.Display.Color.GetColor(Math.min(255, 230 * light), Math.min(255, 222 * light), Math.min(255, 212 * light));
+        slices.forEach((im, i) => {
+          const t0 = i / slices.length, t1 = (i + 1) / slices.length;
+          const P = proj(f.p.x + (f.q.x - f.p.x) * t0, f.p.z + (f.q.z - f.p.z) * t0, F);
+          const Q = proj(f.p.x + (f.q.x - f.p.x) * t1, f.p.z + (f.q.z - f.p.z) * t1, F);
+          const s = (P.s + Q.s) / 2;
+          const yT = VPY + (F - HB - VPY) * s, yB = VPY + (F - VPY) * s;
+          let u0 = Math.floor(arcAt[fi] + len * t0) % tw;
+          const cw = Math.max(1, Math.min(Math.round(len / slices.length), tw - u0));
+          const sx = Math.max(0.01, (Q.x - P.x) / cw);
+          im.setVisible(true).setCrop(u0, 0, cw, th).setScale(sx, (yB - yT) / th).setPosition(P.x - u0 * sx, yT).setTint(tint);
+        });
+      });
     };
     draw();
     this.events.on(Phaser.Scenes.Events.UPDATE, draw);
