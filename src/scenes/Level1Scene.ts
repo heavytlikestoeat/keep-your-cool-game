@@ -28,23 +28,23 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Grocery Shopping';
-  readonly worldWidth = 22740;
+  readonly worldWidth = 22840;
 
   constructor() {
     super('Level1');
   }
 
   // staff wear Costmore navy from the Costmore lot on
-  protected costmoreFrom = 6920;
+  protected costmoreFrom = 7020;
 
   protected buildLevel(): void {
     // the parking lots: no store staff out here, and cars stay in the lot
     this.outdoor(0, 1120); // the lot and the sidewalk, up to the doors
-    this.outdoor(6920, 10860);
+    this.outdoor(7020, 10960);
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
-    this.buildCostmore(10860);
+    this.buildCostmore(10960);
   }
 
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
@@ -99,88 +99,88 @@ export class Level1Scene extends BaseLevel {
     }
   }
 
-  // ---------- 2. Stole Paycheck (1300–6920) ----------
+  // ---------- 2. Stole Paycheck (1400–7020) ----------
   private buildStolePaycheck(): void {
     const F = this.floorY;
-    this.add.rectangle(4050, F - 80, 5740, 160, 0xeef0e6).setDepth(0);
+    this.add.rectangle(4150, F - 80, 5840, 160, 0xeef0e6).setDepth(0);
     // the layered store interior, produce then the bakery (through to the start of aisle 1)
-    const hall = this.layeredStore(1180, 2452, 2100, 1340);
+    const hall = this.layeredStore(1180, 2552, 2200, 1440);
     if (hall) {
       // the back row (scenery, set back and a little darker): bins, barrels and scales in produce,
       // bread baskets in the bakery
-      for (const [x, n, k] of [[1400, 3, 'fruit'], [1650, 4, 'veg'], [1940, 3, 'fruit']] as [number, number, string][])
+      for (const [x, n, k] of [[1500, 3, 'fruit'], [1750, 4, 'veg'], [2040, 3, 'fruit']] as [number, number, string][])
         this.display(k, x, n, { back: true, start: x % 5 });
-      for (const [x, key, sc] of [[1590, 'back-scale', 1], [1870, 'fx-sp-barrels2', 0.5], [2060, 'back-scale', 1], [1830, 'back-scale', 1]] as [number, string, number][])
+      for (const [x, key, sc] of [[1690, 'back-scale', 1], [1970, 'fx-sp-barrels2', 0.5], [2160, 'back-scale', 1], [1930, 'back-scale', 1]] as [number, string, number][])
         this.backProp(key, x, sc);
-      for (const x of [2170, 2290, 2410]) this.backProp(x % 2 ? 'back-bread-1' : 'back-bread-0', x);
-      this.backProp('fx-sp-barrels1', 2230, 0.5);
+      for (const x of [2270, 2390, 2510]) this.backProp(x % 2 ? 'back-bread-1' : 'back-bread-0', x);
+      this.backProp('fx-sp-barrels1', 2330, 0.5);
       // the hanging layer: pendant lamps, ferns and the section signs, on their own speed
-      this.hangingLayer(1180, 2452, [{ key: 'sign-produce', x: 1700 }, { key: 'sign-bakery', x: 2280 }], [1275]);
+      this.hangingLayer(1180, 2552, [{ key: 'sign-produce', x: 1800 }, { key: 'sign-bakery', x: 2380 }], [1275]);
       // the cream pies: on the back row, just before the bins, with their promo card
       this.backProp('foyer-pies-promo', 1275, 1, false);
       // out front: displays you can climb, barrels you can hop on
-      this.display('veg', 1410, 2);
-      this.display('veg', 1915, 2, { start: 2 });
-      this.display('fruit', 2112, 2, { start: 3 });
-      for (const [x, k] of [[1635, 'fx-sp-barrels1'], [1795, 'fx-sp-barrels2'], [2300, 'fx-sp-barrels1']] as [number, string][]) {
+      this.display('veg', 1510, 2);
+      this.display('veg', 2015, 2, { start: 2 });
+      this.display('fruit', 2212, 2, { start: 3 });
+      for (const [x, k] of [[1735, 'fx-sp-barrels1'], [1895, 'fx-sp-barrels2'], [2400, 'fx-sp-barrels1']] as [number, string][]) {
         this.fixture(k, x, { y: F + 2 })?.setScale(0.5);
         this.ledge(x - 22, F - 30, 44);
       }
     }
-    this.ground(1180, 2452, 0xa59f8f);
-    this.ground(2452, 6920, 0xa59f8f);
+    this.ground(1180, 2552, 0xa59f8f);
+    this.ground(2552, 7020, 0xa59f8f);
 
     // produce (the tutorial area): stockers (backs to you) whose fruit rolls at you. Jump it.
-    this.checkpoint(1350);
-    if (!hall) for (let x = 1400; x < 2360; x += 70) this.add.rectangle(x, F - 120, 60, 10, SP_GREEN).setDepth(0).setAlpha(0.8);
-    if (!hall) this.sign(1850, F - 128, 'PRODUCE', 12, SP_GREEN_CSS);
-    this.produceStocker(1560);
-    this.shopper(1700, 1650, 1760, 16);
-    this.produceStocker(1880);
-    if (!hall) this.platform(1940, 140, 50);
-    this.addPickup('coffee', 1955, 128); // over the greens display
-    this.addPickup('coupon', 1450, F - 76); // over the first display
-    this.shopper(2040, 2000, 2100, 22, 'family');
-    this.shopper(2065, 2020, 2120, 22, 'npc-kid');
-    this.produceStocker(2220);
-    this.addPickup('coupon', 1635, F - 46); // on a barrel
-    this.addPickup('coupon', 2145, F - 52);
+    this.checkpoint(1450);
+    if (!hall) for (let x = 1500; x < 2460; x += 70) this.add.rectangle(x, F - 120, 60, 10, SP_GREEN).setDepth(0).setAlpha(0.8);
+    if (!hall) this.sign(1950, F - 128, 'PRODUCE', 12, SP_GREEN_CSS);
+    this.produceStocker(1660);
+    this.shopper(1800, 1750, 1860, 16);
+    this.produceStocker(1980);
+    if (!hall) this.platform(2040, 140, 50);
+    this.addPickup('coffee', 2055, 128); // over the greens display
+    this.addPickup('coupon', 1550, F - 76); // over the first display
+    this.shopper(2140, 2100, 2200, 22, 'family');
+    this.shopper(2165, 2120, 2220, 22, 'npc-kid');
+    this.produceStocker(2320);
+    this.addPickup('coupon', 1735, F - 46); // on a barrel
+    this.addPickup('coupon', 2245, F - 52);
 
     // a mystery box at the end of produce: land on it
-    this.mysteryBox(2360);
+    this.mysteryBox(2460);
 
     // aisle 1: browsers, a Shamazon shopper, a stocker up a ladder, a puddle
-    this.checkpoint(2410);
-    this.shelves(2440, 3280, 0x7b8fbf);
-    this.sign(2700, F - 112, 'AISLE 1: CEREAL · 40 KINDS OF THE SAME ONE', 8, CSS.ink);
-    this.shopper(2540, 2490, 2620, 16);
-    this.platform(2650, 140, 80);
-    this.addPickup('coupon', 2690, 128);
-    this.ladderStocker(2780);
+    this.checkpoint(2510);
+    this.shelves(2540, 3380, 0x7b8fbf);
+    this.sign(2800, F - 112, 'AISLE 1: CEREAL · 40 KINDS OF THE SAME ONE', 8, CSS.ink);
+    this.shopper(2640, 2590, 2720, 16);
+    this.platform(2750, 140, 80);
+    this.addPickup('coupon', 2790, 128);
+    this.ladderStocker(2880);
     // the bag lesson: a Shamazon shopper you can't talk past, shelves on both sides to hide on
-    this.bagLesson(2930);
-    this.addPickup('ingredient', 2980, 128);
-    this.endCap(3360, 'MOUNTAIN DOO\n24-PACKS', 'pyramid', 'for the kids. good luck.');
+    this.bagLesson(3030);
+    this.addPickup('ingredient', 3080, 128);
+    this.endCap(3460, 'MOUNTAIN DOO\n24-PACKS', 'pyramid', 'for the kids. good luck.');
 
     // aisle 2: the cart baby, another ladder, browsers
-    this.checkpoint(3390);
-    this.shelves(3410, 4260, 0xbf9a6b);
-    this.sign(3700, F - 112, 'AISLE 2: BAKING · PASTA · ONE (1) PACKET OF YEAST', 8, CSS.ink);
-    this.shopper(3520, 3470, 3590, 18);
-    this.cartBaby(3700);
-    this.platform(3780, 140, 70);
-    this.addPickup('coupon', 3815, 128);
-    this.wetFloor(3840);
-    this.ladderStocker(3940);
-    this.shopper(4040, 4000, 4100, 16, 'npc-kid');
-    this.shopper(4060, 4010, 4120, 16);
-    this.platform(4140, 140, 60);
-    this.addPickup('ingredient', 4170, 128);
-    this.endCap(4285, "HER-rero SASHAY'S\nshantay, you pay", 'cutout', 'chocolates, fierce');
+    this.checkpoint(3490);
+    this.shelves(3510, 4360, 0xbf9a6b);
+    this.sign(3800, F - 112, 'AISLE 2: BAKING · PASTA · ONE (1) PACKET OF YEAST', 8, CSS.ink);
+    this.shopper(3620, 3570, 3690, 18);
+    this.cartBaby(3800);
+    this.platform(3880, 140, 70);
+    this.addPickup('coupon', 3915, 128);
+    this.wetFloor(3940);
+    this.ladderStocker(4040);
+    this.shopper(4140, 4100, 4200, 16, 'npc-kid');
+    this.shopper(4160, 4110, 4220, 16);
+    this.platform(4240, 140, 60);
+    this.addPickup('ingredient', 4270, 128);
+    this.endCap(4385, "HER-rero SASHAY'S\nshantay, you pay", 'cutout', 'chocolates, fierce');
 
     // the butcher counter: the screen locks, the crowd steps out, the butcher throws three cuts over them
-    this.checkpoint(4360);
-    this.counterRound(4390, {
+    this.checkpoint(4460);
+    this.counterRound(4490, {
       title: 'BUTCHER COUNTER',
       worker: 'butcher',
       items: [
@@ -191,45 +191,45 @@ export class Level1Scene extends BaseLevel {
     });
 
     // aisle 3 (longer, more chaos): a low ladder to duckwalk under, two Shamazon shoppers, puddles
-    this.checkpoint(4820);
-    this.shelves(4840, 5680, 0x8fbf9a);
-    this.sign(5100, F - 112, 'AISLE 3: SNACKS FOR THE CAR RIDE HOME', 8, CSS.ink);
-    this.ladderStocker(4940, true);
-    this.addNpc(new AppShopper(this, 5100, F, 5020, 5220));
-    this.wetFloor(5270);
-    this.cartBaby(5390);
-    this.addNpc(new AppShopper(this, 5550, F, 5460, 5640));
-    this.platform(5060, 140, 70);
-    this.addPickup('coupon', 5095, 128);
-    this.addPickup('coffee', 5500, F - 52);
-    this.endCap(5705, '3 FOR $10\n1 FOR $4', 'stack', 'do the math. we did not.');
+    this.checkpoint(4920);
+    this.shelves(4940, 5780, 0x8fbf9a);
+    this.sign(5200, F - 112, 'AISLE 3: SNACKS FOR THE CAR RIDE HOME', 8, CSS.ink);
+    this.ladderStocker(5040, true);
+    this.addNpc(new AppShopper(this, 5200, F, 5120, 5320));
+    this.wetFloor(5370);
+    this.cartBaby(5490);
+    this.addNpc(new AppShopper(this, 5650, F, 5560, 5740));
+    this.platform(5160, 140, 70);
+    this.addPickup('coupon', 5195, 128);
+    this.addPickup('coffee', 5600, F - 52);
+    this.endCap(5805, '3 FOR $10\n1 FOR $4', 'stack', 'do the math. we did not.');
 
     // aisle 4: everything at once
-    this.checkpoint(5790);
-    this.mysteryBox(5850);
-    this.shelves(5810, 6400, 0xbf8fb5);
-    this.sign(6050, F - 112, 'AISLE 4: HOLIDAY · ALSO HALLOWEEN, STILL', 8, CSS.ink);
-    this.ladderStocker(5900);
-    this.shopper(6000, 5960, 6060, 20, 'family');
-    this.shopper(6020, 5970, 6080, 20, 'npc-kid');
-    this.wetFloor(6120);
-    this.ladderStocker(6230, true);
-    this.addNpc(new AppShopper(this, 6330, F, 6280, 6390));
-    this.platform(5960, 140, 60);
-    this.addPickup('ingredient', 5990, 128);
-    this.addPickup('coupon', 6170, F - 52);
+    this.checkpoint(5890);
+    this.mysteryBox(5950);
+    this.shelves(5910, 6500, 0xbf8fb5);
+    this.sign(6150, F - 112, 'AISLE 4: HOLIDAY · ALSO HALLOWEEN, STILL', 8, CSS.ink);
+    this.ladderStocker(6000);
+    this.shopper(6100, 6060, 6160, 20, 'family');
+    this.shopper(6120, 6070, 6180, 20, 'npc-kid');
+    this.wetFloor(6220);
+    this.ladderStocker(6330, true);
+    this.addNpc(new AppShopper(this, 6430, F, 6380, 6490));
+    this.platform(6060, 140, 60);
+    this.addPickup('ingredient', 6090, 128);
+    this.addPickup('coupon', 6270, F - 52);
 
     // self-checkout: the Lady in the Big Sunglasses (mini-boss). Checkpoint right before her cutscene.
-    this.checkpoint(6440);
-    this.selfCheckout(6470, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles']);
-    this.add.rectangle(6912, F - 30, 16, 60, SP_GREEN).setDepth(1);
+    this.checkpoint(6540);
+    this.selfCheckout(6570, ['kale', 'oat milk', 'one (1) yeast', 'sourdough', 'sriracha', 'eggs', 'scallions', 'ramen noodles']);
+    this.add.rectangle(7012, F - 30, 16, 60, SP_GREEN).setDepth(1);
   }
 
   // ---------- 3. Costmore parking lot (6520–10460) ----------
   private buildCostmoreLot(): void {
     const F = this.floorY;
-    const L = 6920;
-    const E = 10860;
+    const L = 7020;
+    const E = 10960;
     this.lotBackdrop(L, E);
     // ground, with potholes, each with room around it
     const holes = [L + 380, L + 1770, L + 3150];
@@ -559,6 +559,8 @@ export class Level1Scene extends BaseLevel {
     this.add.graphics().setDepth(0.032).lineStyle(1, 0x3a302c, 1).lineBetween(x, this.worldHeight, x + W, this.worldHeight - 40);
     // the corner where this wall meets the store's back wall: the building starts here
     if (this.textures.exists('sp-corner')) this.add.image(x + W, 0, 'sp-corner').setOrigin(0.5, 0).setDepth(0.62);
+    // and the near end of the wall, so it has some thickness to walk through (in front of you)
+    if (this.textures.exists('sp-pillar-near')) this.add.image(x, 0, 'sp-pillar-near').setOrigin(0.5, 0).setDepth(20.2);
     this.add.image(x, 0, 'door-back').setOrigin(0, 0).setDepth(0.6);
     const left = this.add.image(x, 0, 'door-panel-l').setOrigin(0, 0).setDepth(20);
     const right = this.add.image(x, 0, 'door-panel-r').setOrigin(0, 0).setDepth(0.61);
@@ -621,16 +623,18 @@ export class Level1Scene extends BaseLevel {
       g.fillStyle(Phaser.Display.Color.GetColor(...(c0.map((v, k) => Math.round(v + (c1[k] - v) * t)) as [number, number, number])), 1).fillRect(x1, y, x2 - x1, 1);
     }
     g.fillStyle(0x968886, 1).fillRect(x1, top, x2 - x1, 1);
-    // the sidewalk in front of the store: pale concrete slabs, a curb where the lot ends
+    // the sidewalk in front of the store: pale concrete slabs, its curb at 45 degrees like the doors
     if (carsTo < x2) {
       const sw = this.add.graphics().setDepth(0.0135).setMask(mask);
+      const curbAt = (y: number) => carsTo + 20 - (y - top); // the curb runs up and to the right
       for (let y = top; y < bot; y++) {
         const t = (y - top) / (bot - top);
-        sw.fillStyle(Phaser.Display.Color.GetColor(Math.round(184 - 40 * t), Math.round(176 - 40 * t), Math.round(168 - 36 * t)), 1).fillRect(carsTo, y, x2 - carsTo, 1);
+        const cx = curbAt(y);
+        sw.fillStyle(Phaser.Display.Color.GetColor(Math.round(184 - 40 * t), Math.round(176 - 40 * t), Math.round(168 - 36 * t)), 1).fillRect(cx, y, x2 - cx, 1);
+        sw.fillStyle(0xd8d0c4, 1).fillRect(cx, y, 3, 1);          // the curb's lit top
+        sw.fillStyle(0x5e5650, 1).fillRect(cx - 1, y, 1, 1);      // its shadow on the asphalt
+        for (let j = cx + 44; j < x2; j += 44) sw.fillStyle(0x8a8078, 1).fillRect(j, y, 1, 1); // slab joints, also at 45
       }
-      for (let x = carsTo + 40; x < x2; x += 40) sw.fillStyle(0x8a8078, 1).fillRect(x, top + 2, 1, bot - top);
-      sw.fillStyle(0xd8d0c4, 1).fillRect(carsTo, top, 3, bot - top);
-      sw.fillStyle(0x5e5650, 1).fillRect(carsTo - 1, top, 1, bot - top);
     }
     strip('bg-neighborhood', 0.45, NB_BASE - 182, 0.014);
     // the car row: tails out, no open spots (except the one with a dibs chair in it)

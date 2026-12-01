@@ -39,7 +39,19 @@ cd = ImageDraw.Draw(col)
 for y in range(40, 176):
     col.putpixel((0, y), (70, 40, 32, 255)); col.putpixel((17, y), (92, 52, 40, 255)); col.putpixel((1, y), (172, 96, 74, 255))
 cd.rectangle([0, 171, 17, 175], fill=(62, 40, 30, 255))
-for y in range(176, 216):   # the pillar's foot runs down into the floor band (it stands nearer than the wall)
-    for x in range(18): col.putpixel((x, y), brick.getpixel((x, 120 + (y - 176))))
-cd.rectangle([0, 211, 17, 215], fill=(62, 40, 30, 255))
+for y in range(176, 216):   # floor from the baseboard down
+    for x in range(18): col.putpixel((x, y), (0, 0, 0, 0))
 col.save('assets/backdrops/sp-corner.png'); print('corner', col.size)
+# the near pillar (the wall's end closest to you): brick all the way to the bottom of the screen, a
+# touch wider and darker on its outside face, with a stone base
+near = Image.new('RGBA', (22, 216), (0, 0, 0, 0))
+for y in range(216):
+    for x in range(22):
+        c = brick.getpixel((x % 96, 40 + (y % 130)))
+        if y < 40: c = brick.getpixel((x, y))
+        k = 0.82 if x < 8 else 1.0
+        near.putpixel((x, y), tuple(int(v * k) for v in c[:3]) + (255,))
+nd = ImageDraw.Draw(near)
+nd.line([(8, 40), (8, 215)], fill=(70, 40, 32, 255)); nd.line([(21, 40), (21, 215)], fill=(92, 52, 40, 255)); nd.line([(9, 40), (9, 215)], fill=(172, 96, 74, 255))
+nd.rectangle([0, 204, 21, 215], fill=(120, 112, 104, 255)); nd.line([(0, 204), (21, 204)], fill=(160, 152, 142, 255))
+near.save('assets/backdrops/sp-pillar-near.png'); print('near', near.size)
