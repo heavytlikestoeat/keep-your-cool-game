@@ -536,7 +536,7 @@ export class Level1Scene extends BaseLevel {
     }
     // the foyer: a corral of green carts, and the cream pies front and center
     if (foyerTo > x1) {
-      for (const [k, wx] of [['foyer-carts', x1 + 40]] as [string, number][])
+      for (const [k, wx] of [['foyer-carts', foyerTo - 62]] as [string, number][])
         if (this.textures.exists(k)) this.add.image(this.layerX(wx, CASE_F), BASE, k).setOrigin(0.5, 1).setScrollFactor(CASE_F, 1).setDepth(0.035).setMask(mask);
     }
     this.markPlated(x1, x2);
