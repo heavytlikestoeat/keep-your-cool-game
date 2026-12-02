@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BaseLevel } from './BaseLevel';
 import { AppShopper, Npc, NpcGroup } from '../entities/Npc';
 import { CSS, PALETTE } from '../config/palette';
-import { CARTS, PLAYER, TUNE_AISLE } from '../config/tuning';
+import { CARTS, FOYER, PLAYER, TUNE_AISLE } from '../config/tuning';
 
 /** Stole Paycheck green. */
 const SP_GREEN = 0x2f7d4a;
@@ -345,7 +345,30 @@ export class Level1Scene extends BaseLevel {
     const H = this.worldHeight, W = 120;
     const back = x + W; // the foyer proper starts past the doorway wall
     // under the roof: the warehouse's block front at the back, the patio's ceiling, light fixtures
-    this.add.tileSprite(back, 0, gx - back, 176, 'cm-block-tile').setOrigin(0, 0).setDepth(0.02);
+    // big muntin windows along it, 50 px apart (and from the sign): Chicago outside, the same dusk view as the lot
+    const wins: [number, number][] = [];
+    for (const [a, b] of [[FOYER.windowMargin, 270 - FOYER.windowGap], [390 + FOYER.windowGap, gx - back - FOYER.windowMargin]] as const) {
+      const w = (b - a - FOYER.windowGap) / 2;
+      wins.push([back + a, w], [back + a + w + FOYER.windowGap, w]);
+    }
+    const winTop = FOYER.windowSill - FOYER.windowH;
+    const holes = this.make.graphics({}, false);
+    for (const [wx, w] of wins) holes.fillRect(wx, winTop, w, FOYER.windowH);
+    this.costmoreLot(back, gx, holes.createGeometryMask());
+    const wallMask = holes.createGeometryMask().setInvertAlpha(true);
+    this.add.tileSprite(back, 0, gx - back, 176, 'cm-block-tile').setOrigin(0, 0).setDepth(0.02).setMask(wallMask);
+    const fr = this.add.graphics().setDepth(0.0225);
+    for (const [wx, w] of wins) {
+      const h = FOYER.windowH;
+      fr.fillStyle(0x96b0c8, 0.16).fillRect(wx, winTop, w, h); // the glass
+      fr.lineStyle(1, 0xffffff, 0.3).lineBetween(wx + 6, winTop + h - 24, wx + 16, winTop + 8); // a shine
+      fr.fillStyle(0x605650, 1);
+      for (let k = 1; k < 3; k++) fr.fillRect(Math.round(wx + (w * k) / 3) - 1, winTop, 2, h); // muntins, three panes across...
+      for (let k = 1; k < 3; k++) fr.fillRect(wx, Math.round(winTop + (h * k) / 3), w, 1); // ...three up
+      fr.fillStyle(0x423a34, 1).fillRect(wx, winTop, w, 2).fillRect(wx, winTop + h - 2, w, 2).fillRect(wx, winTop, 2, h).fillRect(wx + w - 2, winTop, 2, h);
+      fr.fillStyle(0xaaa08c, 1).fillRect(wx - 2, winTop + h, w + 4, 3); // the sill
+      fr.fillStyle(0x8c826e, 1).fillRect(wx - 2, winTop + h + 2, w + 4, 1);
+    }
     this.add.rectangle((back + gx) / 2, 11, gx - back, 22, 0x4c4856).setDepth(0.021);
     this.add.rectangle((back + gx) / 2, 22, gx - back, 2, 0x34303c).setDepth(0.021);
     for (let lx = back + 50; lx < gx - 20; lx += 90) {
@@ -353,7 +376,6 @@ export class Level1Scene extends BaseLevel {
       this.add.ellipse(lx, 40, 70, 40, 0xffe8b0, 0.08).setDepth(0.022).setBlendMode(Phaser.BlendModes.ADD);
     }
     // on the wall: muntin windows into the warehouse, two each side of the big welcome sign (hours, rules)
-    if (this.textures.exists('cm-foyer-window')) for (const wx of [105, 205, 455, 555]) this.add.image(back + wx, 151, 'cm-foyer-window').setOrigin(0.5, 1).setDepth(0.0225);
     if (this.textures.exists('cm-welcome')) this.add.image(back + 330, 28, 'cm-welcome').setOrigin(0.5, 0).setDepth(0.0226);
     // the floor: flat tan concrete, graded like the lot's asphalt for depth (it runs on into the warehouse)
     this.concreteFloor(back, gx, 0.03);
@@ -1597,10 +1619,11 @@ export class Level1Scene extends BaseLevel {
    * Diversey bridge over the North Branch, BEST BYE, the street sign), dusk asphalt, and the lot's lights
    * (0.8) just come on, each with its warm pool on the asphalt.
    */
-  private costmoreLot(x1: number, x2: number): boolean {
+  private costmoreLot(x1: number, x2: number, through?: Phaser.Display.Masks.GeometryMask): boolean {
     if (!['bg-sky-dusk', 'bg-clybourn', 'bg-skyline'].every((k) => this.textures.exists(k))) return false;
     const VW = this.cameras.main.width / this.cameras.main.zoom, H = this.worldHeight;
-    const mask = this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, H).createGeometryMask();
+    // (`through`: only seen through these openings, e.g. the foyer's windows)
+    const mask = through ?? this.make.graphics({}, false).fillRect(x1, 0, x2 - x1, H).createGeometryMask();
     const strip = (key: string, f: number, y: number, depth: number, tint?: number) => {
       const t = this.add.tileSprite(this.layerStart(x1, f) - VW, y, (x2 - x1) * f + VW * 3, this.textures.get(key).getSourceImage().height, key)
         .setOrigin(0, 0).setScrollFactor(f, 1).setDepth(depth).setMask(mask);
@@ -1625,7 +1648,7 @@ export class Level1Scene extends BaseLevel {
         for (const hx of [-14, 12]) this.add.image(L + hx * sc, base - 125 * sc, 'cm-lightglow').setOrigin(0.5, 0).setScale(sc).setScrollFactor(f, 1).setDepth(0.0161).setBlendMode(Phaser.BlendModes.ADD).setMask(mask);
       }
     }
-    this.markPlated(x1, x2);
+    if (!through) this.markPlated(x1, x2);
     return true;
   }
 

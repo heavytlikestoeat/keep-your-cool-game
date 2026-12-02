@@ -294,6 +294,14 @@ export const GAS = {
 };
 
 /** The Costmore foyer's cart pushers: out of the cart bank, straight at you, across your lane and on out of the picture. */
+/** The Costmore foyer's back wall: big windows out to Chicago either side of the welcome sign. */
+export const FOYER = {
+  windowGap: 50, // between the windows (and from the sign)
+  windowMargin: 34, // from the wall's corners
+  windowH: 84,
+  windowSill: 151, // where the windows sit (just over the cart bank)
+};
+
 export const CARTS = {
   fromUp: 24, // px above the floor where they come out of the cart bank
   pastUp: 70, // px below the floor where they leave the picture

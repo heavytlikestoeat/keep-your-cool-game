@@ -1,7 +1,5 @@
-"""The foyer's back wall (the warehouse front under the covered patio), front-on:
+"""The foyer's back wall (its windows are cut out in code, Chicago showing through) (the warehouse front under the covered patio), front-on:
 
-  cm-foyer-window.png  a muntin window like the doorway wall's (same frame, sill and muntins), seen
-                       straight on; through it, the warehouse: dim, steel racking, lights up top
   cm-welcome.png       the big welcome sign: WELCOME TO / the Costmore mark / HOURS / RULES
 
 Run from the repo root: python3 tools/draw_foyer_wall.py"""
@@ -36,34 +34,6 @@ def centered(im, y, t, col, s=1, cx=None):
     cx = im.width // 2 if cx is None else cx
     text(im, cx - tw(t, s) // 2, y, t, col, s)
 
-# ---- the window: 46 x 76, three panes across, three up (the doorway wall's are 74 tall, 2 muntins each way)
-WW, WH = 46, 76
-win = Image.new('RGBA', (WW, WH + 3), (0, 0, 0, 0)); d = ImageDraw.Draw(win)
-# the warehouse through the glass: dark, a band of light up top, racking (orange beams, grey uprights) below
-for y in range(WH):
-    t = y / WH
-    c = (int(58 + 40 * (1 - t) ** 3), int(54 + 34 * (1 - t) ** 3), int(62 + 18 * (1 - t) ** 3), 255)
-    d.line([(0, y), (WW, y)], fill=c)
-for x in (8, 26, 44):
-    d.rectangle([x, 14, x + 1, WH], fill=(84, 92, 110, 255))        # rack uprights
-for y in (30, 46, 62):
-    d.rectangle([0, y, WW, y + 1], fill=(196, 104, 40, 255))         # orange beams
-    for x in range(1, WW, 6):                                         # boxes on the shelves
-        h = random.randint(4, 9)
-        col = random.choice([(150, 118, 80), (128, 100, 70), (170, 140, 96), (92, 110, 150), (176, 60, 56)])
-        d.rectangle([x, y - h, x + random.randint(3, 5), y - 1], fill=col + (255,))
-for x in (10, 34): d.rectangle([x, 4, x + 5, 5], fill=(255, 240, 200, 255))  # lights
-# the glass: a cool sheen, a highlight streak
-glass = Image.new('RGBA', win.size, (150, 176, 200, 46)); win.alpha_composite(glass)
-d = ImageDraw.Draw(win)
-d.line([(6, 52), (14, 10)], fill=(255, 255, 255, 90)); d.line([(8, 54), (16, 12)], fill=(255, 255, 255, 50))
-# frame, muntins (two across, two up), the sill
-d.rectangle([0, 0, WW - 1, WH - 1], outline=FRAME, width=2)
-for k in (1, 2): x = round(WW * k / 3); d.rectangle([x - 1, 0, x, WH - 1], fill=FRAME2)
-for k in (1, 2): y = round(WH * k / 3); d.rectangle([0, y, WW - 1, y], fill=FRAME2)
-d.rectangle([-1, WH, WW, WH + 2], fill=SILL); d.line([(0, WH + 2), (WW - 1, WH + 2)], fill=(140, 130, 112, 255))
-win.save('assets/backdrops/cm-foyer-window.png')
-
 # ---- the welcome sign ------------------------------------------------------------------------------
 lines = [  # (text, colour, scale, gap before)
     ('WELCOME TO', INK, 1, 0),
@@ -96,7 +66,4 @@ for t, col, s, g in lines:
     y += 5 * s
 sign.save('assets/backdrops/cm-welcome.png')
 
-pv = Image.new('RGBA', (SW + WW * 2 + 40, max(SH, WH) + 10), (190, 178, 152, 255))
-pv.alpha_composite(win, (5, 5)); pv.alpha_composite(sign, (WW + 20, 5)); pv.alpha_composite(win, (WW + SW + 35, 5))
-pv.resize((pv.width * 4, pv.height * 4), Image.NEAREST).save('/tmp/foyer-wall.png')
-print('window', win.size, 'sign', sign.size)
+print('sign', sign.size)
