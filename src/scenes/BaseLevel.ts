@@ -473,7 +473,7 @@ export abstract class BaseLevel extends Phaser.Scene {
   }
 
   /** A shelf you can jump up through and stand on. */
-  protected platform(x: number, y: number, w: number, color: number = PALETTE.shelfDark): void {
+  protected platform(x: number, y: number, w: number, color: number = PALETTE.shelfDark): Phaser.GameObjects.Rectangle {
     const drawn = y === 140 && this.emptyShelf(x, w);
     const r = this.add.rectangle(x + w / 2, y + 3, w, 6, color).setDepth(3).setAlpha(drawn ? 0 : 1);
     this.solids.add(r);
@@ -482,6 +482,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     r.setData('oneway', true);
     body.checkCollision.left = false;
     body.checkCollision.right = false;
+    return r;
   }
 
   // ---------- set pieces: things that move and hurt, and the people who send them ----------

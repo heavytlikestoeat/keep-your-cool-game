@@ -132,9 +132,10 @@ const JUMPS: { name: string; x: number; chaseSkip?: number }[] = [
   { name: 'Costmore lot', x: 7884 }, // in the exit doors, so the near miss plays as you walk out
   { name: 'Costmore foyer', x: 12140 },
   { name: 'Costmore store', x: 12834 }, // C + 42
-  { name: 'Freezers + trains', x: 16494 }, // C + 3702
-  { name: 'Chicken chase', x: 19604 }, // C + 6812
-  { name: 'Chase: last stretch', x: 19604, chaseSkip: 0.72 },
+  { name: 'TV department', x: 13200 }, // C + 408
+  { name: 'Freezers + trains', x: 17794 }, // C + 3702 + TV.extra
+  { name: 'Chicken chase', x: 20904 }, // C + 6812 + TV.extra
+  { name: 'Chase: last stretch', x: 20904, chaseSkip: 0.72 },
 ];
 
 export class JumpScene extends Phaser.Scene {

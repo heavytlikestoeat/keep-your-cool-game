@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BaseLevel } from './BaseLevel';
 import { AppShopper, Npc, NpcGroup } from '../entities/Npc';
 import { CSS, PALETTE } from '../config/palette';
-import { CARTS, FOYER, PLAYER, TUNE_AISLE } from '../config/tuning';
+import { CARTS, FOYER, PLAYER, TV, TUNE_AISLE } from '../config/tuning';
 
 /** Stole Paycheck green. */
 const SP_GREEN = 0x2f7d4a;
@@ -28,7 +28,7 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Grocery Shopping';
-  readonly worldWidth = 24672;
+  readonly worldWidth = 24672 + 1300; // (+ TV.extra: the TV department)
 
   constructor() {
     super('Level1');
@@ -541,6 +541,169 @@ export class Level1Scene extends BaseLevel {
     this.every(every[0], every[1], () => this.near(x, CARTS.activeRange), go);
   }
 
+  /**
+   * The TV department (x0–x1): Heavy T on every screen, the TVs layered in front of each other, three parts.
+   *  - the TV wall: giant TVs hung on the racking, big ones on stands in front of them, small ones on a
+   *    display table in front of those; a dim showroom so the screens glow; the Wide Family's entrance
+   *  - pallets of boxed TVs, stacked: climb them (the floor between is people staring up at a TV)
+   *  - the demo floor: more screens, and an 85" box on a flatbed pushed down the floor at you
+   * The screens show a test pattern until the clips load; loading starts when you pass `preloadAt`.
+   */
+  private tvDepartment(x0: number, x1: number, preloadAt: number): void {
+    const F = this.floorY;
+    const wallEnd = x0 + 820, palletEnd = x0 + 1480;
+    this.standbyTexture();
+    // a dim showroom, so the screens glow
+    this.add.rectangle((x0 + x1) / 2, 88, x1 - x0 + 80, 176, 0x1c1a26, 0.72).setDepth(0.1);
+    for (let k = 0; k < 6; k++) for (const ex of [x0 - 40 - 16 * (k + 1), x1 + 40 + 16 * k]) this.add.rectangle(ex + 8, 88, 16, 176, 0x1c1a26, 0.72 * (1 - (k + 1) / 7)).setDepth(0.1); // (fading in at its ends)
+    // steel racking: uprights and orange beams (the TVs on the wall hang from the top beam)
+    const rack = this.add.graphics().setDepth(0.15);
+    for (let x = x0 - 20; x < x1 + 40; x += 210) rack.fillStyle(0x4e5464, 1).fillRect(x, 0, 6, 176).fillStyle(0x6a7080, 1).fillRect(x, 0, 2, 176);
+    for (const y of [22, 150]) rack.fillStyle(0xc0642a, 1).fillRect(x0 - 40, y, x1 - x0 + 80, 4).fillStyle(0x8a4420, 1).fillRect(x0 - 40, y + 3, x1 - x0 + 80, 1);
+
+    const screens: { im: Phaser.GameObjects.Image; feed: number; w: number; h: number }[] = [];
+    let n = 0;
+    const tv = (cx: number, bottom: number, w: number, h: number, depth: number, mount: 'wall' | 'stand' | 'feet') => {
+      const lift = mount === 'stand' ? 22 : mount === 'feet' ? 3 : 0;
+      const top = bottom - lift - h;
+      this.add.ellipse(cx, top + h / 2, w + 16, h + 14, 0x6f90e0, 0.05).setDepth(depth - 0.002).setBlendMode(Phaser.BlendModes.ADD); // the glow
+      const g = this.add.graphics().setDepth(depth - 0.001);
+      if (mount === 'stand') g.fillStyle(0x24232c, 1).fillRect(cx - 2, top + h, 4, lift).fillRect(cx - 14, bottom - 3, 28, 3);
+      if (mount === 'feet') g.fillStyle(0x24232c, 1).fillRect(cx - w * 0.36, bottom - 3, 3, 3).fillRect(cx + w * 0.36 - 3, bottom - 3, 3, 3);
+      if (mount === 'wall') g.fillStyle(0x2c2b34, 1).fillRect(cx - 10, 22, 3, top - 22).fillRect(cx + 7, 22, 3, top - 22); // hangers off the beam
+      g.fillStyle(0x121117, 1).fillRect(cx - w / 2 - 2, top - 2, w + 4, h + 4); // the bezel
+      g.fillStyle(0x3a3946, 1).fillRect(cx - w / 2 - 2, top - 2, w + 4, 1); // its top edge catching the light
+      g.fillStyle(0x2a2932, 1).fillRect(cx - 3, top + h + 1, 6, 1); // the logo on the chin
+      const feed = n++ % TV.clips.length;
+      const im = this.add.image(cx, top + h / 2, 'tv-standby').setDisplaySize(w, h).setDepth(depth);
+      screens.push({ im, feed, w, h });
+    };
+
+    // ---- the TV wall ----
+    this.checkpoint(x0 + 10);
+    this.sign(x0 + 410, 8, 'TVs THE SIZE OF YOUR APARTMENT', 10, CSS.coral);
+    const wall = [[184, 103], [150, 84], [198, 111], [160, 90], [176, 99]];
+    for (let x = x0 + 4, k = 0; x < wallEnd - 40; k++) {
+      const [w, h] = wall[k % wall.length];
+      tv(x + w / 2, 32 + h + (k % 2) * 8, w, h, 0.2, 'wall');
+      x += w + 10;
+    }
+    const mid = [[112, 63], [96, 54], [124, 70]];
+    for (let x = x0 + 60, k = 0; x < wallEnd - 60; x += 168, k++) { const [w, h] = mid[k % mid.length]; tv(x, 176, w, h, 0.3, 'stand'); }
+    // the display table across the front, small TVs on it
+    const table = this.add.graphics().setDepth(0.39);
+    table.fillStyle(0x34323e, 1).fillRect(x0 + 20, 168, wallEnd - x0 - 60, 3).fillStyle(0x24222c, 1).fillRect(x0 + 20, 171, wallEnd - x0 - 60, 14);
+    const small = [[64, 36], [52, 29], [72, 40], [58, 33]];
+    for (let x = x0 + 50, k = 0; x < wallEnd - 60; x += 82, k++) { const [w, h] = small[k % small.length]; tv(x, 168, w, h, 0.4, 'feet'); }
+    this.castIntro(x0 + 60, 'The Wide Family', 'Here for one thing. Leaving with a kayak.');
+    // people standing mesmerized in front of it all
+    this.addGroup((onCreate) => new NpcGroup(this, x0 + 250, F, x0 + 180, x0 + 400, onCreate));
+    this.addGroup((onCreate) => new NpcGroup(this, x0 + 600, F, x0 + 520, x0 + 760, onCreate, 2));
+    this.addPickup('coupon', x0 + 450, 128);
+
+    // ---- pallets of boxed TVs: climb them ----
+    this.checkpoint(wallEnd + 24);
+    const BOX: Record<string, [number, number]> = { l: [96, 58], m: [76, 46], s: [58, 36] };
+    const stacks: [number, string][] = [[wallEnd + 90, 'm'], [wallEnd + 230, 'ls'], [wallEnd + 370, 'lms'], [wallEnd + 510, 'lm'], [wallEnd + 630, 'm']];
+    const tops: number[] = [];
+    for (const [cx, boxes] of stacks) {
+      this.add.image(cx, F, 'cm-pallet').setOrigin(0.5, 1).setDepth(0.5);
+      let y = F - 8;
+      for (const b of boxes) {
+        const [, h] = BOX[b];
+        this.add.image(cx + (b === 's' ? 6 : b === 'm' ? -4 : 0), y, `cm-tvbox-${b}`).setOrigin(0.5, 1).setDepth(0.5);
+        y -= h;
+      }
+      const w = BOX[boxes[boxes.length - 1]][0];
+      this.platform(cx - w / 2 + 2, y, w - 4).setAlpha(0);
+      tops.push(y);
+    }
+    // a demo TV standing on two of the stacks, the coupon on the tallest
+    tv(stacks[1][0] + 4, tops[1], 52, 29, 0.49, 'feet');
+    tv(stacks[3][0] - 2, tops[3], 64, 36, 0.49, 'feet');
+    this.checkpoint((stacks[1][0] + stacks[2][0]) / 2); // (in the gap between two stacks)
+    this.addPickup('coupon', stacks[2][0], tops[2] - 14);
+    // on the floor between them: people staring up at those TVs
+    this.addGroup((onCreate) => new NpcGroup(this, stacks[3][0] - 70, F, stacks[2][0] + 20, stacks[4][0] - 20, onCreate, 2));
+
+    // ---- the demo floor ----
+    this.checkpoint(palletEnd + 10);
+    for (let x = palletEnd + 40, k = 0; x < x1 - 60; k++) {
+      const [w, h] = wall[(k + 2) % wall.length];
+      tv(x + w / 2, 32 + h + (k % 2) * 6, w, h, 0.2, 'wall');
+      x += w + 14;
+    }
+    for (let x = palletEnd + 110, k = 0; x < x1 - 80; x += 190, k++) { const [w, h] = mid[(k + 1) % mid.length]; tv(x, 176, w, h, 0.3, 'stand'); }
+    this.flatbed(palletEnd - 10, x1 + 60);
+
+    // ---- the clips: start loading as you pass the membership checker; play while you're near ----
+    const vids: Phaser.GameObjects.Video[] = [];
+    let loading = false;
+    this.tickers.push(() => {
+      const px = this.player.x;
+      if (!loading && px > preloadAt) {
+        loading = true;
+        TV.clips.forEach((clip, i) => {
+          const key = `tv-feed-${i}`;
+          const v = this.add.video(-9999, -9999).setVisible(false);
+          v.once(Phaser.GameObjects.Events.VIDEO_TEXTURE, () => {
+            this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR); // smooth, not pixel art: the clash is the joke
+            for (const s of screens) if (s.feed === i) s.im.setTexture(key).setDisplaySize(s.w, s.h);
+          });
+          // (if a clip won't load, its screens just stay on the test pattern)
+          v.loadURL(TV.base + clip, true);
+          v.saveTexture(key);
+          v.play(true);
+          vids.push(v);
+        });
+      }
+      if (loading) {
+        const near = px > x0 - TV.playRange && px < x1 + TV.playRange;
+        for (const v of vids) {
+          if (near && v.isPaused()) v.resume();
+          else if (!near && v.isPlaying()) v.pause();
+        }
+      }
+    });
+  }
+
+  /** A test pattern (SMPTE-ish bars) for the screens until their clip is in. */
+  private standbyTexture(): void {
+    if (this.textures.exists('tv-standby')) return;
+    const c = this.textures.createCanvas('tv-standby', 64, 36)!;
+    const ctx = c.getContext();
+    ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'].forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(Math.round((i * 64) / 7), 0, Math.ceil(64 / 7), 26); });
+    ['#0000c0', '#131313', '#c000c0', '#131313', '#00c0c0', '#131313', '#c0c0c0'].forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(Math.round((i * 64) / 7), 26, Math.ceil(64 / 7), 3); });
+    ctx.fillStyle = '#1d1d26'; ctx.fillRect(0, 29, 64, 7);
+    c.refresh();
+  }
+
+  /** An 85" TV box on a flatbed, pushed down the floor at you (leftward) every few seconds while you're near. */
+  private flatbed(xEnd: number, xStart: number): void {
+    const F = this.floorY;
+    if (!this.textures.exists('cm-flatbed')) return;
+    const who = ['wfdad'] // (hands free; a proper flatbed-pushing sprite is a follow-up)
+      .filter((w) => this.anims.exists(`shopper-${w}-walk`));
+    const go = () => {
+      const fb = this.movers.create(xStart, F, 'cm-flatbed') as Phaser.Physics.Arcade.Image;
+      fb.setOrigin(0.5, 1).setDepth(6).setData('moving', true);
+      const body = fb.body as Phaser.Physics.Arcade.Body;
+      body.setSize(112, 30).setOffset(4, 12); // the box and the deck (you can ride on top of it)
+      body.setVelocityX(-TV.flatbedSpeed);
+      const pusher = who.length ? this.add.sprite(xStart + 74, F, 'shoppers').setOrigin(0.5, 1).setDepth(5.9).setFlipX(true).play(`shopper-${Phaser.Utils.Array.GetRandom(who)}-walk`) : undefined;
+      const tick = () => {
+        if (pusher) pusher.x = fb.x + 74;
+        if (fb.x < xEnd) {
+          this.tickers = this.tickers.filter((t) => t !== tick);
+          body.enable = false;
+          this.tweens.add({ targets: pusher ? [fb, pusher] : [fb], alpha: 0, duration: 400, onComplete: () => { fb.destroy(); pusher?.destroy(); } });
+        }
+      };
+      this.tickers.push(tick);
+    };
+    this.every(TV.flatbedEveryMs[0], TV.flatbedEveryMs[1], () => this.near((xEnd + xStart) / 2, 420), go);
+  }
+
   /** A shopper with a random look: different shirts, sizes, speeds. */
   private shopper(x: number, minX: number, maxX: number, speed: number, texture = 'npc'): Npc {
     const tints = [0xffffff, 0xf2c8c8, 0xc8d8f2, 0xd8f2c8, 0xf2e2b8, 0xe0c8f2];
@@ -567,19 +730,10 @@ export class Level1Scene extends BaseLevel {
     if (this.foyerDoor) this.membershipChecker(C + 88 + 64, true, 76 + 5);
     else this.membershipChecker(C + 220);
 
-    // the TV wall: TVs the size of your apartment, and the Wide Family's entrance
-    for (let x = C + 420; x < C + 1120; x += 140) {
-      this.add.rectangle(x, F - 104, 124, 76, PALETTE.ink).setDepth(0.2);
-      this.add.rectangle(x, F - 104, 116, 68, Phaser.Utils.Array.GetRandom([0x3a7ca5, 0x6fb86f, 0xec5840, 0xa78bc9])).setDepth(0.21).setAlpha(0.85);
-    }
-    this.sign(C + 760, F - 150, 'TVs THE SIZE OF YOUR APARTMENT', 10, CSS.coral);
-    this.castIntro(C + 460, 'The Wide Family', 'Here for one thing. Leaving with a kayak.');
-    // two families by the TVs
-    this.addGroup((onCreate) => new NpcGroup(this, C + 600, F, C + 520, C + 800, onCreate));
-    this.addGroup((onCreate) => new NpcGroup(this, C + 940, F, C + 860, C + 1100, onCreate, 2));
-    this.platform(C + 600, 140, 60);
-    this.platform(C + 900, 140, 60);
-    this.addPickup('coupon', C + 630, 128);
+    // the TV department: a wall of TVs, pallets of boxed TVs to climb, the demo floor. Heavy T on every screen
+    // (the clips start loading as you pass the membership checker). Everything after it moves down the store.
+    this.tvDepartment(C + 400, C + 1120 + TV.extra, C + 152);
+    C += TV.extra;
 
     // aisle 12 and aisle 13
     this.checkpoint(C + 1140);

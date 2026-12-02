@@ -294,6 +294,17 @@ export const GAS = {
 };
 
 /** The Costmore foyer's cart pushers: out of the cart bank, straight at you, across your lane and on out of the picture. */
+/** The Costmore TV department: Heavy T on every screen, TVs of all sizes layered in front of each other. */
+export const TV = {
+  // where the clips load from: beside the game in preview; on the website, Framer's CDN (one line to change)
+  base: 'tv/',
+  clips: ['standin-1.mp4', 'standin-2.mp4', 'standin-3.mp4'], // (stand-ins until the Heavy T cuts come in)
+  extra: 1300, // how much longer the department makes the store than the old TV wall (everything after moves down)
+  playRange: 900, // the screens play while you're this close to the department, pause once you're past it
+  flatbedEveryMs: [4200, 6000] as [number, number], // the 85" box on a flatbed, pushed down the floor at you
+  flatbedSpeed: 64,
+};
+
 /** The Costmore foyer's back wall: big windows out to Chicago either side of the welcome sign. */
 export const FOYER = {
   windowGap: 50, // between the windows (and from the sign)
