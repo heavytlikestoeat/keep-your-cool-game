@@ -194,7 +194,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         // riding on top of a moving car is fine; getting hit by one isn't (once per car)
         const pb = this.player.body as Phaser.Physics.Arcade.Body;
         const mb = mover.body as Phaser.Physics.Arcade.Body;
-        if (pb.bottom <= mb.top + 4) return;
+        if (pb.bottom <= mb.top + 4 && !mover.getData('noRide')) return; // (a person isn't a platform: landing on one still costs Cool)
         if (mover.getData('moving') && this.player.hurt(mover.x)) {
           this.cool.apply(COOL.bump, 'bump');
           mover.setData('ghost', true); // it already got you: let it pass through instead of shoving you down the lot

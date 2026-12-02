@@ -542,16 +542,19 @@ export class Level1Scene extends BaseLevel {
   }
 
   /**
-   * The TV department (x0–x1): Heavy T on every screen, the TVs layered in front of each other, three parts.
-   *  - the TV wall: giant TVs hung on the racking, big ones on stands in front of them, small ones on a
-   *    display table in front of those; a dim showroom so the screens glow; the Wide Family's entrance
-   *  - pallets of boxed TVs, stacked: climb them (the floor between is people staring up at a TV)
-   *  - the demo floor: more screens, and an 85" box on a flatbed pushed down the floor at you
+   * The TV department (x0–x1): Heavy T on every screen. Two halves:
+   *  - TVs: giant TVs hung on the racking, big ones on stands in front of them, small ones on a display
+   *    table in front of those (all layered in front of each other); a dim showroom so the screens glow.
+   *    The Wide Families roam the floor; pallets of boxed TVs stand in their path: climb them to let a
+   *    family pass under you
+   *  - electronics: sound (speaker towers pumping to the bass, subs, soundbars) and the Crapple corner
+   *    (a backlit wall, white tables of laptops, tablets and phones playing Heavy T too); a dad pushes an
+   *    85" box down the floor at you on a flatbed: jump the box, or ride it, and jump him (he costs Cool)
    * The screens show a test pattern until the clips load; loading starts when you pass `preloadAt`.
    */
   private tvDepartment(x0: number, x1: number, preloadAt: number): void {
     const F = this.floorY;
-    const wallEnd = x0 + 820, palletEnd = x0 + 1480;
+    const wallEnd = x0 + 1000; // (the TVs; electronics after)
     this.standbyTexture();
     // a dim showroom, so the screens glow
     this.add.rectangle((x0 + x1) / 2, 88, x1 - x0 + 80, 176, 0x1c1a26, 0.72).setDepth(0.1);
@@ -562,6 +565,11 @@ export class Level1Scene extends BaseLevel {
     for (const y of [22, 150]) rack.fillStyle(0xc0642a, 1).fillRect(x0 - 40, y, x1 - x0 + 80, 4).fillStyle(0x8a4420, 1).fillRect(x0 - 40, y + 3, x1 - x0 + 80, 1);
 
     const screens: { im: Phaser.GameObjects.Image; feed: number; w: number; h: number }[] = [];
+    /** a bare screen (for a device: its frame is drawn over it) */
+    const glass = (cx: number, cy: number, w: number, h: number, depth: number) => {
+      const im = this.add.image(cx, cy, 'tv-standby').setDisplaySize(w, h).setDepth(depth);
+      screens.push({ im, feed: n++ % TV.clips.length, w, h });
+    };
     let n = 0;
     const tv = (cx: number, bottom: number, w: number, h: number, depth: number, mount: 'wall' | 'stand' | 'feet') => {
       const lift = mount === 'stand' ? 22 : mount === 'feet' ? 3 : 0;
@@ -596,15 +604,11 @@ export class Level1Scene extends BaseLevel {
     const small = [[64, 36], [52, 29], [72, 40], [58, 33]];
     for (let x = x0 + 50, k = 0; x < wallEnd - 60; x += 82, k++) { const [w, h] = small[k % small.length]; tv(x, 168, w, h, 0.4, 'feet'); }
     this.castIntro(x0 + 60, 'The Wide Family', 'Here for one thing. Leaving with a kayak.');
-    // people standing mesmerized in front of it all
-    this.addGroup((onCreate) => new NpcGroup(this, x0 + 250, F, x0 + 180, x0 + 400, onCreate));
-    this.addGroup((onCreate) => new NpcGroup(this, x0 + 600, F, x0 + 520, x0 + 760, onCreate, 2));
-    this.addPickup('coupon', x0 + 450, 128);
+    this.addPickup('coupon', x0 + 160, 128);
 
-    // ---- pallets of boxed TVs: climb them ----
-    this.checkpoint(wallEnd + 24);
+    // pallets of boxed TVs in the families' path: platforms, to get up out of their way
     const BOX: Record<string, [number, number]> = { l: [96, 58], m: [76, 46], s: [58, 36] };
-    const stacks: [number, string][] = [[wallEnd + 90, 'm'], [wallEnd + 230, 'ls'], [wallEnd + 370, 'lms'], [wallEnd + 510, 'lm'], [wallEnd + 630, 'm']];
+    const stacks: [number, string][] = [[x0 + 240, 'm'], [x0 + 380, 'ls'], [x0 + 520, 'lms'], [x0 + 660, 'lm'], [x0 + 800, 'ls'], [x0 + 930, 'm']];
     const tops: number[] = [];
     for (const [cx, boxes] of stacks) {
       this.add.image(cx, F, 'cm-pallet').setOrigin(0.5, 1).setDepth(0.5);
@@ -618,23 +622,56 @@ export class Level1Scene extends BaseLevel {
       this.platform(cx - w / 2 + 2, y, w - 4).setAlpha(0);
       tops.push(y);
     }
-    // a demo TV standing on two of the stacks, the coupon on the tallest
-    tv(stacks[1][0] + 4, tops[1], 52, 29, 0.49, 'feet');
-    tv(stacks[3][0] - 2, tops[3], 64, 36, 0.49, 'feet');
-    this.checkpoint((stacks[1][0] + stacks[2][0]) / 2); // (in the gap between two stacks)
-    this.addPickup('coupon', stacks[2][0], tops[2] - 14);
-    // on the floor between them: people staring up at those TVs
-    this.addGroup((onCreate) => new NpcGroup(this, stacks[3][0] - 70, F, stacks[2][0] + 20, stacks[4][0] - 20, onCreate, 2));
+    this.addPickup('coupon', stacks[2][0], tops[2] - 14); // (on the tallest)
+    this.checkpoint((stacks[1][0] + stacks[2][0]) / 2); // the midpoint, in the gap between two stacks
+    // the Wide Families, walking the floor among the pallets
+    this.addGroup((onCreate) => new NpcGroup(this, x0 + 330, F, x0 + 150, x0 + 560, onCreate));
+    this.addGroup((onCreate) => new NpcGroup(this, x0 + 760, F, x0 + 560, wallEnd - 40, onCreate, 2));
 
-    // ---- the demo floor ----
-    this.checkpoint(palletEnd + 10);
-    for (let x = palletEnd + 40, k = 0; x < x1 - 60; k++) {
-      const [w, h] = wall[(k + 2) % wall.length];
-      tv(x + w / 2, 32 + h + (k % 2) * 6, w, h, 0.2, 'wall');
-      x += w + 14;
+    // ---- electronics: sound, then the Crapple corner ----
+    const E = wallEnd, half = E + (x1 - E) / 2;
+    this.checkpoint(E + 14);
+    this.sign(E + 200, 8, 'SOUND: FEEL IT IN YOUR FILLINGS', 10, CSS.coral);
+    // stock up on the racking: boxes on the top beam
+    for (let x = E; x < x1 - 30; x += 64) this.add.image(x + 30, 22, Phaser.Utils.Array.GetRandom(['cm-tvbox-s', 'cm-tvbox-m'])).setOrigin(0.5, 1).setScale(0.6).setDepth(0.16).setTint(0x8a8494);
+    // the speaker wall: towers on a riser, subs between them, soundbars on a shelf above; the woofers pump to the bass
+    const woofers: Phaser.GameObjects.Image[] = [];
+    const riser = this.add.graphics().setDepth(0.29);
+    riser.fillStyle(0x2a2832, 1).fillRect(E + 20, 164, half - E - 60, 12).fillStyle(0x3a3844, 1).fillRect(E + 20, 164, half - E - 60, 2);
+    riser.fillStyle(0x2a2832, 1).fillRect(E + 20, 86, half - E - 60, 4);
+    for (let x = E + 40, k = 0; x < half - 50; x += 44, k++) {
+      if (k % 3 === 2) {
+        this.add.image(x, 164, 'cm-sub').setOrigin(0.5, 1).setDepth(0.3);
+        woofers.push(this.add.image(x, 149, 'cm-woofer').setScale(1.5).setDepth(0.301));
+      } else {
+        const big = k % 2 === 0;
+        const sc = big ? 1 : 0.8;
+        this.add.image(x, 164, 'cm-speaker-tower').setOrigin(0.5, 1).setScale(sc).setDepth(0.3);
+        for (const cy of [26, 48]) woofers.push(this.add.image(x - 0.5 * sc, 164 - (72 - cy) * sc, 'cm-woofer').setScale(sc).setDepth(0.301));
+      }
+      if (k % 2 === 0) this.add.image(x + 22, 86, 'cm-soundbar').setOrigin(0.5, 1).setDepth(0.3);
     }
-    for (let x = palletEnd + 110, k = 0; x < x1 - 80; x += 190, k++) { const [w, h] = mid[(k + 1) % mid.length]; tv(x, 176, w, h, 0.3, 'stand'); }
-    this.flatbed(palletEnd - 10, x1 + 60);
+    // the beat: woofers thump, a ring goes out from the subs (and the soundbars' lights)
+    this.tweens.add({ targets: woofers, scaleX: '*=1.14', scaleY: '*=1.14', duration: 90, yoyo: true, repeat: -1, repeatDelay: 380, ease: 'Quad.easeOut' });
+
+    // the Crapple corner: a backlit white wall with the mark, white tables, devices playing Heavy T
+    const cx0 = half + 20, cx1 = x1 - 20;
+    this.add.rectangle((cx0 + cx1) / 2, 92, cx1 - cx0, 150, 0x9a9eac).setDepth(0.17);
+    this.add.rectangle((cx0 + cx1) / 2, 92, cx1 - cx0 - 8, 142, 0xaeb2be).setDepth(0.171);
+    this.add.image((cx0 + cx1) / 2, 30, 'cm-crapple').setOrigin(0.5, 0).setScale(2).setDepth(0.18);
+    this.sign(cx0 + 60, 8, 'CRAPPLE: THINK DIFFERENTER', 10, CSS.coral);
+    for (let tx = cx0 + 60, k = 0; tx < cx1 - 60; tx += 150, k++) {
+      // a long white table, devices along it (screens behind their frames)
+      const tbl = this.add.graphics().setDepth(0.35);
+      tbl.fillStyle(0xd8c8a8, 1).fillRect(tx - 54, 160, 108, 3).fillStyle(0xf2f2f4, 1).fillRect(tx - 50, 163, 100, 13);
+      tbl.fillStyle(0xc8c8cc, 1).fillRect(tx - 50, 175, 100, 1);
+      glass(tx - 30, 150, 26, 15, 0.355); this.add.image(tx - 30, 160, 'cm-laptop').setOrigin(0.5, 1).setDepth(0.36);
+      glass(tx + 2, 148, 14, 20, 0.355); this.add.image(tx + 2, 160, 'cm-tablet').setOrigin(0.5, 1).setDepth(0.36);
+      glass(tx + 22, 152, 7, 12, 0.355); this.add.image(tx + 22, 160, 'cm-phone').setOrigin(0.5, 1).setDepth(0.36);
+      glass(tx + 38, 150, 26, 15, 0.355); this.add.image(tx + 38, 160, 'cm-laptop').setOrigin(0.5, 1).setDepth(0.36).setFlipX(k % 2 === 1);
+    }
+    this.checkpoint(half + 6);
+    this.flatbed(E + 10, x1 + 60);
 
     // ---- the clips: start loading as you pass the membership checker; play while you're near ----
     const vids: Phaser.GameObjects.Video[] = [];
@@ -690,12 +727,18 @@ export class Level1Scene extends BaseLevel {
       const body = fb.body as Phaser.Physics.Arcade.Body;
       body.setSize(112, 30).setOffset(4, 12); // the box and the deck (you can ride on top of it)
       body.setVelocityX(-TV.flatbedSpeed);
-      const pusher = who.length ? this.add.sprite(xStart + 74, F, 'shoppers').setOrigin(0.5, 1).setDepth(5.9).setFlipX(true).play(`shopper-${Phaser.Utils.Array.GetRandom(who)}-walk`) : undefined;
+      // the dad pushing it: touch him and it costs Cool (jump him; you can't stand on him)
+      let pusher: Phaser.Physics.Arcade.Sprite | undefined;
+      if (who.length) {
+        pusher = this.movers.create(xStart + 74, F, 'shoppers') as Phaser.Physics.Arcade.Sprite;
+        pusher.setOrigin(0.5, 1).setDepth(5.9).setFlipX(true).setData('moving', true).setData('noRide', true).play(`shopper-${Phaser.Utils.Array.GetRandom(who)}-walk`);
+        (pusher.body as Phaser.Physics.Arcade.Body).setSize(18, 50).setOffset(23, 14).setVelocityX(-TV.flatbedSpeed);
+      }
       const tick = () => {
-        if (pusher) pusher.x = fb.x + 74;
         if (fb.x < xEnd) {
           this.tickers = this.tickers.filter((t) => t !== tick);
           body.enable = false;
+          if (pusher) (pusher.body as Phaser.Physics.Arcade.Body).enable = false;
           this.tweens.add({ targets: pusher ? [fb, pusher] : [fb], alpha: 0, duration: 400, onComplete: () => { fb.destroy(); pusher?.destroy(); } });
         }
       };
