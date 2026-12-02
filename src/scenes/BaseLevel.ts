@@ -1480,7 +1480,9 @@ export abstract class BaseLevel extends Phaser.Scene {
   }
   /** Run fn as soon as the lane at x is clear for a car headed dir. */
   private whenLaneClear(x: number, dir: number, fn: () => void): void {
-    if (!this.laneClear(x, dir)) { this.time.delayedCall(300, () => this.whenLaneClear(x, dir, fn)); return; }
+    const queued = this.gasQueue.includes(x);
+    if (!this.laneClear(x, dir) || (queued && this.gasQueue[0] !== x)) { this.time.delayedCall(300, () => this.whenLaneClear(x, dir, fn)); return; }
+    if (queued) this.gasQueue.shift();
     fn();
   }
 
@@ -1662,6 +1664,9 @@ export abstract class BaseLevel extends Phaser.Scene {
    * to the exit), and the next car in the mob behind the pumps rolls right in. Over and over, while
    * you're around, so with a few of these there's a car pulling through every couple of seconds.
    */
+  /** Pumps whose car is ready to go, in the order they got ready: first come, first out (no pump hogs the lane). */
+  private gasQueue: number[] = [];
+
   private pumpCycle(first: Phaser.GameObjects.Image, tints: number[]): void {
     const F = this.floorY;
     const x = first.x;
@@ -1671,6 +1676,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       if (!this.near(x, GAS.activeRange)) { fill(500); return; }
       const exit = this.exitFor(x);
       const dir = exit !== undefined ? (exit < x ? -1 : 1) : -1;
+      this.gasQueue.push(x);
       this.whenLaneClear(x, dir, () => {
         const going = parked;
         this.launchCar(going, 'front', going.getData('tint') as number, dir, () => {
@@ -1707,9 +1713,10 @@ export abstract class BaseLevel extends Phaser.Scene {
     // three layers of waiting cars, no pavement painted in: each layer further back is smaller, duller
     // and higher up, and packed tight enough that the cars themselves cover the ground behind
     const queued: Phaser.GameObjects.Image[] = [];
-    const row = (baseUp: number, scale: number, gap: [number, number], tint: number, depth: number, keep: boolean) => {
+    // each layer further back is also narrower, so the ends of the jam angle in toward the back instead of standing there like a wall
+    const row = (baseUp: number, scale: number, gap: [number, number], tint: number, depth: number, keep: boolean, inset: number) => {
       const out: Phaser.GameObjects.Image[] = [];
-      for (let x = x1 + Phaser.Math.Between(0, 10); x < x2; x += Phaser.Math.Between(gap[0], gap[1])) {
+      for (let x = x1 + inset + Phaser.Math.Between(0, 10); x < x2 - inset; x += Phaser.Math.Between(gap[0], gap[1])) {
         const painted = this.paintedCar();
         if (!painted) break;
         const car = this.add.image(x, F - baseUp + Phaser.Math.Between(0, 2), painted.front).setOrigin(0.5, 1)
@@ -1719,10 +1726,9 @@ export abstract class BaseLevel extends Phaser.Scene {
       }
       return out;
     };
-    const [near, mid, far] = GAS.layers;
-    const back = row(far.up, far.scale, far.gap as [number, number], far.tint, 0.328, false);
-    row(mid.up, mid.scale, mid.gap as [number, number], mid.tint, 0.332, true);
-    row(near.up, near.scale, near.gap as [number, number], near.tint, 0.336, true);
+    const [near, far] = GAS.layers;
+    const back = row(far.up, far.scale, far.gap as [number, number], far.tint, 0.33, false, far.inset);
+    row(near.up, near.scale, near.gap as [number, number], near.tint, 0.336, true, near.inset);
     // the back row is nearly a silhouette: just a few headlights on
     for (const car of back) {
       if (Math.random() < 0.45) continue;
@@ -1744,7 +1750,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     if (this.textures.exists('cm-fister')) {
       for (let k = 0; k < GAS.outOfCar; k++) {
         const x = x1 + ((k + 0.5) / GAS.outOfCar) * (x2 - x1) + Phaser.Math.Between(-20, 20);
-        const p = this.add.image(x, F - GAS.layers[1].up + 2, 'cm-fister').setOrigin(0.5, 1).setScale(GAS.layers[1].scale * 0.95).setDepth(0.334).setTint(GAS.layers[0].tint).setFlipX(k % 2 === 1);
+        const p = this.add.image(x, F - GAS.layers[0].up + 1, 'cm-fister').setOrigin(0.5, 1).setScale(GAS.layers[0].scale * 0.95).setDepth(0.334).setTint(GAS.layers[0].tint).setFlipX(k % 2 === 1);
         this.tweens.add({ targets: p, y: p.y - 2, duration: 220, yoyo: true, repeat: -1, delay: k * 90 });
       }
     }
