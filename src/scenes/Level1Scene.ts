@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { BaseLevel } from './BaseLevel';
 import { AppShopper, Npc, NpcGroup } from '../entities/Npc';
 import { CSS, PALETTE } from '../config/palette';
-import { PLAYER, TUNE_AISLE } from '../config/tuning';
+import { CARTS, PLAYER, TUNE_AISLE } from '../config/tuning';
 
 /** Stole Paycheck green. */
 const SP_GREEN = 0x2f7d4a;
@@ -28,7 +28,7 @@ const SP_GREEN_CSS = '#2F7D4A';
  */
 export class Level1Scene extends BaseLevel {
   readonly levelName = 'Level 1: Grocery Shopping';
-  readonly worldWidth = 23800;
+  readonly worldWidth = 24672;
 
   constructor() {
     super('Level1');
@@ -40,11 +40,15 @@ export class Level1Scene extends BaseLevel {
   protected buildLevel(): void {
     // the parking lots: no store staff out here, and cars stay in the lot
     this.outdoor(0, 1120); // the lot and the sidewalk, up to the doors
-    this.outdoor(7980, 11920);
+    this.outdoor(7980, 12100);
     this.buildStolePaycheckLot();
     this.buildStolePaycheck();
     this.buildCostmoreLot();
-    this.buildCostmore(11920);
+    // the warehouse front: the covered foyer (cart bank, cart pushers) from its doorway at 12100 to the
+    // ENTRANCE door at 12880, and the store from just before that door (its membership checker stands
+    // right inside it)
+    this.costmoreFoyer(12100, 12880);
+    this.buildCostmore(12880 - 88);
   }
 
   // ---------- 1. Stole Paycheck parking lot (0–900) ----------
@@ -261,9 +265,10 @@ export class Level1Scene extends BaseLevel {
   private buildCostmoreLot(): void {
     const F = this.floorY;
     const L = 7980;
-    const E = 11920;
-    // (its layers start at the exit doors' glass, so the lot is what you see through them)
-    if (!this.costmoreLot(L - 144, E)) this.lotBackdrop(L, E);
+    const E = 12100; // the foyer's doorway
+    // (its layers start at the exit doors' glass, so the lot is what you see through them, and run on
+    // through the foyer's doorway, so it's what you see looking back out of its windows)
+    if (!this.costmoreLot(L - 144, E + 120)) this.lotBackdrop(L, E);
     // ground, with potholes, each with room around it
     const holes = [L + 380, L + 1770, L + 3150];
     let gx = L;
@@ -316,16 +321,128 @@ export class Level1Scene extends BaseLevel {
     // the gas station: walk past a row of cars filling up, noses toward you. Some pull away from
     // the pumps (turn signal first) and drive off along your path.
     const gas = L + 3260;
-    if (this.textures.exists('cm-gas-sign')) this.add.image(gas - 110, F - 14, 'cm-gas-sign').setOrigin(0.5, 1).setDepth(0.35); // the price pylon: REG 8.99, MBR 8.98, SAVE 1¢
-    else {
+    if (this.textures.exists('cm-gas-sign')) {
+      // past the pumps, on the island between the station and the warehouse: the price pylon (REG 8.99, MBR 8.98, SAVE 1¢)
+      this.lotIsland(gas + 590, gas + 790, { trees: [gas + 640] });
+      this.add.image(gas + 735, F - 14, 'cm-gas-sign').setOrigin(0.5, 1).setDepth(0.5);
+    } else {
       this.sign(gas + 220, F - 150, 'COSTMORE GAS', 12, CSS.coral);
       this.sign(gas + 220, F - 122, '$8.99 · members $8.98 · save 1¢ a gallon!', 8, CSS.ink, '#F2F0EAdd');
     }
     this.gasPumps(gas, ['leaver', 'car', 'leaver', 'leaver', 'car', 'leaver', 'leaver', 'leaver']); // busy pumps cycle; the rest have somebody pumping
-    this.addPickup('coupon', L + 3095, F - 56); // (beside the price pylon, not on it)
+    this.addPickup('coupon', L + 3095, F - 56);
+  }
 
-    // the Costmore front door
-    this.add.rectangle(E - 20, F - 90, 40, 180, PALETTE.blue).setDepth(0);
+  /**
+   * The Costmore foyer: a covered patio between the lot and the warehouse. You come in through an
+   * open doorway in a tan block wall (seen at an angle from inside, like the SP entrance, windows with
+   * muntins looking back out at the lot), past a big bank of carts, while shoppers push carts straight
+   * at you out of it (jump them or time it: one wheel's bad, they wobble). Then the ENTRANCE: a roll-up
+   * door, half down, at the other angle (like the SP exit), with the membership checker right inside.
+   */
+  private costmoreFoyer(x: number, gx: number): void {
+    if (!this.textures.exists('cmf-front')) return;
+    const H = this.worldHeight, W = 120;
+    const back = x + W; // the foyer proper starts past the doorway wall
+    // under the roof: the warehouse's block front at the back, the patio's ceiling, light fixtures
+    this.add.tileSprite(back, 0, gx - back, 176, 'cm-block-tile').setOrigin(0, 0).setDepth(0.02);
+    this.add.rectangle((back + gx) / 2, 11, gx - back, 22, 0x4c4856).setDepth(0.021);
+    this.add.rectangle((back + gx) / 2, 22, gx - back, 2, 0x34303c).setDepth(0.021);
+    for (let lx = back + 50; lx < gx - 20; lx += 90) {
+      this.add.rectangle(lx, 24, 22, 3, 0xfff2cc).setDepth(0.022);
+      this.add.ellipse(lx, 40, 70, 40, 0xffe8b0, 0.08).setDepth(0.022).setBlendMode(Phaser.BlendModes.ADD);
+    }
+    // the floor: sealed concrete with joints running across, from the doorway to the ENTRANCE
+    const fl = this.add.graphics().setDepth(0.03);
+    for (let y = 176; y < H; y++) {
+      const t = (y - 176) / (H - 176);
+      fl.fillStyle(Phaser.Display.Color.GetColor(Math.round(170 - 30 * t), Math.round(166 - 30 * t), Math.round(160 - 28 * t)), 1);
+      fl.fillRect(back, y, gx - back, 1);
+      if ((y - 176) % 10 === 9) fl.fillStyle(0x8c8880, 1).fillRect(back, y, gx - back, 1);
+    }
+    // in the doorway: concrete on your side of the wall's base, the lot's asphalt past it (already there)
+    const g1 = this.add.graphics().setDepth(0.031).fillStyle(0xa8a49c, 1).fillTriangle(x, H, x + W, H - 40, x + W, H);
+    void g1;
+    this.add.graphics().setDepth(0.032).lineStyle(1, 0x3a302c, 1).lineBetween(x, H, x + W, H - 40);
+    // under the ENTRANCE wall: concrete this side of its base, the store's floor past it
+    this.add.graphics().setDepth(0.031).fillStyle(0xa8a49c, 1).fillTriangle(gx, H - 40, gx + W, H, gx, H);
+    this.add.graphics().setDepth(0.031).fillStyle(0xe9e5da, 1).fillTriangle(gx, H - 40, gx + W, H - 40, gx + W, H);
+    this.add.graphics().setDepth(0.032).lineStyle(1, 0x3a302c, 1).lineBetween(gx, H - 40, gx + W, H);
+    this.ground(x, gx + W);
+    this.markPlated(x, gx + W);
+
+    // the doorway wall (from inside): near half over you, far half behind, the block corner where it meets the back
+    this.add.image(x, 0, 'cmf-back').setOrigin(0, 0).setDepth(0.6);
+    this.add.image(x, 0, 'cmf-front').setOrigin(0, 0).setDepth(20.1);
+    this.add.image(x + W, 0, 'cm-corner').setOrigin(0.5, 0).setDepth(0.62);
+    this.add.image(x, 0, 'cm-pillar-near').setOrigin(0.5, 0).setDepth(20.2);
+    this.checkpoint(back + 30);
+
+    // the bank of carts along the back wall, nested in long rows, two deep
+    if (this.textures.exists('cm-cart-row')) {
+      const rw = this.textures.get('cm-cart-row').getSourceImage().width;
+      for (const [y, sc, tint, d, off] of [[166, 1.25, 0x9e9aa8, 0.0235, 30], [172, 1.45, 0xbcb8c4, 0.024, 12], [180, 1.65, 0xdcd8e0, 0.025, 0]] as const) {
+        for (let cx = back + 4 + off; cx < gx - 30; cx += rw * sc - 6) this.add.image(cx, y, 'cm-cart-row').setOrigin(0, 1).setScale(sc).setTint(tint).setDepth(d);
+      }
+    }
+    // shoppers pushing carts out of the bank, straight at you
+    this.tutorialAt(back + 40, 'carts', {
+      title: 'Carts coming through.',
+      tips: [
+        ['↑', 'Jump them.'],
+        ['Or', 'Wait for a gap. One wheel always sticks, so they wobble.'],
+      ],
+    });
+    for (const [i, cx] of [back + 150, back + 320, back + 490].entries()) this.cartPusher(cx, i);
+
+    // the ENTRANCE: roll-up door, half down, at the other angle; the membership checker's right inside it
+    this.add.image(gx, 0, 'cmg-back').setOrigin(0, 0).setDepth(0.6);
+    this.add.image(gx, 0, 'cmg-front').setOrigin(0, 0).setDepth(20.1);
+    this.add.image(gx, 0, 'cm-corner').setOrigin(0.5, 0).setDepth(0.62);
+    this.add.image(gx + W, 0, 'cm-pillar-near').setOrigin(0.5, 0).setDepth(20.2);
+    this.foyerDoor = true;
+  }
+
+  /** Set when the foyer's ENTRANCE door is drawn: the membership checker uses it as her door frame. */
+  private foyerDoor = false;
+
+  /**
+   * A shopper pushing a cart straight at the camera, out of the cart bank and across your lane, then
+   * on past you out of the picture. Over and over while you're near. The cart only hits you while it's
+   * crossing your lane; it wobbles (one bad wheel).
+   */
+  private cartPusher(x: number, i: number): void {
+    const F = this.floorY;
+    const keys = ['cm-pusher-a', 'cm-pusher-b'].filter((k) => this.anims.exists(k + '-walk'));
+    if (!keys.length) return;
+    const go = () => {
+      const key = keys[i % keys.length];
+      const p = this.movers.create(x + Phaser.Math.Between(-12, 12), F - CARTS.fromUp, key) as Phaser.Physics.Arcade.Sprite;
+      p.setOrigin(0.5, 1).setScale(CARTS.farScale).setAlpha(0).setDepth(0.5).play(key + '-walk').setData('moving', true);
+      const body = p.body as Phaser.Physics.Arcade.Body;
+      // the cart is the bottom of the drawing: that's what hits you
+      body.setSize(p.width * 0.6, p.height * 0.32).setOffset(p.width * 0.2, p.height * 0.66);
+      body.enable = false;
+      const wob = this.tweens.add({ targets: p, angle: { from: -CARTS.wobble, to: CARTS.wobble }, duration: 110, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: p, alpha: 1, duration: 300 });
+      this.tweens.add({
+        targets: p,
+        y: F + CARTS.pastUp,
+        scale: CARTS.nearScale,
+        duration: CARTS.crossMs,
+        ease: 'Linear',
+        onUpdate: () => {
+          // in your lane: in front of the shelves, over the floor, and solid
+          const inLane = p.y > F - 6 && p.y < F + 12;
+          if (inLane !== body.enable) body.enable = inLane;
+          if (p.y > F - 10) p.setDepth(6);
+          body.reset(p.x, p.y);
+        },
+        onComplete: () => { wob.stop(); p.destroy(); },
+      });
+      this.tweens.add({ targets: p, alpha: 0, delay: CARTS.crossMs - 350, duration: 350 });
+    };
+    this.every(CARTS.everyMs[0], CARTS.everyMs[1], () => this.near(x, CARTS.activeRange), go);
   }
 
   /** A shopper with a random look: different shirts, sizes, speeds. */
@@ -341,11 +458,11 @@ export class Level1Scene extends BaseLevel {
     const F = this.floorY;
     const end = this.worldWidth; // Costmore runs to the end of the level (the chicken chase is inside)
     this.add.rectangle((C + end) / 2, F - 80, end - C, 160, 0xe9e5da).setDepth(0);
-    this.ground(C, end);
+    this.ground(this.foyerDoor ? C + 208 : C, end); // (the foyer already laid the floor up through its ENTRANCE door)
     this.checkpoint(C + 30);
 
     // the door: the membership checker. Duckwalk past (tutorial).
-    this.membershipChecker(C + 220);
+    this.membershipChecker(C + 220, this.foyerDoor);
 
     // the TV wall: TVs the size of your apartment, and the Wide Family's entrance
     for (let x = C + 420; x < C + 1120; x += 140) {

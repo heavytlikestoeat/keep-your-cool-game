@@ -51,6 +51,8 @@ import aframeDownArt from '../../assets/sprites/aframe-down.png';
 const backdropArt = import.meta.glob('../../assets/backdrops/*.png', { eager: true, import: 'default' }) as Record<string, string>;
 import checkersMeta from '../../assets/sprites/checkers.json';
 import heavyReceipt from '../../assets/sprites/heavy-t-receipt.png';
+import pusherA from '../../assets/sprites/cm-pusher-a.png'; // Costmore foyer: shoppers pushing carts at you
+import pusherB from '../../assets/sprites/cm-pusher-b.png';
 import heavyDive from '../../assets/sprites/heavy-t-dive.png'; // the Costmore lot near-miss: dive, tuck, kick x2, dust off x2, crouch
 import coupleSheet from '../../assets/sprites/couple.png';
 import coupleMuted from '../../assets/sprites/couple-muted.png';
@@ -130,6 +132,8 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('checkers', checkersSheet, { frameWidth: checkersMeta.frameWidth, frameHeight: checkersMeta.frameHeight });
     this.load.spritesheet('heavy-t-receipt', heavyReceipt, { frameWidth: 96, frameHeight: 96 });
     this.load.spritesheet('heavyt-dive', heavyDive, { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('cm-pusher-a', pusherA, { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('cm-pusher-b', pusherB, { frameWidth: 64, frameHeight: 64 });
     // the retired couple and their tower cart (full color in your lane, muted in the background), the space holder
     this.load.spritesheet('couple', coupleSheet, { frameWidth: 96, frameHeight: 128 });
     this.load.spritesheet('couple-muted', coupleMuted, { frameWidth: 96, frameHeight: 128 });
@@ -290,6 +294,7 @@ export class BootScene extends Phaser.Scene {
     }
     if (this.textures.exists('heavyt-slip')) {
       this.anims.create({ key: 'heavyt-slip', frames: this.anims.generateFrameNumbers('heavyt-slip'), frameRate: 12, repeat: 0 });
+      for (const k of ['cm-pusher-a', 'cm-pusher-b']) if (this.textures.exists(k)) this.anims.create({ key: k + '-walk', frames: this.anims.generateFrameNumbers(k, { frames: [0, 1, 2, 3, 2, 1] }), frameRate: 8, repeat: -1 });
     }
     if (this.textures.exists('heavyt-tug')) {
       this.anims.create({ key: 'heavyt-tug', frames: this.anims.generateFrameNumbers('heavyt-tug'), frameRate: 9, repeat: -1 });

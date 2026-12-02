@@ -292,3 +292,15 @@ export const GAS = {
   honks: ['HONK!', 'HONK', 'HOOONK!', 'HONK HONK!'],
   pumperScale: 0.9,
 };
+
+/** The Costmore foyer's cart pushers: out of the cart bank, straight at you, across your lane and on out of the picture. */
+export const CARTS = {
+  fromUp: 24, // px above the floor where they come out of the cart bank
+  pastUp: 70, // px below the floor where they leave the picture
+  farScale: 0.55, // coming out of the bank
+  nearScale: 1.7, // going past the camera
+  crossMs: 2600, // bank to gone (crossing your lane takes about a fifth of it)
+  everyMs: [2600, 4200], // per pusher, while you're near
+  activeRange: 260,
+  wobble: 3, // degrees: one wheel's bad
+};

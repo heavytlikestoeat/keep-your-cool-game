@@ -63,11 +63,12 @@ def text(x, y, t, c, s=2):
                     rect(x + i * s, y + j * s, x + i * s + s, y + j * s + s, c)
         x += (len(g[0]) + 1) * s
 def tw(t, s=2): return sum((len(GLYPH[c][0]) + 1) * s for c in t) - s
-label = 'COSTMORE GAS'
-w = tw(label)
+# the Costmore mark goes on as separate panels (cm-logo.png, mounted in the game); GAS beside each
+label = 'GAS'
 for cx in ([W // 2] if W < 420 else [W // 4, 3 * W // 4]):
-    text(cx - w // 2 + 1, 5, label, RED_LO)   # a 1 px drop shadow
-    text(cx - w // 2, 4, label, WHITE)
+    gx = cx + 46
+    text(gx + 1, 5, label, RED_LO)   # a 1 px drop shadow
+    text(gx, 4, label, WHITE)
 im.save('assets/backdrops/cm-canopy.png')
 
 # one column: brushed steel, lit from the left, with a red-banded base collar

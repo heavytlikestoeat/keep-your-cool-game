@@ -23,11 +23,15 @@ hx, hy = find(lambda c: c[3] and c[0] > 180 and c[1] < 80)
 x0, y0, x1, y1, _ = board_bbox(im, hx, hy, tol=60)
 print('header', x0, y0, x1, y1)
 # fill it flat again, letter it
+# the header: the Costmore mark, Costco-style (red COSTMORE, a blue line under it, BULKSALE)
 for y in range(y0 + 1, y1):
     for x in range(x0 + 1, x1):
-        px[x, y] = (226, 44, 40, 255)
-t = 'COSTMORE'
-draw_text(px, (x0 + x1 + 1) // 2 - text_w(t) // 2, (y0 + y1) // 2 - 2, t, (252, 246, 236, 255))
+        px[x, y] = (246, 244, 240, 255)
+cx = (x0 + x1 + 1) // 2
+top = (y0 + y1) // 2 - 6
+draw_text(px, cx - text_w('COSTMORE') // 2, top, 'COSTMORE', (214, 44, 40, 255))
+for x in range(cx - text_w('COSTMORE') // 2, cx + text_w('COSTMORE') // 2 + 1): px[x, top + 6] = (28, 62, 140, 255)
+draw_text(px, cx - text_w('BULKSALE') // 2, top + 8, 'BULKSALE', (28, 62, 140, 255))
 # (the board's white has streaks in it, so take every light pixel below the header instead)
 light = [(x, y) for y in range(y1 + 4, H) for x in range(W) if px[x, y][3] and min(px[x, y][:3]) > 170]
 x0, y0 = min(p[0] for p in light), min(p[1] for p in light)

@@ -1618,6 +1618,11 @@ export abstract class BaseLevel extends Phaser.Scene {
     if (drawn) {
       // the canopy (lettered fascia, lit underside), its columns on every other pump island, light pooling under each lane
       this.add.image((x1 + last) / 2, F - 120, 'cm-canopy').setOrigin(0.5, 1).setDepth(0.4);
+      // the Costmore mark on the canopy's face, GAS beside it (painted on)
+      if (this.textures.exists('cm-logo')) {
+        const cw = this.textures.get('cm-canopy').getSourceImage().width;
+        for (const k of cw < 420 ? [0] : [-0.25, 0.25]) this.add.image((x1 + last) / 2 + k * cw, F - 141, 'cm-logo').setDepth(0.41);
+      }
       for (let i = 0; i <= spots.length; i += 2) this.add.image(x1 - spacing / 2 + i * spacing, F - 17, 'cm-canopy-col').setOrigin(0.5, 1).setDepth(0.36);
       spots.forEach((_k, i) => this.add.ellipse(x1 + i * spacing, F - 12, 64, 12, 0xffe8b0, 0.13).setDepth(0.37).setBlendMode(Phaser.BlendModes.ADD));
     } else {
@@ -2782,14 +2787,18 @@ export abstract class BaseLevel extends Phaser.Scene {
    * please!", knocked back, a little Cool). Duckwalk past and she never sees you. The door frame is
    * too low to jump. The first time, the game stops to teach the duckwalk.
    */
-  protected membershipChecker(x: number): void {
+  protected membershipChecker(x: number, drawnDoor = false): void {
     const F = this.floorY;
-    // the door frame: low enough that you can't jump past her
+    // the door frame: low enough that you can't jump past her (with a drawn door, its half-down
+    // roll-up door is the frame: the same solid, just not drawn)
     const header = this.add.rectangle(x, F - 62, 120, 10, PALETTE.blue).setDepth(4).setStrokeStyle(1, PALETTE.ink);
     this.solids.add(header);
-    this.add.rectangle(x - 60, F - 31, 6, 62, PALETTE.blue).setDepth(0.9);
-    this.add.rectangle(x + 60, F - 31, 6, 62, PALETTE.blue).setDepth(0.9);
-    this.sign(x, F - 68, 'WELCOME TO COSTMORE', 7, CSS.paper, CSS.ink).setDepth(5);
+    if (drawnDoor) header.setAlpha(0);
+    else {
+      this.add.rectangle(x - 60, F - 31, 6, 62, PALETTE.blue).setDepth(0.9);
+      this.add.rectangle(x + 60, F - 31, 6, 62, PALETTE.blue).setDepth(0.9);
+      this.sign(x, F - 68, 'WELCOME TO COSTMORE', 7, CSS.paper, CSS.ink).setDepth(5);
+    }
     const drawn = this.anims.exists('checker-door-idle');
     // her stool and podium, behind the lane (the drawn checker brings her own stool)
     if (!drawn) this.add.rectangle(x + 4, F - 16, 16, 32, 0x8a5a3c).setDepth(0.95).setStrokeStyle(1, PALETTE.ink);
