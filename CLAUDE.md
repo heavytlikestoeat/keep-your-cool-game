@@ -1,5 +1,7 @@
 # Keep Your Cool — notes for Claude
 
+- Current state, routine and open items: HANDOFF.md (keep it current when a thread wraps up).
+
 - Phaser 3.90 + TypeScript + Vite. Run `npm run typecheck` and `npm run build` before committing.
 - All gameplay numbers live in `src/config/tuning.ts`; change values there, not inline.
 - New levels extend `BaseLevel` and only implement `buildLevel()`. Put a `this.checkpoint(x)` (the store-directory sign) at the start and midpoint of every section and right after every cutscene; a snap restarts at the last one. Point collectibles (coupons) are sparse, like Mario coins; Cool refills are power-ups. Teach a new mechanic with `showTutorial`/`tutorialAt` the first time it appears (pause + card), except boss tricks: Thai wants players to discover those (no card for the Sunglasses Lady's blowout stomp). Give sections room: Thai wants levels long and roomy, not compact. Jump apex is ~76 px: from the floor (y 200) Heavy T can land on y 140; higher shelves must be chained.
