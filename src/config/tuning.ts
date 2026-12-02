@@ -268,14 +268,18 @@ export const TUNE_AISLE = {
 export const CARS = {
   parked: 0.8, // in the rows
   lane: 0.86, // backed out into your lane (a touch closer to the camera)
+  yieldTo: 380, // px: a car won't pull out if another lane car is headed its way within this distance
   farEdge: 28, // px above the floor where the lot's asphalt meets the buildings: aisle traffic appears and disappears there
 };
 
 /** The Costmore gas station: busy pumps, the mob waiting behind them. */
 export const GAS = {
   activeRange: 520, // px: pumps cycle while Heavy T is this close
-  fillMs: [2500, 6000], // how long a car sits at a busy pump
-  refillMs: [900, 2000], // pause before the next car rolls in
+  fillMs: [900, 2600], // how long a car sits at a busy pump
+  refillMs: [500, 1100], // pause before the next car rolls in
+  // a pump car getting going: engine shake, pulling into your lane, turn signal, then off at this speed (px/s).
+  // Quicker than the parking rows: you can't just stroll past the pumps, you jump them.
+  pace: { tellMs: 400, pullMs: 450, signalMs: 550, speed: 170 },
   // the mob waiting behind the pumps, near to far: how high the bottoms sit (px above the floor), size, spacing, color,
   // and how far in from the canopy's ends the layer stops (the jam angles in toward the back)
   layers: [

@@ -1353,7 +1353,7 @@ export abstract class BaseLevel extends Phaser.Scene {
    * ride it, or get out of the way), waits if another car is in the aisle, then turns up the aisle
    * and away into the distance. Never through a parked car.
    */
-  private driveOff(car: Phaser.Physics.Arcade.Image, dir: number): void {
+  private driveOff(car: Phaser.Physics.Arcade.Image, dir: number, speed = 120): void {
     const body = car.body as Phaser.Physics.Arcade.Body;
     const exit = this.exitFor(car.x);
     let to: number;
@@ -1395,7 +1395,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       });
       this.tweens.add({ targets: car, alpha: 0, delay: 650, duration: 650 }); // gone into the dark by the time it gets there
     };
-    this.tweens.add({ targets: car, x: to, duration: (dist / 120) * 1000, ease: dist > 200 ? 'Sine.easeInOut' : 'Quad.easeIn', onUpdate: () => body.reset(car.x, car.y), onComplete: away });
+    this.tweens.add({ targets: car, x: to, duration: (dist / speed) * 1000, ease: speed > 140 ? 'Linear' : dist > 200 ? 'Sine.easeInOut' : 'Quad.easeIn' /* (quick cars go straight off at speed: the next one can follow close behind) */, onUpdate: () => body.reset(car.x, car.y), onComplete: away });
   }
 
   /** Blink a turn signal on one side of a car facing you (or away from you): the tell for which way it'll go. */
@@ -1422,7 +1422,7 @@ export abstract class BaseLevel extends Phaser.Scene {
   }
 
   /** Pull a parked car out into your lane and away (see pullOut). onGone: it has left its spot. */
-  private launchCar(parked: Phaser.GameObjects.Image, view: 'rear' | 'front', tint: number, dir: number, onGone?: () => void): void {
+  private launchCar(parked: Phaser.GameObjects.Image, view: 'rear' | 'front', tint: number, dir: number, onGone?: () => void, pace = { tellMs: 1100, pullMs: 1000, signalMs: 1500, speed: 120 }): void {
     const F = this.floorY;
     const x = parked.x;
     const art = !!parked.getData('art');
@@ -1432,8 +1432,8 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.laneCars.push(claim);
     // the first tell: reverse lights (from behind) or a little engine shake (from the front)
     const reverse = view === 'rear' ? this.carLamps(parked, [-1, 1], 0xf4f6ff) : undefined;
-    if (!reverse) this.tweens.add({ targets: parked, x: x + 1, duration: 60, yoyo: true, repeat: 8 });
-    this.time.delayedCall(1100, () => {
+    if (!reverse) this.tweens.add({ targets: parked, x: x + 1, duration: 60, yoyo: true, repeat: Math.round(pace.tellMs / 130) });
+    this.time.delayedCall(pace.tellMs, () => {
       reverse?.();
       parked.setVisible(false);
       onGone?.();
@@ -1453,11 +1453,11 @@ export abstract class BaseLevel extends Phaser.Scene {
         targets: car,
         tweens: [
           // into your lane
-          { y: F, scale: art ? CARS.lane : 1, duration: 1000, ease: 'Sine.easeOut', onUpdate: () => body.reset(car.x, car.y), onComplete: () => { car.setData('moving', false); backing?.(); } },
+          { y: F, scale: art ? CARS.lane : 1, duration: pace.pullMs, ease: 'Sine.easeOut', onUpdate: () => body.reset(car.x, car.y), onComplete: () => { car.setData('moving', false); backing?.(); } },
           // sits there, signaling which way it's about to turn
-          { y: F, duration: 1500, onStart: () => this.turnSignal(car, dir, 1500) },
+          { y: F, duration: pace.signalMs, onStart: () => this.turnSignal(car, dir, pace.signalMs) },
         ],
-        onComplete: () => this.driveOff(car, dir),
+        onComplete: () => this.driveOff(car, dir, pace.speed),
       });
     });
   }
@@ -1472,9 +1472,9 @@ export abstract class BaseLevel extends Phaser.Scene {
       const cx = c.car ? c.car.x : (c.x as number);
       const d = Math.abs(cx - x);
       if (d < 130) return false; // right there
-      if ((x - cx) * c.dir > 0 && d < 700) return false; // headed toward us
+      if ((x - cx) * c.dir > 0 && d < CARS.yieldTo) return false; // headed toward us
       // ahead of us, the way we're going: fine if it's driving off the same way, not if it's waiting to pull out or coming back
-      if ((cx - x) * dir > 0 && d < 700 && (!c.car || c.dir !== dir)) return false;
+      if ((cx - x) * dir > 0 && d < CARS.yieldTo && (!c.car || c.dir !== dir)) return false;
       return true;
     });
   }
@@ -1682,7 +1682,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         this.launchCar(going, 'front', going.getData('tint') as number, dir, () => {
           this.time.delayedCall(50, () => going.destroy());
           this.time.delayedCall(Phaser.Math.Between(GAS.refillMs[0], GAS.refillMs[1]), arrive);
-        });
+        }, GAS.pace);
       });
     };
     const arrive = () => {

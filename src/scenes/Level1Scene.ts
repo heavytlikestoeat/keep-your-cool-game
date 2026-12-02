@@ -321,7 +321,7 @@ export class Level1Scene extends BaseLevel {
       this.sign(gas + 220, F - 150, 'COSTMORE GAS', 12, CSS.coral);
       this.sign(gas + 220, F - 122, '$8.99 · members $8.98 · save 1¢ a gallon!', 8, CSS.ink, '#F2F0EAdd');
     }
-    this.gasPumps(gas, ['leaver', 'car', 'leaver', 'leaver', 'car', 'leaver', 'car', 'leaver']); // busy pumps cycle; the rest have somebody pumping
+    this.gasPumps(gas, ['leaver', 'car', 'leaver', 'leaver', 'car', 'leaver', 'leaver', 'leaver']); // busy pumps cycle; the rest have somebody pumping
     this.addPickup('coupon', L + 3095, F - 56); // (beside the price pylon, not on it)
 
     // the Costmore front door
