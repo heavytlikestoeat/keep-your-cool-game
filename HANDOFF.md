@@ -20,7 +20,7 @@ The TV department is `C + 400` to `C + 2420`. Everything after it was pushed dow
 ## Routine
 - **Build:** `npm run typecheck`, `npm run build` (dist/, for the local preview), `npm run build:single` (dist-single/, what gets published).
 - **Local preview:** `(setsid npx vite preview --port 4173 >/tmp/prev.log 2>&1 &)`. It dies between turns, so restart it each time.
-- **Playtests:** Playwright scripts in `/home/claude/playtest` (chrome with swiftshader). `?x=<worldX>&notut` starts you at a spot. The scene is `game.scene.getScenes(true).find(s=>'turnPhis' in s && s.player)`.
+- **Playtests:** Playwright scripts in `tools/playtest/` (run from a folder with a `shots/` dir; chrome with swiftshader; tv4.py = screenshots of the TV department, tv7.py = the flatbed-dad hit test). `?x=<worldX>&notut` starts you at a spot. The scene is `game.scene.getScenes(true).find(s=>'turnPhis' in s && s.player)`.
 - **Publish:** `publish_files` to artifact slug `c846c450-ec00-458b-a5c0-0478b37b2c5f` with `index.html` from dist-single. The tv/*.mp4 files are already there and kept on republish; include them only when they change. Last version: `1796223587-901d`.
 - **Commits** end with the Co-Authored-By / Claude-Session lines.
 
