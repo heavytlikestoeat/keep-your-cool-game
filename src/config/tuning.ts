@@ -263,3 +263,9 @@ export const TUNE_AISLE = {
   signThick: 3, // the sign board's thickness (its edge is what you see from either aisle)
   signLift: 12, // the sign's posts, above the case stack
 };
+
+/** Painted cars in the lots, sized against Heavy T (a car's rear is about his height; side-on it's about two and a half of him long). */
+export const CARS = {
+  parked: 1.05, // in the rows, a little back from your lane
+  lane: 1.3, // in your lane
+};

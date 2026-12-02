@@ -14,6 +14,8 @@ export type PlayerAction = 'excuse' | 'yell' | 'bag';
 export class Player extends Phaser.Physics.Arcade.Sprite {
   facing = 1;
   frozen = false;
+  /** A level cutscene is posing him by hand (frames, tweens): leave his sprite alone. */
+  posing = false;
   private lastGroundedAt = 0;
   private jumpPressedAt = -Infinity;
   private jumpWasDown = false;
@@ -70,7 +72,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (this.frozen) {
       body.setAccelerationX(0);
       this.charge.clear();
-      if (!this.snapping && !this.tugging && !this.slipping && this.anims.currentAnim?.key !== 'heavyt-idle') this.play('heavyt-idle', true);
+      if (!this.posing && !this.snapping && !this.tugging && !this.slipping && this.anims.currentAnim?.key !== 'heavyt-idle') this.play('heavyt-idle', true);
       return;
     }
 

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ACTION, BAG, CART, CHASE, CHECKPOINT, CHILL, COOL, COUNTER, LADY, LINES, MOOD, PLAYER, SCORE, TUG, VIEW } from '../config/tuning';
+import { ACTION, BAG, CART, CARS, CHASE, CHECKPOINT, CHILL, COOL, COUNTER, LADY, LINES, MOOD, PLAYER, SCORE, TUG, VIEW } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
 import type { TutorialCard } from './OverlayScenes';
@@ -1234,10 +1234,17 @@ export abstract class BaseLevel extends Phaser.Scene {
       const art = cars?.length ? cars[i % cars.length] : undefined;
       const tint = art ? art.tint : Phaser.Utils.Array.GetRandom(tints);
       const car = art && this.textures.exists(art.key)
-        ? this.add.image(x, F - 18, art.key).setOrigin(0.5, 1).setScale(0.8).setDepth(0.5).setData('art', true).setData('sideKey', art.key.replace('cm-car-', 'cm-car-side-'))
+        ? this.add.image(x, F - 18, art.key).setOrigin(0.5, 1).setScale(CARS.parked).setDepth(0.5).setData('art', true).setData('sideKey', art.key.replace('cm-car-', 'cm-car-side-'))
         : this.add.image(x, F - 18, 'car-rear').setOrigin(0.5, 1).setScale(0.8).setDepth(0.5).setTint(tint);
       if (kind === 'backer') this.backingCar(car, tint);
     });
+  }
+
+  /** Swap a car to another view of itself, keeping it the same height on screen (a side view is a much flatter drawing). */
+  private carView(car: Phaser.GameObjects.Image, key: string): void {
+    const h = car.displayHeight;
+    car.setTexture(key);
+    car.setScale(h / car.height);
   }
 
   /** The painted car models this level's lot uses (cm-car-N from behind, -side-N, -front-N); none: generic tinted cars. */
@@ -1265,12 +1272,16 @@ export abstract class BaseLevel extends Phaser.Scene {
     const room = dir > 0 ? lot[1] - 90 - car.x : car.x - (lot[0] + 90);
     const dist = Phaser.Math.Clamp(room, 60, 300);
     const side = car.getData('sideKey') as string | undefined;
-    if (side && this.textures.exists(side)) car.setTexture(side).clearTint().setFlipX(dir < 0).setData('moving', true); // the same car, side-on
-    else {
+    if (side && this.textures.exists(side)) {
+      this.carView(car, side); // the same car, side-on, the same size
+      car.clearTint().setFlipX(dir < 0).setData('moving', true);
+      body.setSize(car.width * 0.92, car.height * 0.7).setOffset(car.width * 0.04, car.height * 0.3);
+    } else {
       car.setTexture('car').setFlipX(dir < 0).setData('moving', true);
       if (car.getData('tint') !== undefined) car.setTint(car.getData('tint') as number);
+      body.setSize(70, 22).setOffset(1, 6);
     }
-    body.setSize(70, 22).setOffset(1, 6);
+    const awayScale = car.scaleX;
     this.tweens.chain({
       targets: car,
       tweens: [
@@ -1283,8 +1294,13 @@ export abstract class BaseLevel extends Phaser.Scene {
           duration: 1100,
           onStart: () => {
             body.enable = false;
-            car.setTexture((car.getData('rearKey') as string | undefined) ?? 'car-rear').setFlipX(false);
-            if (car.getData('rearKey')) car.clearTint();
+            const rear = (car.getData('rearKey') as string | undefined) ?? 'car-rear';
+            if (car.getData('rearKey')) { this.carView(car, rear); car.clearTint(); }
+            else car.setTexture(rear);
+            car.setFlipX(false);
+            // (shrinks from its own size as it goes)
+            this.tweens.add({ targets: car, scale: car.scaleX * 0.4, duration: 1100 });
+            void awayScale;
           },
         },
       ],
@@ -1310,7 +1326,11 @@ export abstract class BaseLevel extends Phaser.Scene {
     const x = parked.x;
     const key = view === 'rear' || parked.getData('art') ? parked.texture.key : 'car-front';
     const art = !!parked.getData('art');
-    const lights = view === 'rear' ? [-1, 1].map((sd) => this.add.rectangle(x + sd * 17, F - 33, 7, 4, 0xffffff).setDepth(0.6).setVisible(false)) : [];
+    const lights = view === 'rear'
+      ? [-1, 1].map((sd) => (art
+        ? this.add.rectangle(x + sd * parked.displayWidth * 0.32, F - 18 - parked.displayHeight * 0.42, 6, 4, 0xffffff)
+        : this.add.rectangle(x + sd * 17, F - 33, 7, 4, 0xffffff)).setDepth(0.6).setVisible(false))
+      : [];
     this.once(() => this.player.x < x && x - this.player.x < 200, () => {
       // the first tell: reverse lights (from behind) or a little engine shake (from the front)
       if (lights.length) {
@@ -1323,17 +1343,18 @@ export abstract class BaseLevel extends Phaser.Scene {
         lights.forEach((l) => l.destroy());
         parked.setVisible(false);
         const car = this.movers.create(x, F - 18, key) as Phaser.Physics.Arcade.Image;
-        car.setOrigin(0.5, 1).setScale(0.8).setDepth(6).setData('moving', true).setData('rearKey', view === 'rear' ? key : parked.getData('rearKey')).setData('sideKey', parked.getData('sideKey'));
+        car.setOrigin(0.5, 1).setScale(parked.scaleX).setDepth(6).setData('moving', true).setData('rearKey', view === 'rear' ? key : parked.getData('rearKey')).setData('sideKey', parked.getData('sideKey'));
         if (!art) car.setTint(tint);
         else car.setData('tint', tint);
         const body = car.body as Phaser.Physics.Arcade.Body;
-        body.setSize(54, 26).setOffset(1, 8);
+        if (art) body.setSize(car.width * 0.8, car.height * 0.5).setOffset(car.width * 0.1, car.height * 0.45);
+        else body.setSize(54, 26).setOffset(1, 8);
         const dir = Math.random() < 0.5 ? -1 : 1;
         this.tweens.chain({
           targets: car,
           tweens: [
             // into your lane
-            { y: F, scale: 1, duration: 1000, ease: 'Sine.easeOut', onUpdate: () => body.reset(car.x, car.y), onComplete: () => car.setData('moving', false) },
+            { y: F, scale: art ? CARS.lane : 1, duration: 1000, ease: 'Sine.easeOut', onUpdate: () => body.reset(car.x, car.y), onComplete: () => car.setData('moving', false) },
             // sits there, signaling which way it's about to turn
             { y: F, duration: 1500, onStart: () => this.turnSignal(car, dir, 1500) },
           ],
@@ -1367,22 +1388,28 @@ export abstract class BaseLevel extends Phaser.Scene {
         tweens: [
           // fades in at the far end of the aisle, rolls toward you
           { alpha: 1, scale: 0.4, y: F - 34, duration: 900, ease: 'Sine.easeOut' },
-          { y: F, scale: 0.95, duration: 1300, ease: 'Sine.easeIn', onStart: () => this.time.delayedCall(500, () => front.active && this.turnSignal(front, dir, 900)) },
+          { y: F, scale: painted ? CARS.lane : 0.95, duration: 1300, ease: 'Sine.easeIn', onStart: () => this.time.delayedCall(500, () => front.active && this.turnSignal(front, dir, 900)) },
         ],
         onComplete: () => {
+          const h = front.displayHeight;
           front.destroy();
-          // turns into your lane and drives across it
+          // turns into your lane and drives across it (the same car side-on, the same height)
           const car = this.movers.create(mid, F, painted ? painted.side : 'car') as Phaser.Physics.Arcade.Image;
           car.setOrigin(0.5, 1).setDepth(6).setFlipX(dir < 0).setData('moving', true);
-          if (!painted) car.setTint(tint);
           const body = car.body as Phaser.Physics.Arcade.Body;
-          body.setSize(70, 22).setOffset(1, 6);
+          if (painted) {
+            car.setScale(h / car.height);
+            body.setSize(car.width * 0.92, car.height * 0.7).setOffset(car.width * 0.04, car.height * 0.3);
+          } else {
+            car.setTint(tint);
+            body.setSize(70, 22).setOffset(1, 6);
+          }
           const to = dir < 0 ? x1 - 60 : x2 + 60;
           this.tweens.chain({
             targets: car,
             tweens: [
               { x: to, duration: (Math.abs(to - mid) / 110) * 1000, onUpdate: () => body.reset(car.x, car.y) },
-              { y: F - 18, scale: 0.7, alpha: 0, duration: 400, onStart: () => { body.enable = false; } },
+              { y: F - 18, scale: car.scaleX * 0.7, alpha: 0, duration: 400, onStart: () => { body.enable = false; } },
             ],
             onComplete: () => {
               car.destroy();
@@ -1413,7 +1440,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       // cars filling up, nose toward you
       const tint = Phaser.Utils.Array.GetRandom(tints);
       const painted = this.paintedCar();
-      const car = this.add.image(x, F - 18, painted ? painted.front : 'car-front').setOrigin(0.5, 1).setScale(0.8).setDepth(0.5);
+      const car = this.add.image(x, F - 18, painted ? painted.front : 'car-front').setOrigin(0.5, 1).setScale(painted ? CARS.parked : 0.8).setDepth(0.5);
       if (painted) car.setData('art', true).setData('sideKey', painted.side).setData('rearKey', painted.front.replace('cm-car-front-', 'cm-car-'));
       else car.setTint(tint);
       if (kind === 'leaver') this.pullOut(car, 'front', tint);
@@ -1422,49 +1449,115 @@ export abstract class BaseLevel extends Phaser.Scene {
 
   /**
    * Walking out of the grocery store into the Costmore lot: a car races straight at the camera,
-   * Heavy T jumps and rolls out of the way, the car swerves left and is gone. Not playable.
+   * Heavy T dives forward out of its way (bag and coffee held out in front), tucks and rolls, sits up
+   * and kicks at the air after it, gets up, turns around and dusts himself off. Then the camera is his
+   * again, and the store is behind him for good: the doors don't let you back in. Not playable.
    */
   protected lotIntro(x: number, key = 'car-front'): void {
     const F = this.floorY;
+    const posed = this.textures.exists('heavyt-dive');
+    // the store is behind you now: a wall in front of the exit doors, and the camera stops there too
+    const lockX = x - 170;
+    const lockBehind = () => {
+      const wall = this.add.rectangle(lockX - 8, F - 200, 16, 400, 0x000000, 0);
+      this.solids.add(wall);
+      const cam = this.cameras.main;
+      cam.setBounds(lockX - 24, 0, this.worldWidth - (lockX - 24), this.worldHeight);
+    };
     this.once(() => this.player.x >= x && this.player.x < x + 120, () => {
       const p = this.player;
       const body = p.body as Phaser.Physics.Arcade.Body;
+      const cam = this.cameras.main;
+      cam.stopFollow(); // holds still for the near miss
       p.frozen = true;
+      p.posing = posed;
       p.setVelocity(0, 0);
+      const x0 = p.x;
+      // the car: from out in the lot, straight at the camera, right through where he was standing
       const k = this.textures.exists(key) ? key : 'car-front';
-      const car = this.add.image(p.x + 70, F - 40, k).setOrigin(0.5, 1).setScale(0.25).setDepth(20);
+      const car = this.add.image(x0 + 110, F - 40, k).setOrigin(0.5, 1).setScale(0.25).setDepth(20);
       this.tweens.add({
         targets: car,
         scale: 2.4,
         y: F + 34,
-        x: p.x + 30,
+        x: x0 - 6,
         duration: 900,
         ease: 'Quad.easeIn',
         onComplete: () => {
-          // swerves off to the left
-          if (k !== 'car-front' && this.textures.exists('cm-car-side-0')) car.setTexture('cm-car-side-0').setFlipX(true).setScale(1.6); // the black G, side-on
+          // swerves off to the left (the same car side-on, the same size)
+          if (k !== 'car-front' && this.textures.exists('cm-car-side-0')) { this.carView(car, 'cm-car-side-0'); car.setFlipX(true); }
           else car.setTexture('car').setFlipX(true).setScale(1.6).setTint(0xd94f4f);
           this.tweens.add({ targets: car, x: car.x - 420, duration: 500, ease: 'Quad.easeIn', onComplete: () => car.destroy() });
           this.cameras.main.shake(200, 0.006);
         },
       });
-      // the dive: jump and roll out of the way, just in time
-      this.time.delayedCall(600, () => {
-        body.setAllowGravity(false);
+      if (!posed) {
+        // (no dive art: the old jump-and-spin)
+        this.time.delayedCall(600, () => {
+          body.setAllowGravity(false);
+          this.playerSays('WHOA—', PALETTE.coral);
+          this.tweens.add({
+            targets: p, x: p.x + 56, y: { value: p.y - 30, duration: 220, yoyo: true, ease: 'Sine.easeOut' }, angle: 360, duration: 440,
+            onComplete: () => {
+              p.setAngle(0);
+              body.setAllowGravity(true);
+              this.time.delayedCall(500, () => { this.playerSays('Costmore parking. Every time.', PALETTE.blue); p.frozen = false; lockBehind(); this.easeFollow(); });
+            },
+          });
+        });
+        return;
+      }
+      const puff = (px: number, n: number, spread = 10) => {
+        for (let i = 0; i < n; i++) {
+          const d = this.add.circle(px + Phaser.Math.Between(-spread, spread), F - 3, Phaser.Math.Between(2, 4), 0xcfc6b8, 0.85).setDepth(11);
+          this.tweens.add({ targets: d, y: d.y - Phaser.Math.Between(6, 14), x: d.x + Phaser.Math.Between(-8, 8), alpha: 0, scale: 1.8, duration: 500, onComplete: () => d.destroy() });
+        }
+      };
+      let beat = 0;
+      this.time.delayedCall(560, () => {
+        body.enable = false; // posed by hand until he's back on his feet
         this.playerSays('WHOA—', PALETTE.coral);
-        this.tweens.add({
+        // the dive: flat out, arms (bag, coffee) out in front
+        p.anims.stop(); // (or the walk cycle keeps painting over the poses)
+        p.setTexture('heavyt-dive', 0).setFlipX(false).setOrigin(0.5, 1).setAngle(0);
+        this.tweens.chain({
           targets: p,
-          x: p.x - 46,
-          y: { value: p.y - 30, duration: 220, yoyo: true, ease: 'Sine.easeOut' },
-          angle: -360,
-          duration: 440,
+          tweens: [
+            { x: x0 + 40, y: F - 16, angle: 4, duration: 200, ease: 'Sine.easeOut' },
+            { x: x0 + 62, y: F + 6, angle: 12, duration: 140, ease: 'Sine.easeIn' },
+            // hits the ground and tucks into a forward roll
+            {
+              x: x0 + 96, angle: 372, duration: 420, ease: 'Linear',
+              onStart: () => { this.tweens.add({ targets: cam, scrollX: cam.scrollX + 64, duration: 700, ease: 'Sine.easeInOut' }); puff(p.x, 4); p.setFrame(1).setOrigin(0.5, 0.62).setAngle(12).setY(F - 24); },
+            },
+            // comes out of it sitting up, looks back at the car and kicks the air after it
+            {
+              y: F, duration: 1, onStart: () => { p.setAngle(0).setOrigin(0.5, 1).setY(F).setFrame(2); puff(p.x, 5, 14); },
+            },
+            {
+              scaleY: 0.94, scaleX: 1.04, duration: 110, yoyo: true, repeat: 5, ease: 'Sine.easeInOut',
+              onStart: () => this.playerSays('Costmore parking. Every time.', PALETTE.blue),
+              onRepeat: () => p.setFrame(++beat % 2 ? 3 : 2),
+            },
+            // gets up, turns around to you and dusts himself off
+            {
+              y: F, scaleX: 1, scaleY: 1, duration: 260,
+              onStart: () => p.setScale(1).setFrame(4),
+            },
+            {
+              y: F, duration: 170, repeat: 4,
+              onRepeat: () => { p.setFrame(++beat % 2 ? 5 : 4); puff(p.x + 4, 1, 6); },
+            },
+          ],
           onComplete: () => {
-            p.setAngle(0);
-            body.setAllowGravity(true);
-            this.time.delayedCall(500, () => {
-              this.playerSays('Costmore parking. Every time.', PALETTE.blue);
-              p.frozen = false;
-            });
+            p.setTexture('heavyt', 0).setOrigin(0.5, 1).setFlipX(false).setAngle(0).setScale(1);
+            p.play('heavyt-idle', true);
+            body.enable = true;
+            body.reset(p.x, p.y);
+            p.posing = false;
+            p.frozen = false;
+            lockBehind();
+            this.easeFollow();
           },
         });
       });

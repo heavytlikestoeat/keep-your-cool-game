@@ -51,6 +51,7 @@ import aframeDownArt from '../../assets/sprites/aframe-down.png';
 const backdropArt = import.meta.glob('../../assets/backdrops/*.png', { eager: true, import: 'default' }) as Record<string, string>;
 import checkersMeta from '../../assets/sprites/checkers.json';
 import heavyReceipt from '../../assets/sprites/heavy-t-receipt.png';
+import heavyDive from '../../assets/sprites/heavy-t-dive.png'; // the Costmore lot near-miss: dive, tuck, kick x2, dust off x2
 import coupleSheet from '../../assets/sprites/couple.png';
 import coupleMuted from '../../assets/sprites/couple-muted.png';
 import holderSheet from '../../assets/sprites/holder.png';
@@ -128,6 +129,7 @@ export class BootScene extends Phaser.Scene {
     // Costmore's door people (membership checker, receipt checker) and Heavy T waving his receipt
     this.load.spritesheet('checkers', checkersSheet, { frameWidth: checkersMeta.frameWidth, frameHeight: checkersMeta.frameHeight });
     this.load.spritesheet('heavy-t-receipt', heavyReceipt, { frameWidth: 96, frameHeight: 96 });
+    this.load.spritesheet('heavyt-dive', heavyDive, { frameWidth: 64, frameHeight: 64 });
     // the retired couple and their tower cart (full color in your lane, muted in the background), the space holder
     this.load.spritesheet('couple', coupleSheet, { frameWidth: 96, frameHeight: 128 });
     this.load.spritesheet('couple-muted', coupleMuted, { frameWidth: 96, frameHeight: 128 });
