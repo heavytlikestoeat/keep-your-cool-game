@@ -287,9 +287,9 @@ export class Level1Scene extends BaseLevel {
       [8, 0xc8b890], [9, 0x8aa88a], [10, 0xeeeae0], [11, 0x2a2a30], [12, 0xc8a878], [13, 0x34406a], [14, 0x55585e], [15, 0xe4e4e4],
     ].map(([i, tint]) => ({ key: `cm-car-${i}`, tint }));
     const pick = (...ids: number[]) => ids.map((i) => CM[i]);
-    this.carModels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 1, 3, 4]; // (the traffic and the pumps: mostly fancy)
+    this.carModels = [0, 1, 3, 6, 9, 15]; // the ones that drive (they have the big side views): the traffic, the pumps, the backers
     this.parkedRow(rowA, ['backer', 'car', 'car', 'car', 'car', 'car', 'car', 'dibs', 'car', 'car', 'car', 'car', 'backer', 'backer'], 64,
-      pick(0, 1, 3, 2, 4, 8, 5, 0, 6, 11, 13, 15, 7, 12));
+      pick(0, 1, 3, 2, 4, 8, 5, 0, 6, 11, 13, 7, 6, 15)); // (backers: 0, 6, 15)
     this.addPickup('coupon', rowA + 64 * 4, F - 14);
     this.addPickup('coupon', rowA + 64 * 10, F - 14);
 
@@ -301,7 +301,7 @@ export class Level1Scene extends BaseLevel {
     const rowB = L + 1900;
     this.sign(rowB + 120, F - 96, 'ROW B · (B is for "bring snacks")', 8, CSS.ink);
     this.parkedRow(rowB, ['backer', 'car', 'car', 'car', 'car', 'car', 'dibs', 'car', 'car', 'car', 'car', 'car', 'backer', 'backer'], 64,
-      pick(14, 10, 0, 7, 9, 1, 0, 3, 15, 2, 4, 6, 12, 11));
+      pick(3, 10, 0, 7, 14, 1, 0, 12, 15, 2, 4, 5, 9, 1)); // (backers: 3, 9, 1)
     this.addPickup('coffee', rowB + 64 * 3, F - 60);
     this.addPickup('coupon', rowB + 64 * 9, F - 14);
 

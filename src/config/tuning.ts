@@ -264,8 +264,8 @@ export const TUNE_AISLE = {
   signLift: 12, // the sign's posts, above the case stack
 };
 
-/** Painted cars in the lots, sized against Heavy T (a car's rear is about his height; side-on it's about two and a half of him long). */
+/** Painted cars in the lots, sized against Heavy T: from behind, a car comes up to about his eyebrows (he's chibi, all head). */
 export const CARS = {
-  parked: 1.05, // in the rows, a little back from your lane
-  lane: 1.3, // in your lane
+  parked: 0.8, // in the rows
+  lane: 0.86, // backed out into your lane (a touch closer to the camera)
 };
