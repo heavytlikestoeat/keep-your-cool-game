@@ -268,4 +268,5 @@ export const TUNE_AISLE = {
 export const CARS = {
   parked: 0.8, // in the rows
   lane: 0.86, // backed out into your lane (a touch closer to the camera)
+  farEdge: 28, // px above the floor where the lot's asphalt meets the buildings: aisle traffic appears and disappears there
 };

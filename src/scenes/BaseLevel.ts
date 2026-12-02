@@ -1319,12 +1319,13 @@ export abstract class BaseLevel extends Phaser.Scene {
       car.setFlipX(false).setDepth(0.45); // up the aisle, behind the parked rows
       this.tweens.add({
         targets: car,
-        y: this.floorY - 46,
-        scale: car.scaleX * 0.3,
-        duration: 1600,
+        y: this.floorY - CARS.farEdge, // the far edge of the asphalt: never up into the buildings
+        scale: car.scaleX * 0.45,
+        duration: 1300,
         ease: 'Sine.easeIn',
-        onComplete: () => this.tweens.add({ targets: car, alpha: 0, duration: 250, onComplete: () => { car.destroy(); if (exit !== undefined) this.aisleBusy.delete(exit); } }),
+        onComplete: () => { car.destroy(); if (exit !== undefined) this.aisleBusy.delete(exit); },
       });
+      this.tweens.add({ targets: car, alpha: 0, delay: 650, duration: 650 }); // gone into the dark by the time it gets there
     };
     this.tweens.add({ targets: car, x: to, duration: (dist / 120) * 1000, ease: dist > 200 ? 'Sine.easeInOut' : 'Quad.easeIn', onUpdate: () => body.reset(car.x, car.y), onComplete: away });
   }
@@ -1413,14 +1414,14 @@ export abstract class BaseLevel extends Phaser.Scene {
       const tint = Phaser.Utils.Array.GetRandom([0xffffff, 0xf2c8c8, 0xc8d8f2, 0xd8f2c8, 0xe0c070]);
       const painted = this.paintedCar();
       // coming down the aisle toward the camera, headlights first
-      const front = this.add.image(mid, F - 46, painted ? painted.front : 'car-front').setOrigin(0.5, 1).setScale(0.15).setAlpha(0).setDepth(0.6);
+      const front = this.add.image(mid, F - CARS.farEdge, painted ? painted.front : 'car-front').setOrigin(0.5, 1).setScale(0.35).setAlpha(0).setDepth(0.45);
       if (!painted) front.setTint(tint);
       this.tweens.chain({
         targets: front,
         tweens: [
           // fades in at the far end of the aisle, rolls toward you
-          { alpha: 1, scale: 0.4, y: F - 34, duration: 900, ease: 'Sine.easeOut' },
-          { y: F, scale: painted ? CARS.lane : 0.95, duration: 1300, ease: 'Sine.easeIn', onStart: () => this.time.delayedCall(500, () => front.active && this.turnSignal(front, dir, 900)) },
+          { alpha: 1, scale: 0.5, y: F - CARS.farEdge + 8, duration: 700, ease: 'Sine.easeOut' },
+          { y: F, scale: painted ? CARS.lane : 0.95, duration: 1300, ease: 'Sine.easeIn', onStart: () => { front.setDepth(0.6); this.time.delayedCall(500, () => front.active && this.turnSignal(front, dir, 900)); } },
         ],
         onComplete: () => {
           const h = front.displayHeight;
