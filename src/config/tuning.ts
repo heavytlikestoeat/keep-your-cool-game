@@ -270,3 +270,18 @@ export const CARS = {
   lane: 0.86, // backed out into your lane (a touch closer to the camera)
   farEdge: 28, // px above the floor where the lot's asphalt meets the buildings: aisle traffic appears and disappears there
 };
+
+/** The Costmore gas station: busy pumps, the mob waiting behind them. */
+export const GAS = {
+  activeRange: 520, // px: pumps cycle while Heavy T is this close
+  fillMs: [2500, 6000], // how long a car sits at a busy pump
+  refillMs: [900, 2000], // pause before the next car rolls in
+  crowdScale: 0.5, // the waiting cars (and their people)
+  apronDepth: 84, // px above the floor where the gas station's pavement ends (deeper than the lot's)
+  crowdRows: [68, 56], // px above the floor: the back and front rows of the waiting cars
+  leaners: 5, // drivers leaning out the window, fists up
+  outOfCar: 2, // people out of their cars, yelling
+  honkMs: [500, 1200],
+  honks: ['HONK!', 'HONK', 'HOOONK!', 'HONK HONK!'],
+  pumperScale: 0.9,
+};
