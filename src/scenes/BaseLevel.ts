@@ -1413,9 +1413,12 @@ export abstract class BaseLevel extends Phaser.Scene {
    */
   private pullOut(parked: Phaser.GameObjects.Image, view: 'rear' | 'front', tint: number): void {
     const x = parked.x;
-    const exit = this.exitFor(x);
-    const dir = exit !== undefined ? (exit < x ? -1 : 1) : Math.random() < 0.5 ? -1 : 1;
-    this.once(() => this.player.x < x && x - this.player.x < 200, () => this.whenLaneClear(x, dir, () => this.launchCar(parked, view, tint, dir)));
+    this.once(() => this.player.x < x && x - this.player.x < 200, () => {
+      // (worked out now, not when the level's built: the exits aren't all placed until then)
+      const exit = this.exitFor(x);
+      const dir = exit !== undefined ? (exit < x ? -1 : 1) : Math.random() < 0.5 ? -1 : 1;
+      this.whenLaneClear(x, dir, () => this.launchCar(parked, view, tint, dir));
+    });
   }
 
   /** Pull a parked car out into your lane and away (see pullOut). onGone: it has left its spot. */
@@ -1701,34 +1704,39 @@ export abstract class BaseLevel extends Phaser.Scene {
    */
   private gasCrowd(x1: number, x2: number): void {
     const F = this.floorY;
-    // the station's apron runs further back than the lot: room for the mob to pile up behind the pumps
-    const top = F - GAS.apronDepth, ramp = 40;
-    const g = this.add.graphics().setDepth(0.32);
-    for (let y = top; y < F - CARS.farEdge + 2; y++) {
-      const t = (y - top) / (F - CARS.farEdge - top);
-      const col = Phaser.Display.Color.GetColor(Math.round(72 + 24 * t), Math.round(66 + 22 * t), Math.round(84 + 20 * t));
-      for (let k = 0; k < ramp; k += 4) {
-        const a = (k + 4) / ramp; // fading in at the ends
-        g.fillStyle(col, a).fillRect(x1 - ramp + k, y, 4, 1).fillRect(x2 + ramp - k - 4, y, 4, 1);
-      }
-      g.fillStyle(col, 1).fillRect(x1, y, x2 - x1, 1);
-    }
-    g.fillStyle(0x3a3448, 1).fillRect(x1 - ramp / 2, top, x2 - x1 + ramp, 1); // its far edge
+    // three layers of waiting cars, no pavement painted in: each layer further back is smaller, duller
+    // and higher up, and packed tight enough that the cars themselves cover the ground behind
     const queued: Phaser.GameObjects.Image[] = [];
-    let i = 0;
-    for (let x = x1 + 8; x < x2 - 8; x += Phaser.Math.Between(24, 32), i++) {
-      const painted = this.paintedCar();
-      if (!painted) return;
-      const back = i % 2 === 1; // two ragged rows
-      const car = this.add.image(x, back ? F - GAS.crowdRows[0] : F - GAS.crowdRows[1], painted.front).setOrigin(0.5, 1)
-        .setScale(GAS.crowdScale * (back ? 0.85 : 1)).setDepth(back ? 0.33 : 0.335).setTint(back ? 0x8c86a4 : 0xa49ebc);
-      queued.push(car);
+    const row = (baseUp: number, scale: number, gap: [number, number], tint: number, depth: number, keep: boolean) => {
+      const out: Phaser.GameObjects.Image[] = [];
+      for (let x = x1 + Phaser.Math.Between(0, 10); x < x2; x += Phaser.Math.Between(gap[0], gap[1])) {
+        const painted = this.paintedCar();
+        if (!painted) break;
+        const car = this.add.image(x, F - baseUp + Phaser.Math.Between(0, 2), painted.front).setOrigin(0.5, 1)
+          .setScale(scale).setDepth(depth + Phaser.Math.Between(0, 9) * 0.0001).setTint(tint);
+        out.push(car);
+        if (keep) queued.push(car);
+      }
+      return out;
+    };
+    const [near, mid, far] = GAS.layers;
+    const back = row(far.up, far.scale, far.gap as [number, number], far.tint, 0.328, false);
+    row(mid.up, mid.scale, mid.gap as [number, number], mid.tint, 0.332, true);
+    row(near.up, near.scale, near.gap as [number, number], near.tint, 0.336, true);
+    // the back row is nearly a silhouette: just a few headlights on
+    for (const car of back) {
+      if (Math.random() < 0.45) continue;
+      const pts = (CAR_LIGHTS as Record<string, number[][]>)[car.texture.key];
+      if (!pts) continue;
+      for (const [lx, ly] of pts) {
+        this.add.circle(car.x + (lx - car.width / 2) * car.scaleX, car.y + (ly - car.height) * car.scaleY, 1, 0xffe6a0, 0.9).setDepth(car.depth + 0.0005);
+      }
     }
     // drivers leaning out the window, fists up
     if (this.textures.exists('cm-leaner')) {
       for (const car of Phaser.Utils.Array.Shuffle(queued.slice()).slice(0, GAS.leaners)) {
         const l = this.add.image(car.x + Phaser.Math.Between(-4, 4), car.y - car.displayHeight * 0.55, 'cm-leaner').setOrigin(0.5, 1)
-          .setScale(GAS.crowdScale * 0.7).setDepth(car.depth + 0.001).setTint(car.tintTopLeft).setFlipX(Math.random() < 0.5);
+          .setScale(car.scaleX * 0.7).setDepth(car.depth + 0.001).setTint(car.tintTopLeft).setFlipX(Math.random() < 0.5);
         this.tweens.add({ targets: l, angle: { from: -6, to: 6 }, y: l.y - 1, duration: Phaser.Math.Between(180, 260), yoyo: true, repeat: -1 });
       }
     }
@@ -1736,7 +1744,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     if (this.textures.exists('cm-fister')) {
       for (let k = 0; k < GAS.outOfCar; k++) {
         const x = x1 + ((k + 0.5) / GAS.outOfCar) * (x2 - x1) + Phaser.Math.Between(-20, 20);
-        const p = this.add.image(x, F - GAS.crowdRows[1] + 3, 'cm-fister').setOrigin(0.5, 1).setScale(GAS.crowdScale * 0.95).setDepth(0.338).setTint(0xc8c2d8).setFlipX(k % 2 === 1);
+        const p = this.add.image(x, F - GAS.layers[1].up + 2, 'cm-fister').setOrigin(0.5, 1).setScale(GAS.layers[1].scale * 0.95).setDepth(0.334).setTint(GAS.layers[0].tint).setFlipX(k % 2 === 1);
         this.tweens.add({ targets: p, y: p.y - 2, duration: 220, yoyo: true, repeat: -1, delay: k * 90 });
       }
     }

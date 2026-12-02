@@ -276,9 +276,12 @@ export const GAS = {
   activeRange: 520, // px: pumps cycle while Heavy T is this close
   fillMs: [2500, 6000], // how long a car sits at a busy pump
   refillMs: [900, 2000], // pause before the next car rolls in
-  crowdScale: 0.5, // the waiting cars (and their people)
-  apronDepth: 84, // px above the floor where the gas station's pavement ends (deeper than the lot's)
-  crowdRows: [68, 56], // px above the floor: the back and front rows of the waiting cars
+  // the mob waiting behind the pumps, near to far: how high the bottoms sit (px above the floor), size, spacing, color
+  layers: [
+    { up: 28, scale: 0.62, gap: [26, 34], tint: 0x9a94ae }, // right behind the pumps: dull, filling the gaps
+    { up: 44, scale: 0.5, gap: [20, 28], tint: 0x7a7392 }, // further back, duller
+    { up: 58, scale: 0.4, gap: [14, 19], tint: 0x3e3650 }, // the back of the jam: nearly a silhouette
+  ],
   leaners: 5, // drivers leaning out the window, fists up
   outOfCar: 2, // people out of their cars, yelling
   honkMs: [500, 1200],
