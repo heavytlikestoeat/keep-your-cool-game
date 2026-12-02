@@ -297,12 +297,16 @@ export const GAS = {
 export const CARTS = {
   fromUp: 24, // px above the floor where they come out of the cart bank
   pastUp: 70, // px below the floor where they leave the picture
-  farScale: 0.55, // coming out of the bank
+  farScale: 0.69, // the people at the cart bank (and their carts coming out of it)
+  bankScale: 0.74, // the front row of the bank: a cart a bit over half as tall as the people standing at it
+  lineLength: 3, // people waiting their turn for a cart
+  lineGap: 17,
   nearScale: 1.7, // going past the camera
   crossMs: 2600, // bank to gone (crossing your lane takes about a fifth of it)
   pullMs: 450, // pulling one out of the line, side-on
   turnMs: 200, // each 45-degree step turning it toward you
   everyMs: [2600, 4200], // per pusher, while you're near
+  familyEveryMs: [4800, 7200], // the family's runaway
   activeRange: 260,
   wobble: 3, // degrees: one wheel's bad
 };

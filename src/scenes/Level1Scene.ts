@@ -374,18 +374,11 @@ export class Level1Scene extends BaseLevel {
     // the bank of carts along the back wall, nested in long rows, two deep
     if (this.textures.exists('cm-cart-row')) {
       const rw = this.textures.get('cm-cart-row').getSourceImage().width;
-      for (const [y, sc, tint, d, off] of [[166, 1.25, 0x9e9aa8, 0.0235, 30], [172, 1.45, 0xbcb8c4, 0.024, 12], [180, 1.65, 0xdcd8e0, 0.025, 0]] as const) {
+      for (const [y, sc, tint, d, off] of [[170, CARTS.bankScale * 0.84, 0x9e9aa8, 0.0235, 22], [174, CARTS.bankScale * 0.92, 0xbcb8c4, 0.024, 9], [178, CARTS.bankScale, 0xdcd8e0, 0.025, 0]] as const) {
         for (let cx = back + 4 + off; cx < gx - 30; cx += rw * sc - 6) this.add.image(cx, y, 'cm-cart-row').setOrigin(0, 1).setScale(sc).setTint(tint).setDepth(d);
       }
     }
-    // shoppers pushing carts out of the bank, straight at you
-    this.tutorialAt(back + 40, 'carts', {
-      title: 'Carts coming through.',
-      tips: [
-        ['↑', 'Jump them.'],
-        ['Or', 'Wait for a gap. One wheel always sticks, so they wobble.'],
-      ],
-    });
+    // shoppers pushing carts out of the bank, straight at you (no tutorial card: it's just dodging)
     // a shopper, the family whose cart gets away from them, another shopper
     this.cartPusher(back + 150, 'single');
     this.cartPusher(back + 330, 'family');
@@ -426,11 +419,30 @@ export class Level1Scene extends BaseLevel {
     if (!who.length) return;
     let fam: Phaser.GameObjects.Sprite | undefined;
     if (kind === 'family' && this.textures.exists('cm-family')) {
-      fam = this.add.sprite(x - 34, F - CARTS.fromUp + 2, 'cm-family', 0).setOrigin(0.5, 1).setScale(CARTS.farScale * 1.05).setDepth(0.45);
+      fam = this.add.sprite(x - 40, F - CARTS.fromUp + 2, 'cm-family', 0).setOrigin(0.5, 1).setScale(CARTS.farScale).setDepth(0.45);
       this.tweens.add({ targets: fam, y: fam.y - 1, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); // chatting away
     }
+    // the line of people waiting their turn for a cart: the one at the front takes it, the rest shuffle up
+    const line: Phaser.GameObjects.Sprite[] = [];
+    const faces = [0, 1, 2, 3, 8, 14, 15, 16].map((r) => r * 8); // shoppers' first walk frames: grandma, dad, list, shorts, bro, freezer folks, yoga
+    const linePos = (k: number) => x - 46 - k * CARTS.lineGap;
+    const joinLine = (k: number, fadeIn: boolean) => {
+      const m = this.add.sprite(linePos(k), F - CARTS.fromUp + 1, 'shoppers', Phaser.Utils.Array.GetRandom(faces))
+        .setOrigin(0.5, 1).setScale(CARTS.farScale).setDepth(0.44 - k * 0.001).setTint(0xe4e0e8).setAlpha(fadeIn ? 0 : 1);
+      if (fadeIn) this.tweens.add({ targets: m, alpha: 1, duration: 400 });
+      this.tweens.add({ targets: m, y: m.y - 1, duration: 600 + k * 90, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); // fidgeting, waiting
+      line.push(m);
+    };
+    if (kind === 'single' && this.textures.exists('shoppers')) for (let k = 0; k < CARTS.lineLength; k++) joinLine(k, false);
     let last = -1;
     const go = () => {
+      if (line.length) {
+        // the front of the line steps up to the bank (and becomes the shopper with the cart)
+        const front = line.shift()!;
+        this.tweens.add({ targets: front, x: x - 22, alpha: 0, duration: 260, onComplete: () => front.destroy() });
+        line.forEach((m, k) => { this.tweens.add({ targets: m, x: linePos(k), duration: 500, delay: 120 + k * 80, ease: 'Sine.easeInOut' }); m.setDepth(0.44 - k * 0.001); });
+        this.time.delayedCall(900, () => joinLine(line.length, true));
+      }
       const runaway = !!fam;
       let key = 'cm-runcart';
       if (!runaway) {
@@ -441,7 +453,8 @@ export class Level1Scene extends BaseLevel {
       }
       const startX = x - 18;
       const p = this.movers.create(startX, F - CARTS.fromUp, key, 0) as Phaser.Physics.Arcade.Sprite;
-      p.setOrigin(0.5, 1).setScale(CARTS.farScale * (runaway ? 1.25 : 1)).setAlpha(0).setDepth(0.5).setData('moving', true);
+      // (the family's cart starts out behind them, and comes out in front once it's turned toward you)
+      p.setOrigin(0.5, 1).setScale(CARTS.farScale * (runaway ? 1.25 : 1)).setAlpha(0).setDepth(runaway ? 0.449 : 0.5).setData('moving', true);
       const body = p.body as Phaser.Physics.Arcade.Body;
       // the cart is the bottom of the drawing: that's what hits you
       if (runaway) body.setSize(p.width * 0.8, p.height * 0.5).setOffset(p.width * 0.1, p.height * 0.48);
@@ -462,6 +475,7 @@ export class Level1Scene extends BaseLevel {
             this.time.delayedCall(140, () => fam && fam.setFrame(2));
             this.floatText(fam.x, fam.y - fam.displayHeight - 4, 'Oops!', CSS.coral);
             this.time.delayedCall(1800, () => fam && fam.setFrame(0));
+            p.setDepth(0.46);
           } else p.play(key + '-walk');
           const wob = this.tweens.add({ targets: p, angle: { from: -CARTS.wobble * (runaway ? 2 : 1), to: CARTS.wobble * (runaway ? 2 : 1) }, duration: runaway ? 80 : 110, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
           const ms = runaway ? CARTS.crossMs * 0.7 : CARTS.crossMs; // nobody holding it back
@@ -475,7 +489,9 @@ export class Level1Scene extends BaseLevel {
               // in your lane: in front of the bank, and solid
               const inLane = p.y > F - 6 && p.y < F + 12;
               if (inLane !== body.enable) body.enable = inLane;
-              if (p.y > F - 10) p.setDepth(6);
+              // crossing your lane it's level with you; once it's hit you, or come on past you, it's in front
+              if (p.y > F + 4 || p.getData('ghost')) p.setDepth(11);
+              else if (p.y > F - 10) p.setDepth(6);
               body.reset(p.x, p.y);
             },
             onComplete: () => { wob.stop(); p.destroy(); },
@@ -484,7 +500,8 @@ export class Level1Scene extends BaseLevel {
         },
       });
     };
-    this.every(CARTS.everyMs[0], CARTS.everyMs[1], () => this.near(x, CARTS.activeRange), go);
+    const every = kind === 'family' ? CARTS.familyEveryMs : CARTS.everyMs; // (the family's cart gets away from them less often)
+    this.every(every[0], every[1], () => this.near(x, CARTS.activeRange), go);
   }
 
   /** A shopper with a random look: different shirts, sizes, speeds. */

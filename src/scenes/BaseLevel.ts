@@ -198,6 +198,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         if (mover.getData('moving') && this.player.hurt(mover.x)) {
           this.cool.apply(COOL.bump, 'bump');
           mover.setData('ghost', true); // it already got you: let it pass through instead of shoving you down the lot
+          mover.setDepth(Math.max(mover.depth, 11)); // and it goes on past in front of you
         }
       },
       (_p, m) => !(m as Phaser.Physics.Arcade.Image).getData('ghost'),
