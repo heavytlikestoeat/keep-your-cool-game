@@ -1847,9 +1847,14 @@ export abstract class BaseLevel extends Phaser.Scene {
               x: x0 + 96, angle: 372, duration: 420, ease: 'Linear',
               onStart: () => { this.tweens.add({ targets: cam, scrollX: cam.scrollX + 64, duration: 700, ease: 'Sine.easeInOut' }); puff(p.x, 4); p.setFrame(1).setOrigin(0.5, 0.62).setAngle(12).setY(F - 24); },
             },
-            // comes out of it sitting up, looks back at the car and kicks the air after it
+            // comes out of the roll in a crouch, skids a little...
             {
-              y: F, duration: 1, onStart: () => { p.setAngle(0).setOrigin(0.5, 1).setY(F).setFrame(2); puff(p.x, 5, 14); },
+              x: '+=10', duration: 220, ease: 'Quad.easeOut',
+              onStart: () => { p.setAngle(0).setOrigin(0.5, 1).setY(F).setFrame(6); puff(p.x, 3, 10); },
+            },
+            // ...plops down, looks back at the car and kicks the air after it
+            {
+              y: F, duration: 1, onStart: () => { p.setFrame(2); puff(p.x, 5, 14); },
             },
             {
               scaleY: 0.94, scaleX: 1.04, duration: 110, yoyo: true, repeat: 5, ease: 'Sine.easeInOut',

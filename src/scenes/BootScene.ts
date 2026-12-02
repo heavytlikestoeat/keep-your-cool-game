@@ -51,7 +51,7 @@ import aframeDownArt from '../../assets/sprites/aframe-down.png';
 const backdropArt = import.meta.glob('../../assets/backdrops/*.png', { eager: true, import: 'default' }) as Record<string, string>;
 import checkersMeta from '../../assets/sprites/checkers.json';
 import heavyReceipt from '../../assets/sprites/heavy-t-receipt.png';
-import heavyDive from '../../assets/sprites/heavy-t-dive.png'; // the Costmore lot near-miss: dive, tuck, kick x2, dust off x2
+import heavyDive from '../../assets/sprites/heavy-t-dive.png'; // the Costmore lot near-miss: dive, tuck, kick x2, dust off x2, crouch
 import coupleSheet from '../../assets/sprites/couple.png';
 import coupleMuted from '../../assets/sprites/couple-muted.png';
 import holderSheet from '../../assets/sprites/holder.png';
