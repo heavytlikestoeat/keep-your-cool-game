@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import CAR_LIGHTS from '../config/carLights.json';
+import CAR_WHEELS from '../config/carWheels.json';
 import { ACTION, BAG, CART, CARS, CHASE, CHECKPOINT, CHILL, COOL, COUNTER, LADY, LINES, MOOD, PLAYER, SCORE, TUG, VIEW } from '../config/tuning';
 import { CSS, FONT, PALETTE } from '../config/palette';
 import { CoolMeter, type CoolReason } from '../systems/CoolMeter';
@@ -1246,6 +1248,70 @@ export abstract class BaseLevel extends Phaser.Scene {
     (car.body as Phaser.Physics.Arcade.Body).setSize(w * 0.88, h - 2).setOffset(w * 0.06, 2);
   }
 
+  /**
+   * Spin a side-on car's wheels while it drives: each wheel is cut out of the car's own drawing into
+   * a round texture, laid over it and turned by how far the car moved. Stops by itself once the car
+   * turns to another view or is gone.
+   */
+  protected spinWheels(car: Phaser.GameObjects.Image): void {
+    const key = car.texture.key;
+    const wheels = (CAR_WHEELS as Record<string, number[][]>)[key];
+    if (!wheels) return;
+    const src = this.textures.get(key).getSourceImage() as HTMLImageElement;
+    const imgs = wheels.map(([cx, cy, r], i) => {
+      const wk = `wheel-${key}-${i}`;
+      const d = Math.ceil(r * 2) + 2;
+      if (!this.textures.exists(wk)) {
+        const ct = this.textures.createCanvas(wk, d, d)!;
+        const ctx = ct.getContext();
+        ctx.imageSmoothingEnabled = false;
+        ctx.beginPath();
+        ctx.arc(d / 2, d / 2, r + 0.5, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(src, -(cx - d / 2), -(cy - d / 2));
+        ct.refresh();
+      }
+      return this.add.image(0, 0, wk).setDepth(car.depth + 0.005);
+    });
+    let lastX = car.x;
+    const spin = () => {
+      if (!car.active || car.texture.key !== key) {
+        this.tickers = this.tickers.filter((t) => t !== spin);
+        imgs.forEach((w) => w.destroy());
+        return;
+      }
+      const dx = car.x - lastX;
+      lastX = car.x;
+      wheels.forEach(([cx, cy, r], i) => {
+        const lx = car.flipX ? car.width - cx : cx;
+        imgs[i]
+          .setPosition(car.x + (lx - car.width * car.originX) * car.scaleX, car.y + (cy - car.height * car.originY) * car.scaleY)
+          .setScale(car.scaleX)
+          .setFlipX(car.flipX)
+          .setAlpha(car.alpha)
+          .setDepth(car.depth + 0.005);
+        imgs[i].rotation += dx / (r * car.scaleX); // rolling: as far round as the ground went by
+      });
+    };
+    spin();
+    this.tickers.push(spin);
+  }
+
+  /**
+   * A curbed grass island in a parking row (between the spots and an aisle): rounded ends, a tree or
+   * two, a stop sign on one end where the aisle traffic comes out. Scenery: you walk past it.
+   */
+  protected lotIsland(x1: number, x2: number, opts: { trees?: number[]; stop?: 'left' | 'right' } = {}): void {
+    if (!this.textures.exists('cm-island-tile')) return;
+    const F = this.floorY;
+    const y = F - 15;
+    this.add.image(x1, y, 'cm-island-cap').setOrigin(0, 1).setDepth(0.49);
+    this.add.tileSprite(x1 + 8, y, x2 - x1 - 16, 16, 'cm-island-tile').setOrigin(0, 1).setDepth(0.49);
+    this.add.image(x2, y, 'cm-island-cap').setOrigin(1, 1).setFlipX(true).setDepth(0.49);
+    for (const t of opts.trees ?? []) this.add.image(t, F - 21, 'cm-tree').setOrigin(0.55, 1).setScale(1.45).setDepth(0.485).setFlipX(t % 2 === 0);
+    if (opts.stop) this.add.image(opts.stop === 'right' ? x2 - 10 : x1 + 10, F - 20, 'cm-stop').setOrigin(0.5, 1).setDepth(0.495);
+  }
+
   /** Swap a car to another view of itself, keeping it the same height on screen (a side view is a much flatter drawing). */
   private carView(car: Phaser.GameObjects.Image, key: string): void {
     const h = car.displayHeight;
@@ -1275,6 +1341,8 @@ export abstract class BaseLevel extends Phaser.Scene {
    */
   protected carExits: number[] = [];
   private aisleBusy = new Set<number>();
+  /** Exits whose stretch of your lane has a car in it (one car at a time between the rows and an aisle). */
+  private laneBusy = new Set<number>();
 
   /** The exit aisle a car at x heads for (the nearest one), or none in a level without exits. */
   private exitFor(x: number): number | undefined {
@@ -1303,6 +1371,7 @@ export abstract class BaseLevel extends Phaser.Scene {
       this.carView(car, side); // the same car, side-on, the same size
       car.clearTint().setFlipX(dir < 0).setData('moving', true);
       this.carBody(car);
+      this.spinWheels(car);
     } else {
       car.setTexture('car').setFlipX(dir < 0).setData('moving', true);
       if (car.getData('tint') !== undefined) car.setTint(car.getData('tint') as number);
@@ -1311,7 +1380,7 @@ export abstract class BaseLevel extends Phaser.Scene {
     const dist = Math.abs(to - car.x);
     const away = () => {
       if (exit !== undefined && this.aisleBusy.has(exit)) { this.time.delayedCall(250, away); return; } // someone's in the aisle: wait your turn
-      if (exit !== undefined) this.aisleBusy.add(exit);
+      if (exit !== undefined) { this.aisleBusy.add(exit); this.laneBusy.delete(exit); }
       body.enable = false;
       const rear = (car.getData('rearKey') as string | undefined) ?? 'car-rear';
       if (car.getData('rearKey')) { this.carView(car, rear); car.clearTint(); }
@@ -1330,13 +1399,43 @@ export abstract class BaseLevel extends Phaser.Scene {
     this.tweens.add({ targets: car, x: to, duration: (dist / 120) * 1000, ease: dist > 200 ? 'Sine.easeInOut' : 'Quad.easeIn', onUpdate: () => body.reset(car.x, car.y), onComplete: away });
   }
 
-  /** Blink a turn signal on one side of a car facing you (or away from you): the tell for which way it'll go. */
+  /**
+   * Blink a turn signal on one side of a car facing you (or away from you): the tell for which way
+   * it'll go. On a painted car it's an amber lamp on that car's own light (from carLights.json), with
+   * a glow, riding along with the car; on the generic car, a lamp near its corner.
+   */
   private turnSignal(car: Phaser.GameObjects.Image, dir: number, ms: number): void {
-    const half = (car.displayWidth / 2) * 0.86;
-    const blink = this.add.rectangle(car.x + dir * half, car.y - car.displayHeight * 0.55, 6, 5, 0xffb020).setDepth(car.depth + 0.1).setStrokeStyle(1, PALETTE.ink);
-    this.tweens.add({ targets: blink, alpha: 0, duration: 180, yoyo: true, repeat: Math.floor(ms / 360), onComplete: () => blink.destroy() });
-    this.time.delayedCall(ms, () => blink.active && blink.destroy());
+    const pts = (CAR_LIGHTS as Record<string, number[][]>)[car.texture.key];
+    const at = (): [number, number] => {
+      if (pts) {
+        let [lx, ly] = pts[dir < 0 ? 0 : 1];
+        if (car.flipX) lx = car.width - lx;
+        return [car.x + (lx - car.width * car.originX) * car.scaleX, car.y + (ly - car.height * car.originY) * car.scaleY];
+      }
+      return [car.x + dir * (car.displayWidth / 2) * 0.86, car.y - car.displayHeight * 0.55];
+    };
+    const s = Math.max(1, car.scaleX * 1.2);
+    const lamp = this.add.rectangle(0, 0, 3 * s, 2.5 * s, 0xffb830).setDepth(car.depth + 0.01);
+    const glow = this.add.circle(0, 0, 5 * s, 0xffa020, 0.55).setDepth(car.depth + 0.02).setBlendMode(Phaser.BlendModes.ADD);
+    const follow = () => {
+      if (!car.active) { stop(); return; }
+      const [x, y] = at();
+      lamp.setPosition(x, y).setAlpha(car.alpha);
+      glow.setPosition(x, y);
+    };
+    let on = true;
+    const blink = this.time.addEvent({ delay: 180, loop: true, callback: () => { on = !on; lamp.setVisible(on); glow.setVisible(on); } });
+    const stop = () => {
+      this.tickers = this.tickers.filter((t) => t !== follow);
+      blink.remove();
+      lamp.destroy();
+      glow.destroy();
+    };
+    follow();
+    this.tickers.push(follow);
+    this.time.delayedCall(ms, stop);
   }
+
 
   /**
    * A parked car pulling out, once, as you come up on it. Seen from behind (a parking row) its reverse
@@ -1353,7 +1452,8 @@ export abstract class BaseLevel extends Phaser.Scene {
         ? this.add.rectangle(x + sd * parked.displayWidth * 0.32, F - 18 - parked.displayHeight * 0.42, 6, 4, 0xffffff)
         : this.add.rectangle(x + sd * 17, F - 33, 7, 4, 0xffffff)).setDepth(0.6).setVisible(false))
       : [];
-    this.once(() => this.player.x < x && x - this.player.x < 200, () => {
+    const exitAt = this.exitFor(x);
+    this.once(() => this.player.x < x && x - this.player.x < 200, () => this.whenLaneClear(exitAt, () => {
       // the first tell: reverse lights (from behind) or a little engine shake (from the front)
       if (lights.length) {
         lights.forEach((l) => l.setVisible(true));
@@ -1384,7 +1484,15 @@ export abstract class BaseLevel extends Phaser.Scene {
           onComplete: () => this.driveOff(car, dir),
         });
       });
-    });
+    }));
+  }
+
+  /** Run fn once nothing else is using the lane to this exit (and claim it); right away in a level without exits. */
+  private whenLaneClear(exit: number | undefined, fn: () => void): void {
+    if (exit === undefined) { fn(); return; }
+    if (this.laneBusy.has(exit)) { this.time.delayedCall(300, () => this.whenLaneClear(exit, fn)); return; }
+    this.laneBusy.add(exit);
+    fn();
   }
 
   /**
@@ -1407,9 +1515,10 @@ export abstract class BaseLevel extends Phaser.Scene {
       else paint.fillTriangle(ax - 6, y - 2, ax + 6, y - 2, ax, y + 5).fillRect(ax - 2, y - 7, 4, 5);
     }
     let busy = false;
-    this.every(every[0], every[1], () => !busy && !this.aisleBusy.has(mid) && this.near(mid, 360), () => {
+    this.every(every[0], every[1], () => !busy && !this.aisleBusy.has(mid) && !this.laneBusy.has(mid) && this.near(mid, 360), () => {
       busy = true;
       this.aisleBusy.add(mid);
+      this.laneBusy.add(mid); // (its stretch of lane too, until it's gone)
       const dir = Math.random() < 0.5 ? -1 : 1; // either way: the turn signal tells you
       const tint = Phaser.Utils.Array.GetRandom([0xffffff, 0xf2c8c8, 0xc8d8f2, 0xd8f2c8, 0xe0c070]);
       const painted = this.paintedCar();
@@ -1434,18 +1543,21 @@ export abstract class BaseLevel extends Phaser.Scene {
           if (painted) {
             car.setScale(h / car.height);
             this.carBody(car);
+            this.spinWheels(car);
           } else {
             car.setTint(tint);
             body.setSize(70, 22).setOffset(1, 6);
           }
-          // then on along your lane, looking for a spot, until it's well off screen
+          // then on along your lane, looking for a spot, until it's off screen
           const W = VIEW.width / VIEW.zoom;
           const drive = (_t: number, d: number) => {
             const cam = this.cameras.main.worldView;
-            if (car.x < cam.x - W * 0.5 || car.x > cam.right + W * 0.5 || Math.abs(car.x - mid) > 1600) {
+            const half = car.displayWidth / 2;
+            if (car.x < cam.x - half - 8 || car.x > cam.right + half + 8 || Math.abs(car.x - mid) > W * 1.5) { // (gone as soon as it's off screen: never on to the next row's lane)
               this.tickers = this.tickers.filter((t) => t !== drive);
               car.destroy();
               busy = false;
+              this.laneBusy.delete(mid);
               return;
             }
             car.x += (dir * 110 * d) / 1000;
@@ -1531,7 +1643,7 @@ export abstract class BaseLevel extends Phaser.Scene {
         ease: 'Quad.easeIn',
         onComplete: () => {
           // swerves off to the left (the same car side-on, the same size)
-          if (k !== 'car-front' && this.textures.exists('cm-car-side-0')) { this.carView(car, 'cm-car-side-0'); car.setFlipX(true); }
+          if (k !== 'car-front' && this.textures.exists('cm-car-side-0')) { this.carView(car, 'cm-car-side-0'); car.setFlipX(true); this.spinWheels(car); }
           else car.setTexture('car').setFlipX(true).setScale(1.6).setTint(0xd94f4f);
           this.tweens.add({ targets: car, x: car.x - 420, duration: 500, ease: 'Quad.easeIn', onComplete: () => car.destroy() });
           this.cameras.main.shake(200, 0.006);

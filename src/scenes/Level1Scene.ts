@@ -295,6 +295,10 @@ export class Level1Scene extends BaseLevel {
 
     // the aisle between rows: one car at a time comes down it, turns into your lane
     this.trafficLane(L + 1400, L + 1640);
+    // grass islands fill the ends of the rows, up to the aisles (a stop sign where the aisle traffic comes out)
+    this.lotIsland(L + 250, L + 424, { trees: [L + 330] });
+    this.lotIsland(L + 1328, L + 1484, { trees: [L + 1390], stop: 'right' });
+    this.lotIsland(L + 1556, L + 1864, { trees: [L + 1650, L + 1790] });
 
     // row B
     this.checkpoint(L + 1700);
@@ -306,6 +310,8 @@ export class Level1Scene extends BaseLevel {
     this.addPickup('coupon', rowB + 64 * 9, F - 14);
 
     this.trafficLane(L + 2840, L + 3080);
+    this.lotIsland(L + 2768, L + 2924, { trees: [L + 2840], stop: 'right' });
+    this.lotIsland(L + 2996, L + 3076);
 
     // the gas station: walk past a row of cars filling up, noses toward you. Some pull away from
     // the pumps (turn signal first) and drive off along your path.
@@ -1411,14 +1417,14 @@ export class Level1Scene extends BaseLevel {
       const t = (y - 166) / (H - 166);
       g.fillStyle(Phaser.Display.Color.GetColor(Math.round(96 - 46 * t), Math.round(88 - 44 * t), Math.round(104 - 46 * t)), 1).fillRect(x1, y, x2 - x1, 1);
     }
-    // the lot's lights, just come on
+    // the lot's lights, just come on: standing along the far edge of the asphalt, behind the parked rows
     if (this.textures.exists('cm-lightpole')) {
-      const f = 0.8;
+      const f = 0.7, sc = 0.62, base = 169;
       for (let x = x1 + 140; x < x2 - 60; x += 250) {
         const L = this.layerX(x, f);
-        this.add.ellipse(L, 190, 90, 12, 0xffa860, 0.22).setScrollFactor(f, 1).setDepth(0.0135).setBlendMode(Phaser.BlendModes.ADD).setMask(mask);
-        this.add.image(L, 190, 'cm-lightpole').setOrigin(0.5, 1).setScrollFactor(f, 1).setDepth(0.016).setMask(mask);
-        for (const hx of [-14, 12]) this.add.image(L + hx, 190 - 125, 'cm-lightglow').setOrigin(0.5, 0).setScrollFactor(f, 1).setDepth(0.0161).setBlendMode(Phaser.BlendModes.ADD).setMask(mask);
+        this.add.ellipse(L, base + 1, 70, 7, 0xffa860, 0.2).setScrollFactor(f, 1).setDepth(0.0135).setBlendMode(Phaser.BlendModes.ADD).setMask(mask);
+        this.add.image(L, base, 'cm-lightpole').setOrigin(0.5, 1).setScale(sc).setScrollFactor(f, 1).setDepth(0.016).setMask(mask);
+        for (const hx of [-14, 12]) this.add.image(L + hx * sc, base - 125 * sc, 'cm-lightglow').setOrigin(0.5, 0).setScale(sc).setScrollFactor(f, 1).setDepth(0.0161).setBlendMode(Phaser.BlendModes.ADD).setMask(mask);
       }
     }
     this.markPlated(x1, x2);
