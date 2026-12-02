@@ -66,7 +66,7 @@ def tw(t, s=2): return sum((len(GLYPH[c][0]) + 1) * s for c in t) - s
 # the Costmore mark goes on as separate panels (cm-logo.png, mounted in the game); GAS beside each
 label = 'GAS'
 for cx in ([W // 2] if W < 420 else [W // 4, 3 * W // 4]):
-    gx = cx + 46
+    gx = cx + 50
     text(gx + 1, 5, label, RED_LO)   # a 1 px drop shadow
     text(gx, 4, label, WHITE)
 im.save('assets/backdrops/cm-canopy.png')

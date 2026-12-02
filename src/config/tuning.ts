@@ -300,6 +300,8 @@ export const CARTS = {
   farScale: 0.55, // coming out of the bank
   nearScale: 1.7, // going past the camera
   crossMs: 2600, // bank to gone (crossing your lane takes about a fifth of it)
+  pullMs: 450, // pulling one out of the line, side-on
+  turnMs: 200, // each 45-degree step turning it toward you
   everyMs: [2600, 4200], // per pusher, while you're near
   activeRange: 260,
   wobble: 3, // degrees: one wheel's bad

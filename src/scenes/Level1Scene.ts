@@ -352,21 +352,14 @@ export class Level1Scene extends BaseLevel {
       this.add.rectangle(lx, 24, 22, 3, 0xfff2cc).setDepth(0.022);
       this.add.ellipse(lx, 40, 70, 40, 0xffe8b0, 0.08).setDepth(0.022).setBlendMode(Phaser.BlendModes.ADD);
     }
-    // the floor: sealed concrete with joints running across, from the doorway to the ENTRANCE
-    const fl = this.add.graphics().setDepth(0.03);
-    for (let y = 176; y < H; y++) {
-      const t = (y - 176) / (H - 176);
-      fl.fillStyle(Phaser.Display.Color.GetColor(Math.round(170 - 30 * t), Math.round(166 - 30 * t), Math.round(160 - 28 * t)), 1);
-      fl.fillRect(back, y, gx - back, 1);
-      if ((y - 176) % 10 === 9) fl.fillStyle(0x8c8880, 1).fillRect(back, y, gx - back, 1);
-    }
+    // the floor: flat tan concrete, graded like the lot's asphalt for depth (it runs on into the warehouse)
+    this.concreteFloor(back, gx, 0.03);
     // in the doorway: concrete on your side of the wall's base, the lot's asphalt past it (already there)
-    const g1 = this.add.graphics().setDepth(0.031).fillStyle(0xa8a49c, 1).fillTriangle(x, H, x + W, H - 40, x + W, H);
-    void g1;
+    const tri = this.make.graphics({}, false).fillTriangle(x, H, x + W, H - 40, x + W, H);
+    this.concreteFloor(x, x + W, 0.031).setMask(tri.createGeometryMask());
     this.add.graphics().setDepth(0.032).lineStyle(1, 0x3a302c, 1).lineBetween(x, H, x + W, H - 40);
     // under the ENTRANCE wall: concrete this side of its base, the store's floor past it
-    this.add.graphics().setDepth(0.031).fillStyle(0xa8a49c, 1).fillTriangle(gx, H - 40, gx + W, H, gx, H);
-    this.add.graphics().setDepth(0.031).fillStyle(0xe9e5da, 1).fillTriangle(gx, H - 40, gx + W, H - 40, gx + W, H);
+    this.concreteFloor(gx, gx + W, 0.0305); // (the same concrete both sides of its base: the warehouse floor is the foyer's)
     this.add.graphics().setDepth(0.032).lineStyle(1, 0x3a302c, 1).lineBetween(gx, H - 40, gx + W, H);
     this.ground(x, gx + W);
     this.markPlated(x, gx + W);
@@ -393,7 +386,10 @@ export class Level1Scene extends BaseLevel {
         ['Or', 'Wait for a gap. One wheel always sticks, so they wobble.'],
       ],
     });
-    for (const [i, cx] of [back + 150, back + 320, back + 490].entries()) this.cartPusher(cx, i);
+    // a shopper, the family whose cart gets away from them, another shopper
+    this.cartPusher(back + 150, 'single');
+    this.cartPusher(back + 330, 'family');
+    this.cartPusher(back + 500, 'single');
 
     // the ENTRANCE: roll-up door, half down, at the other angle; the membership checker's right inside it
     this.add.image(gx, 0, 'cmg-back').setOrigin(0, 0).setDepth(0.6);
@@ -403,44 +399,90 @@ export class Level1Scene extends BaseLevel {
     this.foyerDoor = true;
   }
 
+  /** Flat tan concrete from the back of the floor (y 176) to the front, graded for depth like the lot's asphalt. */
+  private concreteFloor(x1: number, x2: number, depth: number): Phaser.GameObjects.Graphics {
+    const H = this.worldHeight;
+    const g = this.add.graphics().setDepth(depth);
+    for (let y = 176; y < H; y++) {
+      const t = (y - 176) / (H - 176);
+      g.fillStyle(Phaser.Display.Color.GetColor(Math.round(186 - 44 * t), Math.round(174 - 44 * t), Math.round(150 - 38 * t)), 1).fillRect(x1, y, x2 - x1, 1);
+    }
+    return g;
+  }
+
   /** Set when the foyer's ENTRANCE door is drawn: the membership checker uses it as her door frame. */
   private foyerDoor = false;
 
   /**
-   * A shopper pushing a cart straight at the camera, out of the cart bank and across your lane, then
-   * on past you out of the picture. Over and over while you're near. The cart only hits you while it's
-   * crossing your lane; it wobbles (one bad wheel).
+   * A cart coming at you out of the cart bank, over and over while you're near: a shopper pulls one
+   * out of the line side-on, turns it toward the camera (three steps, so it has some depth), and pushes
+   * it straight across your lane and out of the picture. Or ('family') a family sits chatting by the
+   * bank, one of them yanks a cart loose, it gets away from them and rolls at you on its own (oops).
+   * A different shopper each time. It only hits you while it's crossing your lane; it wobbles.
    */
-  private cartPusher(x: number, i: number): void {
+  private cartPusher(x: number, kind: 'single' | 'family'): void {
     const F = this.floorY;
-    const keys = ['cm-pusher-a', 'cm-pusher-b'].filter((k) => this.anims.exists(k + '-walk'));
-    if (!keys.length) return;
+    const who = ['cm-pusher-a', 'cm-pusher-b', 'cm-pusher-c'].filter((k) => this.anims.exists(k + '-walk'));
+    if (!who.length) return;
+    let fam: Phaser.GameObjects.Sprite | undefined;
+    if (kind === 'family' && this.textures.exists('cm-family')) {
+      fam = this.add.sprite(x - 34, F - CARTS.fromUp + 2, 'cm-family', 0).setOrigin(0.5, 1).setScale(CARTS.farScale * 1.05).setDepth(0.45);
+      this.tweens.add({ targets: fam, y: fam.y - 1, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); // chatting away
+    }
+    let last = -1;
     const go = () => {
-      const key = keys[i % keys.length];
-      const p = this.movers.create(x + Phaser.Math.Between(-12, 12), F - CARTS.fromUp, key) as Phaser.Physics.Arcade.Sprite;
-      p.setOrigin(0.5, 1).setScale(CARTS.farScale).setAlpha(0).setDepth(0.5).play(key + '-walk').setData('moving', true);
+      const runaway = !!fam;
+      let key = 'cm-runcart';
+      if (!runaway) {
+        let k = Phaser.Math.Between(0, who.length - 1);
+        if (k === last && who.length > 1) k = (k + 1) % who.length; // never the same shopper twice in a row
+        last = k;
+        key = who[k];
+      }
+      const startX = x - 18;
+      const p = this.movers.create(startX, F - CARTS.fromUp, key, 0) as Phaser.Physics.Arcade.Sprite;
+      p.setOrigin(0.5, 1).setScale(CARTS.farScale * (runaway ? 1.25 : 1)).setAlpha(0).setDepth(0.5).setData('moving', true);
       const body = p.body as Phaser.Physics.Arcade.Body;
       // the cart is the bottom of the drawing: that's what hits you
-      body.setSize(p.width * 0.6, p.height * 0.32).setOffset(p.width * 0.2, p.height * 0.66);
+      if (runaway) body.setSize(p.width * 0.8, p.height * 0.5).setOffset(p.width * 0.1, p.height * 0.48);
+      else body.setSize(p.width * 0.6, p.height * 0.32).setOffset(p.width * 0.2, p.height * 0.66);
       body.enable = false;
-      const wob = this.tweens.add({ targets: p, angle: { from: -CARTS.wobble, to: CARTS.wobble }, duration: 110, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      this.tweens.add({ targets: p, alpha: 1, duration: 300 });
-      this.tweens.add({
+      // out of the line: pulled out side-on, then turned to face you, 45 degrees at a time
+      this.tweens.chain({
         targets: p,
-        y: F + CARTS.pastUp,
-        scale: CARTS.nearScale,
-        duration: CARTS.crossMs,
-        ease: 'Linear',
-        onUpdate: () => {
-          // in your lane: in front of the shelves, over the floor, and solid
-          const inLane = p.y > F - 6 && p.y < F + 12;
-          if (inLane !== body.enable) body.enable = inLane;
-          if (p.y > F - 10) p.setDepth(6);
-          body.reset(p.x, p.y);
+        tweens: [
+          { alpha: 1, x: startX + 14, duration: CARTS.pullMs, ease: 'Sine.easeOut' },
+          { x: startX + 18, duration: CARTS.turnMs, onStart: () => p.setFrame(1) },
+          { x: startX + 18, duration: CARTS.turnMs, onStart: () => p.setFrame(2) },
+        ],
+        onComplete: () => {
+          if (runaway && fam) {
+            // it gets away from them
+            fam.setFrame(1);
+            this.time.delayedCall(140, () => fam && fam.setFrame(2));
+            this.floatText(fam.x, fam.y - fam.displayHeight - 4, 'Oops!', CSS.coral);
+            this.time.delayedCall(1800, () => fam && fam.setFrame(0));
+          } else p.play(key + '-walk');
+          const wob = this.tweens.add({ targets: p, angle: { from: -CARTS.wobble * (runaway ? 2 : 1), to: CARTS.wobble * (runaway ? 2 : 1) }, duration: runaway ? 80 : 110, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+          const ms = runaway ? CARTS.crossMs * 0.7 : CARTS.crossMs; // nobody holding it back
+          this.tweens.add({
+            targets: p,
+            y: F + CARTS.pastUp,
+            scale: CARTS.nearScale * (runaway ? 1.1 : 1),
+            duration: ms,
+            ease: runaway ? 'Quad.easeIn' : 'Linear',
+            onUpdate: () => {
+              // in your lane: in front of the bank, and solid
+              const inLane = p.y > F - 6 && p.y < F + 12;
+              if (inLane !== body.enable) body.enable = inLane;
+              if (p.y > F - 10) p.setDepth(6);
+              body.reset(p.x, p.y);
+            },
+            onComplete: () => { wob.stop(); p.destroy(); },
+          });
+          this.tweens.add({ targets: p, alpha: 0, delay: ms - 350, duration: 350 });
         },
-        onComplete: () => { wob.stop(); p.destroy(); },
       });
-      this.tweens.add({ targets: p, alpha: 0, delay: CARTS.crossMs - 350, duration: 350 });
     };
     this.every(CARTS.everyMs[0], CARTS.everyMs[1], () => this.near(x, CARTS.activeRange), go);
   }
@@ -458,11 +500,18 @@ export class Level1Scene extends BaseLevel {
     const F = this.floorY;
     const end = this.worldWidth; // Costmore runs to the end of the level (the chicken chase is inside)
     this.add.rectangle((C + end) / 2, F - 80, end - C, 160, 0xe9e5da).setDepth(0);
+    if (this.foyerDoor) {
+      // the warehouse floor: the foyer's tan concrete, on through the store (painted sections draw over it)
+      this.concreteFloor(C + 208, end, 0.001);
+      this.markPlated(C + 208, end);
+    }
     this.ground(this.foyerDoor ? C + 208 : C, end); // (the foyer already laid the floor up through its ENTRANCE door)
     this.checkpoint(C + 30);
 
     // the door: the membership checker. Duckwalk past (tutorial).
-    this.membershipChecker(C + 220, this.foyerDoor);
+    // she sits right inside the ENTRANCE door (or her own frame without one); the roll-up door's edge is her frame
+    if (this.foyerDoor) this.membershipChecker(C + 88 + 64, true, 76 + 5);
+    else this.membershipChecker(C + 220);
 
     // the TV wall: TVs the size of your apartment, and the Wide Family's entrance
     for (let x = C + 420; x < C + 1120; x += 140) {

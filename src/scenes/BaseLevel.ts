@@ -2787,11 +2787,11 @@ export abstract class BaseLevel extends Phaser.Scene {
    * please!", knocked back, a little Cool). Duckwalk past and she never sees you. The door frame is
    * too low to jump. The first time, the game stops to teach the duckwalk.
    */
-  protected membershipChecker(x: number, drawnDoor = false): void {
+  protected membershipChecker(x: number, drawnDoor = false, headerUp = 62): void {
     const F = this.floorY;
     // the door frame: low enough that you can't jump past her (with a drawn door, its half-down
-    // roll-up door is the frame: the same solid, just not drawn)
-    const header = this.add.rectangle(x, F - 62, 120, 10, PALETTE.blue).setDepth(4).setStrokeStyle(1, PALETTE.ink);
+    // roll-up door is the frame: the same solid, just not drawn, at the door's edge)
+    const header = this.add.rectangle(x, F - headerUp, 120, 10, PALETTE.blue).setDepth(4).setStrokeStyle(1, PALETTE.ink);
     this.solids.add(header);
     if (drawnDoor) header.setAlpha(0);
     else {

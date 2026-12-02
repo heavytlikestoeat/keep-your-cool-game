@@ -124,7 +124,7 @@ f.save('assets/backdrops/cmf-front.png'); b_.save('assets/backdrops/cmf-back.png
 
 # ---- the ENTRANCE wall, from the foyer: a big roll-up door, half down ------------------------------
 def gb(t): return (W * t, 176 + 40 * t)
-OPEN = (0.1, 0.9); OPEN_H = 150; DOOR_BOTTOM = 64
+OPEN = (0.1, 0.9); OPEN_H = 150; DOOR_BOTTOM = 76  # (rolled up a little more: you see the membership checker right inside)
 def garage_extra(im, base):
     d = ImageDraw.Draw(im)
     a, b = OPEN
