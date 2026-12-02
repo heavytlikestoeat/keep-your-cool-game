@@ -352,6 +352,9 @@ export class Level1Scene extends BaseLevel {
       this.add.rectangle(lx, 24, 22, 3, 0xfff2cc).setDepth(0.022);
       this.add.ellipse(lx, 40, 70, 40, 0xffe8b0, 0.08).setDepth(0.022).setBlendMode(Phaser.BlendModes.ADD);
     }
+    // on the wall: muntin windows into the warehouse, two each side of the big welcome sign (hours, rules)
+    if (this.textures.exists('cm-foyer-window')) for (const wx of [105, 205, 455, 555]) this.add.image(back + wx, 151, 'cm-foyer-window').setOrigin(0.5, 1).setDepth(0.0225);
+    if (this.textures.exists('cm-welcome')) this.add.image(back + 330, 28, 'cm-welcome').setOrigin(0.5, 0).setDepth(0.0226);
     // the floor: flat tan concrete, graded like the lot's asphalt for depth (it runs on into the warehouse)
     this.concreteFloor(back, gx, 0.03);
     // in the doorway: concrete on your side of the wall's base, the lot's asphalt past it (already there)
@@ -367,7 +370,7 @@ export class Level1Scene extends BaseLevel {
     // the doorway wall (from inside): near half over you, far half behind, the block corner where it meets the back
     this.add.image(x, 0, 'cmf-back').setOrigin(0, 0).setDepth(0.6);
     this.add.image(x, 0, 'cmf-front').setOrigin(0, 0).setDepth(20.1);
-    this.add.image(x + W, 0, 'cm-corner').setOrigin(0.5, 0).setDepth(0.62);
+    this.add.image(x + W, 0, 'cm-corner').setOrigin(0.5, 0).setDepth(0.62).setCrop(0, 0, 18, H - 40); // (stands on the back wall's base)
     this.add.image(x, 0, 'cm-pillar-near').setOrigin(0.5, 0).setDepth(20.2);
     this.checkpoint(back + 30);
 
@@ -387,7 +390,7 @@ export class Level1Scene extends BaseLevel {
     // the ENTRANCE: roll-up door, half down, at the other angle; the membership checker's right inside it
     this.add.image(gx, 0, 'cmg-back').setOrigin(0, 0).setDepth(0.6);
     this.add.image(gx, 0, 'cmg-front').setOrigin(0, 0).setDepth(20.1);
-    this.add.image(gx, 0, 'cm-corner').setOrigin(0.5, 0).setDepth(0.62);
+    this.add.image(gx, 0, 'cm-corner').setOrigin(0.5, 0).setDepth(0.62).setCrop(0, 0, 18, H - 40);
     this.add.image(gx + W, 0, 'cm-pillar-near').setOrigin(0.5, 0).setDepth(20.2);
     this.foyerDoor = true;
   }
@@ -422,30 +425,42 @@ export class Level1Scene extends BaseLevel {
       fam = this.add.sprite(x - 40, F - CARTS.fromUp + 2, 'cm-family', 0).setOrigin(0.5, 1).setScale(CARTS.farScale).setDepth(0.45);
       this.tweens.add({ targets: fam, y: fam.y - 1, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); // chatting away
     }
-    // the line of people waiting their turn for a cart: the one at the front takes it, the rest shuffle up
-    const line: Phaser.GameObjects.Sprite[] = [];
-    const faces = [0, 1, 2, 3, 8, 14, 15, 16].map((r) => r * 8); // shoppers' first walk frames: grandma, dad, list, shorts, bro, freezer folks, yoga
-    const linePos = (k: number) => x - 46 - k * CARTS.lineGap;
+    // the line of people waiting their turn for a cart: the one at the front steps up, takes a cart and
+    // pushes it out (the same person: the line is made of the pushers, standing), the rest shuffle up
+    type Waiting = { key: string; m: Phaser.GameObjects.Image; bob: Phaser.Tweens.Tween };
+    const line: Waiting[] = [];
+    const standing = who.filter((k) => this.textures.exists(k.replace('pusher', 'line')));
+    const linePos = (k: number) => x - 40 - k * CARTS.lineGap;
+    const lineY = F - CARTS.fromUp + 1;
     const joinLine = (k: number, fadeIn: boolean) => {
-      const m = this.add.sprite(linePos(k), F - CARTS.fromUp + 1, 'shoppers', Phaser.Utils.Array.GetRandom(faces))
-        .setOrigin(0.5, 1).setScale(CARTS.farScale).setDepth(0.44 - k * 0.001).setTint(0xe4e0e8).setAlpha(fadeIn ? 0 : 1);
+      const ahead = line[line.length - 1]?.key;
+      const key = Phaser.Utils.Array.GetRandom(standing.filter((w) => w !== ahead && !line.some((l) => l.key === w)).concat()) ?? Phaser.Utils.Array.GetRandom(standing.filter((w) => w !== ahead));
+      const m = this.add.image(linePos(k), lineY, key.replace('pusher', 'line'))
+        .setOrigin(0.5, 1).setScale(CARTS.farScale).setDepth(0.44 - k * 0.001).setAlpha(fadeIn ? 0 : 1);
       if (fadeIn) this.tweens.add({ targets: m, alpha: 1, duration: 400 });
-      this.tweens.add({ targets: m, y: m.y - 1, duration: 600 + k * 90, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); // fidgeting, waiting
-      line.push(m);
+      const bob = this.tweens.add({ targets: m, y: lineY - 1, duration: 600 + k * 90, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' }); // fidgeting, waiting
+      line.push({ key, m, bob });
     };
-    if (kind === 'single' && this.textures.exists('shoppers')) for (let k = 0; k < CARTS.lineLength; k++) joinLine(k, false);
+    if (kind === 'single') for (let k = 0; k < Math.min(CARTS.lineLength, standing.length); k++) joinLine(k, false);
     let last = -1;
     const go = () => {
+      let up: Waiting | undefined;
       if (line.length) {
-        // the front of the line steps up to the bank (and becomes the shopper with the cart)
-        const front = line.shift()!;
-        this.tweens.add({ targets: front, x: x - 22, alpha: 0, duration: 260, onComplete: () => front.destroy() });
-        line.forEach((m, k) => { this.tweens.add({ targets: m, x: linePos(k), duration: 500, delay: 120 + k * 80, ease: 'Sine.easeInOut' }); m.setDepth(0.44 - k * 0.001); });
-        this.time.delayedCall(900, () => joinLine(line.length, true));
+        up = line.shift()!;
+        line.forEach((l, k) => { this.tweens.add({ targets: l.m, x: linePos(k), duration: 500, delay: 260 + k * 90, ease: 'Sine.easeInOut' }); l.m.setDepth(0.44 - k * 0.001); });
+        this.time.delayedCall(1100, () => joinLine(line.length, true));
       }
+      if (!up) { push(); return; }
+      // the front of the line steps up to the bank, then comes out with a cart
+      const front = up;
+      front.bob.stop(); front.m.y = lineY;
+      this.tweens.add({ targets: front.m, x: x - 19, duration: 320, ease: 'Sine.easeInOut', onComplete: () => { front.m.destroy(); push(front.key); } });
+    };
+    const push = (who_?: string) => {
       const runaway = !!fam;
       let key = 'cm-runcart';
-      if (!runaway) {
+      if (who_) key = who_; // the one who was at the front of the line
+      else if (!runaway) {
         let k = Phaser.Math.Between(0, who.length - 1);
         if (k === last && who.length > 1) k = (k + 1) % who.length; // never the same shopper twice in a row
         last = k;
@@ -454,7 +469,7 @@ export class Level1Scene extends BaseLevel {
       const startX = x - 18;
       const p = this.movers.create(startX, F - CARTS.fromUp, key, 0) as Phaser.Physics.Arcade.Sprite;
       // (the family's cart starts out behind them, and comes out in front once it's turned toward you)
-      p.setOrigin(0.5, 1).setScale(CARTS.farScale * (runaway ? 1.25 : 1)).setAlpha(0).setDepth(runaway ? 0.449 : 0.5).setData('moving', true);
+      p.setOrigin(0.5, 1).setScale(CARTS.farScale * (runaway ? 1.25 : 1)).setAlpha(who_ ? 1 : 0).setDepth(runaway ? 0.449 : 0.5).setData('moving', true);
       const body = p.body as Phaser.Physics.Arcade.Body;
       // the cart is the bottom of the drawing: that's what hits you
       if (runaway) body.setSize(p.width * 0.8, p.height * 0.5).setOffset(p.width * 0.1, p.height * 0.48);
