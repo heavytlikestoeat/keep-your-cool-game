@@ -310,10 +310,13 @@ export class Level1Scene extends BaseLevel {
     // the gas station: walk past a row of cars filling up, noses toward you. Some pull away from
     // the pumps (turn signal first) and drive off along your path.
     const gas = L + 3260;
-    this.sign(gas + 220, F - 150, 'COSTMORE GAS', 12, CSS.coral);
-    this.sign(gas + 220, F - 122, '$8.99 · members $8.98 · save 1¢ a gallon!', 8, CSS.ink, '#F2F0EAdd');
+    if (this.textures.exists('cm-gas-sign')) this.add.image(gas - 110, F - 14, 'cm-gas-sign').setOrigin(0.5, 1).setDepth(0.35); // the price pylon: REG 8.99, MBR 8.98, SAVE 1¢
+    else {
+      this.sign(gas + 220, F - 150, 'COSTMORE GAS', 12, CSS.coral);
+      this.sign(gas + 220, F - 122, '$8.99 · members $8.98 · save 1¢ a gallon!', 8, CSS.ink, '#F2F0EAdd');
+    }
     this.gasPumps(gas, ['leaver', 'car', 'car', 'leaver', 'car', 'empty', 'car', 'leaver']);
-    this.addPickup('coupon', L + 3165, F - 56);
+    this.addPickup('coupon', L + 3095, F - 56); // (beside the price pylon, not on it)
 
     // the Costmore front door
     this.add.rectangle(E - 20, F - 90, 40, 180, PALETTE.blue).setDepth(0);

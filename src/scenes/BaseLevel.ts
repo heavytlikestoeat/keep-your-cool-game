@@ -1464,14 +1464,24 @@ export abstract class BaseLevel extends Phaser.Scene {
   protected gasPumps(x1: number, spots: ('car' | 'leaver' | 'empty')[], spacing = 76): void {
     const F = this.floorY;
     const last = x1 + (spots.length - 1) * spacing;
-    // the canopy
-    this.add.rectangle((x1 + last) / 2, F - 130, last - x1 + 110, 10, PALETTE.coral).setDepth(0.4);
-    for (let i = 0; i <= spots.length; i++) this.add.rectangle(x1 - spacing / 2 + i * spacing, F - 78, 4, 104, 0xd0d4da).setDepth(0.35);
+    const drawn = this.textures.exists('cm-canopy');
+    if (drawn) {
+      // the canopy (lettered fascia, lit underside), its columns on every other pump island, light pooling under each lane
+      this.add.image((x1 + last) / 2, F - 120, 'cm-canopy').setOrigin(0.5, 1).setDepth(0.4);
+      for (let i = 0; i <= spots.length; i += 2) this.add.image(x1 - spacing / 2 + i * spacing, F - 17, 'cm-canopy-col').setOrigin(0.5, 1).setDepth(0.36);
+      spots.forEach((_k, i) => this.add.ellipse(x1 + i * spacing, F - 12, 64, 12, 0xffe8b0, 0.13).setDepth(0.37).setBlendMode(Phaser.BlendModes.ADD));
+    } else {
+      this.add.rectangle((x1 + last) / 2, F - 130, last - x1 + 110, 10, PALETTE.coral).setDepth(0.4);
+      for (let i = 0; i <= spots.length; i++) this.add.rectangle(x1 - spacing / 2 + i * spacing, F - 78, 4, 104, 0xd0d4da).setDepth(0.35);
+    }
     const tints = [0xffffff, 0xe0c070, 0xb85a5a, 0x6f8fb8, 0x8fb88f];
     spots.forEach((kind, i) => {
       const x = x1 + i * spacing;
       // a pump between each pair of spots
-      this.add.image(x - spacing / 2, F - 22, 'pump').setOrigin(0.5, 1).setDepth(0.45).setScale(0.8);
+      if (drawn) {
+        this.add.rectangle(x - spacing / 2, F - 17, 26, 4, 0x8a8a92).setDepth(0.44).setStrokeStyle(1, 0x3a3644); // the pump island
+        this.add.image(x - spacing / 2, F - 19, 'cm-pump').setOrigin(0.5, 1).setDepth(0.45).setScale(0.86);
+      } else this.add.image(x - spacing / 2, F - 22, 'pump').setOrigin(0.5, 1).setDepth(0.45).setScale(0.8);
       if (kind === 'empty') return;
       // cars filling up, nose toward you
       const tint = Phaser.Utils.Array.GetRandom(tints);
